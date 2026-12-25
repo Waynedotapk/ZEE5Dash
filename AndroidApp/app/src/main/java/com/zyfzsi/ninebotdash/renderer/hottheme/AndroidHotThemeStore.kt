@@ -49,6 +49,11 @@ class AndroidHotThemeStore(private val baseDir: File) {
                 repoUrl = "https://github.com/Waynedotapk/ninebot-theme-lfa-cluster"
             ),
             BundledThemeAsset(
+                slug = "lfa_zeeho_sport",
+                installId = "hot.waynedotapk.lfa_zeeho_sport",
+                repoUrl = "https://github.com/Waynedotapk/ninebot-theme-lfa-cluster"
+            ),
+            BundledThemeAsset(
                 slug = "motec_rally",
                 installId = "hot.waynedotapk.motec_rally",
                 repoUrl = "https://github.com/Waynedotapk/ninebot-theme-motec-rally"
@@ -64,7 +69,6 @@ class AndroidHotThemeStore(private val baseDir: File) {
     private fun seedBundledThemesFromAssets(context: Context) {
         val am = context.assets
         for (spec in BUNDLED_AE5I_THEMES) {
-            if (isInstalled(spec.installId)) continue
             runCatching {
                 val dirPath = "bundled_themes/${spec.slug}"
                 val names = am.list(dirPath).orEmpty()
@@ -73,6 +77,17 @@ class AndroidHotThemeStore(private val baseDir: File) {
                 for (name in names) {
                     val data = am.open("$dirPath/$name").use { it.readBytes() }
                     files[name] = data
+                }
+                val existing = installedTheme(spec.installId)
+                if (existing != null) {
+                    val bundledVersion = files["theme.json"]?.let { bytes ->
+                        runCatching {
+                            MiniJson.parseObject(bytes.toString(Charsets.UTF_8))["version"] as? String
+                        }.getOrNull()
+                    }
+                    if (bundledVersion.isNullOrBlank() || existing.manifest.version == bundledVersion) {
+                        return@runCatching
+                    }
                 }
                 installFromFileMap(
                     files = files,

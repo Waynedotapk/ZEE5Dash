@@ -95,6 +95,7 @@ import com.zyfzsi.ninebotdash.core.telemetry.NitroBoostConfig
 import com.zyfzsi.ninebotdash.core.telemetry.NitroColorPreset
 import com.zyfzsi.ninebotdash.core.telemetry.NitroSensitivity
 import com.zyfzsi.ninebotdash.core.telemetry.NitroTriggerMode
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoPowertrainAlertConfig
 import com.zyfzsi.ninebotdash.core.whatsnew.WhatsNewCatalog
 import com.zyfzsi.ninebotdash.service.DashboardUiState
 import java.util.Locale
@@ -117,6 +118,8 @@ fun SettingsSheet(
     onAntiPreemptChange: (Boolean) -> Unit,
     onAutoCastOnP2pChange: (Boolean) -> Unit,
     onAutoWakeOnPowerChange: (Boolean) -> Unit,
+    onUpdatePowertrainAlertConfig: (ZeehoPowertrainAlertConfig) -> Unit,
+    onResetLearnedConsumption: () -> Unit,
     onImuFusionChange: (Boolean) -> Unit,
     onGpsLagChange: (Double) -> Unit,
     onMaxScaleChange: (Double) -> Unit,
@@ -557,6 +560,107 @@ fun SettingsSheet(
                 )
             }
 
+            // ── Powertrain Redline Micro-Alert & Range Learning ─────────────
+            SectionHeader("三电安全告警与续航学习")
+            GroupCard {
+                val ptCfg = state.powertrainAlertConfig
+                SwitchRow(
+                    title = "三电超限红线微告警（车机顶层）",
+                    subtitle = "平时在仪表上 0 像素完全隐形；任一温度或压差达到下方自定义红线时，在车机顶部浮出微胶囊提醒",
+                    icon = Icons.Default.Warning,
+                    iconTint = if (ptCfg.enabled) DashColors.Red else DashColors.TextSecondary,
+                    accent = DashColors.Red,
+                    checked = ptCfg.enabled,
+                    onCheckedChange = { onUpdatePowertrainAlertConfig(ptCfg.copy(enabled = it)) }
+                )
+                AnimatedVisibility(
+                    visible = ptCfg.enabled,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    Column {
+                        RowDivider(startInset = 16.dp)
+                        PowertrainThresholdSliderRow(
+                            label = "控制器温度红线",
+                            valueText = "${ptCfg.controllerTempWarnC}°C",
+                            value = ptCfg.controllerTempWarnC.toFloat(),
+                            range = 65f..125f,
+                            steps = 11,
+                            onValueChange = { raw ->
+                                val stepped = ((raw / 5f).roundToInt() * 5).coerceIn(65, 125)
+                                if (stepped != ptCfg.controllerTempWarnC) {
+                                    onUpdatePowertrainAlertConfig(ptCfg.copy(controllerTempWarnC = stepped))
+                                }
+                            }
+                        )
+                        RowDivider(startInset = 16.dp)
+                        PowertrainThresholdSliderRow(
+                            label = "电机温度红线",
+                            valueText = "${ptCfg.motorTempWarnC}°C",
+                            value = ptCfg.motorTempWarnC.toFloat(),
+                            range = 80f..150f,
+                            steps = 13,
+                            onValueChange = { raw ->
+                                val stepped = ((raw / 5f).roundToInt() * 5).coerceIn(80, 150)
+                                if (stepped != ptCfg.motorTempWarnC) {
+                                    onUpdatePowertrainAlertConfig(ptCfg.copy(motorTempWarnC = stepped))
+                                }
+                            }
+                        )
+                        RowDivider(startInset = 16.dp)
+                        PowertrainThresholdSliderRow(
+                            label = "电池温度红线",
+                            valueText = "${ptCfg.batteryTempWarnC}°C",
+                            value = ptCfg.batteryTempWarnC.toFloat(),
+                            range = 40f..75f,
+                            steps = 6,
+                            onValueChange = { raw ->
+                                val stepped = ((raw / 5f).roundToInt() * 5).coerceIn(40, 75)
+                                if (stepped != ptCfg.batteryTempWarnC) {
+                                    onUpdatePowertrainAlertConfig(ptCfg.copy(batteryTempWarnC = stepped))
+                                }
+                            }
+                        )
+                        RowDivider(startInset = 16.dp)
+                        PowertrainThresholdSliderRow(
+                            label = "单体压差红线",
+                            valueText = "${ptCfg.cellDeltaWarnMv} mV",
+                            value = ptCfg.cellDeltaWarnMv.toFloat(),
+                            range = 30f..250f,
+                            steps = 21,
+                            onValueChange = { raw ->
+                                val stepped = ((raw / 10f).roundToInt() * 10).coerceIn(30, 250)
+                                if (stepped != ptCfg.cellDeltaWarnMv) {
+                                    onUpdatePowertrainAlertConfig(ptCfg.copy(cellDeltaWarnMv = stepped))
+                                }
+                            }
+                        )
+                        RowDivider(startInset = 16.dp)
+                        ListRow(
+                            title = "恢复推荐默认红线",
+                            subtitle = "控温 90°C · 电机 115°C · 电池 55°C · 压差 100mV",
+                            icon = Icons.Default.Shield,
+                            iconTint = DashColors.TextSecondary,
+                            showChevron = false,
+                            onClick = { onUpdatePowertrainAlertConfig(ZeehoPowertrainAlertConfig.DEFAULT) }
+                        )
+                    }
+                }
+                RowDivider()
+                ListRow(
+                    title = "自学习续航电耗基准",
+                    subtitle = String.format(Locale.US, "当前记忆 %.1f Wh/km（每次骑行自动修正，越骑越准）", state.learnedWhPerKm),
+                    icon = Icons.Default.Bolt,
+                    iconTint = DashColors.Cyan,
+                    showChevron = false
+                ) {
+                    PillButton(
+                        text = "重置",
+                        onClick = onResetLearnedConsumption
+                    )
+                }
+            }
+
             // ── Web preview ─────────────────────────────────────────────────
             SectionHeader("网页预览服务")
             GroupCard {
@@ -645,7 +749,7 @@ fun SettingsSheet(
             }
 
             // ── About ───────────────────────────────────────────────────────
-            SectionHeader("关于 ZEEHODash")
+            SectionHeader("关于 ZEE5Dash")
             GroupCard {
                 ListRow(
                     title = "版本",
@@ -931,6 +1035,49 @@ private fun InlineWarning(text: String) {
             Icon(Icons.Default.Warning, null, tint = DashColors.Amber, modifier = Modifier.size(16.dp))
             Text(text, color = DashColors.Amber, fontSize = 12.sp, lineHeight = 16.sp)
         }
+    }
+}
+
+@Composable
+private fun PowertrainThresholdSliderRow(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    onValueChange: (Float) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, color = DashColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(
+                valueText,
+                color = DashColors.Red,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onValueChange,
+            valueRange = range,
+            steps = steps,
+            colors = SliderDefaults.colors(
+                thumbColor = DashColors.Red,
+                activeTrackColor = DashColors.Red,
+                inactiveTrackColor = DashColors.CardSurfaceHigh
+            )
+        )
     }
 }
 

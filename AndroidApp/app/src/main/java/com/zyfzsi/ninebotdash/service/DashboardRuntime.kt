@@ -122,6 +122,11 @@ import com.zyfzsi.ninebotdash.core.telemetry.dashboardDisplaySpeedKmh
 import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySource
 import com.zyfzsi.ninebotdash.core.telemetry.ThemeFavorites
 import com.zyfzsi.ninebotdash.core.telemetry.WeatherReading
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoEnergyAndRideTracker
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoPowertrainAlert
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoPowertrainAlertConfig
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoPowertrainAlertEvaluator
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideSummary
 import com.zyfzsi.ninebotdash.core.weather.AmapWeatherService
 import com.zyfzsi.ninebotdash.core.update.AppReleaseInfo
 import com.zyfzsi.ninebotdash.core.update.AppUpdateChecker
@@ -238,6 +243,10 @@ data class DashboardUiState(
     val autoConnectAndCastOnP2p: Boolean = false,
     val autoWakeOnPowerEnabled: Boolean = true,
     val isAutoWakeStandbyActive: Boolean = false,
+    val powertrainAlertConfig: ZeehoPowertrainAlertConfig = ZeehoPowertrainAlertConfig(),
+    val activePowertrainAlert: ZeehoPowertrainAlert? = null,
+    val learnedWhPerKm: Double = ZeehoEnergyAndRideTracker.DEFAULT_WH_PER_KM,
+    val lastRideSummary: ZeehoRideSummary? = null,
     val bleProjectionTriggerEnabled: Boolean = false,
     val bleProjectionMode: NinebotTFTProjectionMode = NinebotTFTProjectionMode.SIMPLE_NAVI,
     val tftProjectionState: NinebotTFTProjectionState = NinebotTFTProjectionState.Idle,
@@ -554,6 +563,16 @@ class DashboardRuntime private constructor(private val appContext: Context) {
     private var lastBleDiagLogUptime = 0.0
     private var lastBleFallbackDiagUptime = 0.0
     private var lastNinebotYieldMode = false
+    private val energyTrackerLock = Any()
+    private val energyTracker: ZeehoEnergyAndRideTracker by lazy {
+        ZeehoEnergyAndRideTracker(
+            initialLearnedWhPerKm = prefs.getFloat(
+                "zeeho_learned_wh_per_km",
+                ZeehoEnergyAndRideTracker.DEFAULT_WH_PER_KM.toFloat()
+            ).toDouble(),
+            initialLearnedTotalKm = prefs.getFloat("zeeho_learned_total_km", 0f).toDouble()
+        )
+    }
     @Volatile
     private var bleGearDiagnosticProbeActive = false
     private val gearPollingSyncLock = Any()
@@ -802,7 +821,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         val activeDesc = hotThemeStore.descriptorFor(restoredSelection)
         val allDescs = hotThemeStore.allDescriptors()
         val rawFavs = prefs.getString(ThemeFavorites.STORAGE_KEY, null)
-        val favoriteIds = if (rawFavs == null) {
+        val baseFavoriteIds = if (rawFavs == null) {
             AndroidHotThemeStore.BUNDLED_AE5I_THEMES.map { it.installId }.toSet().also { defaults ->
                 prefs.edit()
                     .putString(ThemeFavorites.STORAGE_KEY, ThemeFavorites.encodeIds(defaults, allDescs.map { it.id }))
@@ -810,6 +829,20 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             }
         } else {
             ThemeFavorites.decodeIds(rawFavs)
+        }
+        val sportInstallId = "hot.waynedotapk.lfa_zeeho_sport"
+        val favoriteIds = if (
+            hotThemeStore.isInstalled(sportInstallId) &&
+            !prefs.getBoolean("nd_seeded_fav_lfa_zeeho_sport_v1", false)
+        ) {
+            val merged = baseFavoriteIds + sportInstallId
+            prefs.edit()
+                .putString(ThemeFavorites.STORAGE_KEY, ThemeFavorites.encodeIds(merged, allDescs.map { it.id }))
+                .putBoolean("nd_seeded_fav_lfa_zeeho_sport_v1", true)
+                .apply()
+            merged
+        } else {
+            baseFavoriteIds
         }
         val favoriteThemes = favoriteIds.mapNotNull { DashboardTheme.fromRaw(it) }.toSet()
         val demo = prefs.getBoolean("nd_demo", false)
@@ -877,6 +910,8 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         val navVoiceDensity = VoiceAnnounceDensity.fromRaw(prefs.getString("nd_nav_voice_density", null))
         val extCtrlCfg = loadStoredExternalControllerConfig()
         val bmsCfg = loadStoredBmsConfig()
+        val ptAlertCfg = loadStoredPowertrainAlertConfig()
+        val lastRide = loadStoredLastRideSummary()
         val wpBuiltinSet = wallpaperStore.themesWithImage()
         val wpIdSet = buildSet {
             wpBuiltinSet.forEach { add(it.rawValue) }
@@ -924,6 +959,9 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             hasEverConnectedBle = hasEverBle,
             autoConnectAndCastOnP2p = autoCastOnP2p,
             autoWakeOnPowerEnabled = autoWakeOnPower,
+            powertrainAlertConfig = ptAlertCfg,
+            learnedWhPerKm = energyTracker.learnedWhPerKm,
+            lastRideSummary = lastRide,
             bleProjectionTriggerEnabled = bleTftTrigger,
             bleProjectionMode = bleTftMode,
             bleTFTNaviThemeMode = bleTftNaviTheme,
@@ -2556,7 +2594,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             activeStreamStartGen = startGen
             _uiState.update { it.copy(isStreamingToNinebot = true) }
             if (_uiState.value.keepAliveEnabled) {
-                val fgsStarted = DashboardForegroundService.start(appContext, "ZEEHODash 正在投屏到${model.shortActionTitle}")
+                val fgsStarted = DashboardForegroundService.start(appContext, "ZEE5Dash 正在投屏到${model.shortActionTitle}")
                 fgsRejectedInBg = !fgsStarted && !appForeground
             }
             if (model.brand == DashboardBrand.ZEEHO &&
@@ -2641,6 +2679,10 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             }
             activeStreamStartGen = streamStartGenCounter.incrementAndGet()
             _uiState.update { it.copy(isStreamingToNinebot = false) }
+            if (current.isStreamingToNinebot) {
+                val archiveTag = if (!recordManualStop && !fromDashboardExit) "锁车归档" else "结束投屏"
+                archiveRideSessionIfEligible(archiveTag)
+            }
             startRenderTimer(effectiveRenderFps())
             streamer.stop()
             if (recordManualStop || fromDashboardExit) {
@@ -2763,6 +2805,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
     fun zeroLeanAngle() = sensorProvider.zeroLeanAngle()
 
     fun resetTrip() {
+        archiveRideSessionIfEligible("重置清零")
         sensorProvider.resetTrip()
         bleClient.resetTripPeaks()
         externalControllerClient.resetTripAndPeaks()
@@ -2776,6 +2819,105 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             bleSpeedHistory.clear()
         }
         appendLog("已重置行程里程、极速与功率峰值统计", "SYS")
+    }
+
+    fun updatePowertrainAlertConfig(next: ZeehoPowertrainAlertConfig) {
+        val norm = next.normalized()
+        prefs.edit()
+            .putBoolean("zeeho_pt_alert_enabled", norm.enabled)
+            .putInt("zeeho_pt_ctrl_temp", norm.controllerTempWarnC)
+            .putInt("zeeho_pt_motor_temp", norm.motorTempWarnC)
+            .putInt("zeeho_pt_bat_temp", norm.batteryTempWarnC)
+            .putInt("zeeho_pt_cell_mv", norm.cellDeltaWarnMv)
+            .apply()
+        _uiState.update { it.copy(powertrainAlertConfig = norm) }
+        if (!norm.enabled) {
+            renderer.activePowertrainAlert = null
+            _uiState.update { it.copy(activePowertrainAlert = null) }
+        }
+    }
+
+    fun resetLearnedWhPerKm() {
+        val resetVal = synchronized(energyTrackerLock) {
+            energyTracker.resetLearnedBaseline()
+            energyTracker.learnedWhPerKm
+        }
+        prefs.edit()
+            .putFloat("zeeho_learned_wh_per_km", resetVal.toFloat())
+            .putFloat("zeeho_learned_total_km", 0f)
+            .apply()
+        _uiState.update { it.copy(learnedWhPerKm = resetVal) }
+        appendLog("已重置自学习续航基准电耗为 ${String.format(Locale.US, "%.1f", resetVal)} Wh/km", "SYS")
+    }
+
+    fun dismissLastRideSummary() {
+        prefs.edit().remove("zeeho_last_ride_summary_json").apply()
+        _uiState.update { it.copy(lastRideSummary = null) }
+    }
+
+    private fun loadStoredPowertrainAlertConfig(): ZeehoPowertrainAlertConfig {
+        return ZeehoPowertrainAlertConfig(
+            enabled = prefs.getBoolean("zeeho_pt_alert_enabled", true),
+            controllerTempWarnC = prefs.getInt("zeeho_pt_ctrl_temp", ZeehoPowertrainAlertConfig.DEFAULT_CONTROLLER_TEMP_C),
+            motorTempWarnC = prefs.getInt("zeeho_pt_motor_temp", ZeehoPowertrainAlertConfig.DEFAULT_MOTOR_TEMP_C),
+            batteryTempWarnC = prefs.getInt("zeeho_pt_bat_temp", ZeehoPowertrainAlertConfig.DEFAULT_BATTERY_TEMP_C),
+            cellDeltaWarnMv = prefs.getInt("zeeho_pt_cell_mv", ZeehoPowertrainAlertConfig.DEFAULT_CELL_DELTA_MV)
+        ).normalized()
+    }
+
+    private fun loadStoredLastRideSummary(): ZeehoRideSummary? {
+        val raw = prefs.getString("zeeho_last_ride_summary_json", null)?.takeIf { it.isNotBlank() } ?: return null
+        return runCatching {
+            val o = JSONObject(raw)
+            ZeehoRideSummary(
+                distanceKm = o.optDouble("distanceKm", 0.0),
+                durationSec = o.optDouble("durationSec", 0.0),
+                maxSpeedKmh = o.optDouble("maxSpeedKmh", 0.0),
+                avgSpeedKmh = o.optDouble("avgSpeedKmh", 0.0),
+                peakPowerWatts = o.optDouble("peakPowerWatts", 0.0),
+                consumedWh = o.optDouble("consumedWh", 0.0),
+                rideWhPerKm = if (o.has("rideWhPerKm") && !o.isNull("rideWhPerKm")) o.optDouble("rideWhPerKm") else null,
+                learnedWhPerKm = o.optDouble("learnedWhPerKm", ZeehoEnergyAndRideTracker.DEFAULT_WH_PER_KM),
+                finishedAtLabel = o.optString("finishedAtLabel", "")
+            ).takeIf { it.distanceKm >= ZeehoEnergyAndRideTracker.MIN_SUMMARY_DISTANCE_KM }
+        }.getOrNull()
+    }
+
+    private fun archiveRideSessionIfEligible(reasonLabel: String) {
+        val timeText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        val label = "$timeText $reasonLabel"
+        val (summary, learnedUpdated) = synchronized(energyTrackerLock) {
+            energyTracker.finishRideSession(label)
+        }
+        val learnedRate = synchronized(energyTrackerLock) { energyTracker.learnedWhPerKm }
+        val learnedKm = synchronized(energyTrackerLock) { energyTracker.learnedTotalKm }
+        if (learnedUpdated) {
+            prefs.edit()
+                .putFloat("zeeho_learned_wh_per_km", learnedRate.toFloat())
+                .putFloat("zeeho_learned_total_km", learnedKm.toFloat())
+                .apply()
+        }
+        if (summary != null) {
+            val json = JSONObject().apply {
+                put("distanceKm", summary.distanceKm)
+                put("durationSec", summary.durationSec)
+                put("maxSpeedKmh", summary.maxSpeedKmh)
+                put("avgSpeedKmh", summary.avgSpeedKmh)
+                put("peakPowerWatts", summary.peakPowerWatts)
+                put("consumedWh", summary.consumedWh)
+                if (summary.rideWhPerKm != null) put("rideWhPerKm", summary.rideWhPerKm)
+                put("learnedWhPerKm", summary.learnedWhPerKm)
+                put("finishedAtLabel", summary.finishedAtLabel)
+            }.toString()
+            prefs.edit().putString("zeeho_last_ride_summary_json", json).apply()
+            _uiState.update { it.copy(lastRideSummary = summary, learnedWhPerKm = learnedRate) }
+            appendLog(
+                "已归档本次骑行：${String.format(Locale.US, "%.1f", summary.distanceKm)} km · 极速 ${String.format(Locale.US, "%.0f", summary.maxSpeedKmh)} km/h · 学习电耗 ${String.format(Locale.US, "%.1f", learnedRate)} Wh/km",
+                "TRIP"
+            )
+        } else if (learnedUpdated) {
+            _uiState.update { it.copy(learnedWhPerKm = learnedRate) }
+        }
     }
 
     // MARK: - Offline Read-Only BLE Controls
@@ -3894,7 +4036,8 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                 bmsPeakPowerWatts = if (bmsPowerFallback != null) bmsTel.peakPowerWatts else 0.0,
                 bmsPeakRegenWatts = if (bmsPowerFallback != null) bmsTel.peakRegenWatts else 0.0,
                 speedHistory = bleSpeedHistory,
-                lastHistoryUptimeSec = lastBleHistoryUptime
+                lastHistoryUptimeSec = lastBleHistoryUptime,
+                allowExternalControllerGear = true
             )
             snap = arb.snapshot
             rawBleSpeed = arb.rawDirectSpeedForDiag
@@ -3935,12 +4078,47 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             )
         }
 
+        val estRangeKm = if (!state.isDemoMode) {
+            synchronized(energyTrackerLock) {
+                energyTracker.step(
+                    uptimeSec = now,
+                    isSimulated = false,
+                    tripDistanceKm = snap.displayedTripDistanceKm,
+                    tripDurationSec = snap.displayedTripDurationSec,
+                    speedKmh = snap.speedKmh,
+                    powerWatts = snap.vehiclePowerWatts,
+                    nominalVolts = resolvedBat.nominalVoltage,
+                    packVolts = resolvedBat.voltageVolts,
+                    bmsConnected = state.bmsConfig.enabled && smartBMSClient.state.isConnected,
+                    bmsTelemetry = smartBMSClient.telemetry
+                )
+            }
+        } else {
+            null
+        }
+        val ptAlert = if (state.isDemoMode) {
+            null
+        } else {
+            ZeehoPowertrainAlertEvaluator.evaluate(
+                config = state.powertrainAlertConfig,
+                controllerConnected = state.externalControllerConfig.enabled && externalControllerClient.state.isConnected,
+                controllerTelemetry = externalControllerClient.telemetry,
+                bmsConnected = state.bmsConfig.enabled && smartBMSClient.state.isConnected,
+                bmsTelemetry = smartBMSClient.telemetry
+            )
+        }
+        renderer.activePowertrainAlert = ptAlert
+        if (state.activePowertrainAlert != ptAlert) {
+            _uiState.update { it.copy(activePowertrainAlert = ptAlert) }
+        }
+
         snap = snap.copy(
             vehicleBatteryPercent = resolvedBat.percent,
             vehicleBatteryVoltage = resolvedBat.voltageVolts,
             batterySourceKind = resolvedBat.sourceKind,
             batteryNominalVoltage = resolvedBat.nominalVoltage,
-            batteryIsEstimated = resolvedBat.isEstimated
+            batteryIsEstimated = resolvedBat.isEstimated,
+            vehicleRangeKm = snap.vehicleRangeKm ?: estRangeKm
         )
 
         val nbConnForNitro = !state.isDemoMode && bleClient.state.isConnected
@@ -4557,7 +4735,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                     DashboardForegroundService.updateNotification(
                         appContext,
                         "${stats.statusText} · ${String.format(Locale.US, "%.1f FPS", stats.currentFps)}",
-                        "ZEEHODash 正在投屏到$modelTitle"
+                        "ZEE5Dash 正在投屏到$modelTitle"
                     )
                 }
             }
@@ -5322,7 +5500,8 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                 bmsPeakPowerWatts = if (bmsPowerFallback != null) bmsTel.peakPowerWatts else 0.0,
                 bmsPeakRegenWatts = if (bmsPowerFallback != null) bmsTel.peakRegenWatts else 0.0,
                 speedHistory = bleSpeedHistory,
-                lastHistoryUptimeSec = lastBleHistoryUptime
+                lastHistoryUptimeSec = lastBleHistoryUptime,
+                allowExternalControllerGear = true
             )
             snap = arb.snapshot
             lastBleHistoryUptime = arb.updatedLastHistoryUptimeSec

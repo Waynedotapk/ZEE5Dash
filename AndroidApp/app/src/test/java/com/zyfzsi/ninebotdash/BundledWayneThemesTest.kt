@@ -43,7 +43,8 @@ class BundledWayneThemesTest {
                 assertEquals(spec.installId, installed.installId)
                 assertNotNull("Expected FluxVM executable for ${spec.slug}", store.executable(spec.installId))
             }
-            assertEquals(4, store.installedThemes().size)
+            assertEquals(AndroidHotThemeStore.BUNDLED_AE5I_THEMES.size, store.installedThemes().size)
+            assertEquals(5, store.installedThemes().size)
         } finally {
             tempDir.deleteRecursively()
         }

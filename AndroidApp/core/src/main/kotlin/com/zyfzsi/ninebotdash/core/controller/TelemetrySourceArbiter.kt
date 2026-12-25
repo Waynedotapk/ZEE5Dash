@@ -55,7 +55,8 @@ object TelemetrySourceArbiter {
         bmsPeakPowerWatts: Double = 0.0,
         bmsPeakRegenWatts: Double = 0.0,
         speedHistory: MutableList<Double>,
-        lastHistoryUptimeSec: Double
+        lastHistoryUptimeSec: Double,
+        allowExternalControllerGear: Boolean = false
     ): Result {
         val activeControllerConnected = controllerEnabled && controllerConnected
         var snap = baseGpsSnapshot.copy(bleConnected = activeControllerConnected || ninebotConnected)
@@ -74,11 +75,14 @@ object TelemetrySourceArbiter {
             )
         }
 
-        // Gear is strictly read from Ninebot vehicle BLE `DIS 0x01:0x09` — never from external motor controllers.
-        val resolvedGear = if (ninebotConnected) {
-            freshNinebot.gearReading
-        } else {
-            VehicleGearReading()
+        // Gear: Ninebot BLE always wins when connected; ZEE5Dash enables external motor controller
+        // gear (Suniu / FarDriver / Lingbo / APT / Yanxin / AUSI / SPD) via opt-in flag while keeping
+        // default upstream behavior intact for Ninebot-only tests.
+        val resolvedGear = when {
+            ninebotConnected -> freshNinebot.gearReading
+            allowExternalControllerGear && activeControllerConnected && controllerTelemetry.gear != null ->
+                VehicleGearReading.fromExternalControllerRaw(controllerTelemetry.gear)
+            else -> VehicleGearReading()
         }
         snap = snap.copy(vehicleGear = resolvedGear)
 

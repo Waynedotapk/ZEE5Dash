@@ -316,7 +316,7 @@ class DashboardFrameGate(idleKeepaliveInterval: Double = 0.5) {
             lastGearTransitionUptime = uptime
         }
         lastGearKey = currentGearKey
-        val gearHoldWindow = if (capabilities.requiresNinebotBLE) 1.25 else 0.90
+        val gearHoldWindow = if (capabilities.requiresNinebotBLE || capabilities.usesGear) 1.25 else 0.90
         val gearTransitionActive = (uptime - lastGearTransitionUptime) < gearHoldWindow
 
         val wallpaperActive = capabilities.supportsCustomWallpaper && snapshot.wallpaper.hasWallpaper

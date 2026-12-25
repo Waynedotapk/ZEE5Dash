@@ -553,13 +553,13 @@ class DemoRideSimulator {
             speed
         }
         val demoGearRaw = when {
-            speed >= 58.0 -> 5
-            speed >= 32.0 -> 3
-            else -> 2
+            speed >= 48.0 -> 3
+            speed >= 26.0 -> 2
+            else -> 1
         }
         val demoGear = VehicleGearReading(
             rawValue = demoGearRaw,
-            label = VehicleGearReading.ninebotLabel(demoGearRaw) ?: "D",
+            label = demoGearRaw.toString(),
             source = VehicleGearSource.DEMO,
             isSamplePreview = true
         )

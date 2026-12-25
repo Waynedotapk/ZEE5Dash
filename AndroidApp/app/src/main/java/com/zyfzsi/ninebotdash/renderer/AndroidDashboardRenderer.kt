@@ -26,6 +26,7 @@ import com.zyfzsi.ninebotdash.renderer.generated.dispatchGeneratedNitroEffect
 import com.zyfzsi.ninebotdash.renderer.generated.dispatchGeneratedTheme
 import com.zyfzsi.ninebotdash.renderer.generated.drawDefaultNitroEffect
 import com.zyfzsi.ninebotdash.renderer.generated.drawKeepoutDebugOverlay
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoPowertrainAlert
 import com.zyfzsi.ninebotdash.renderer.generated.drawWeatherAlertBanner
 import com.zyfzsi.ninebotdash.renderer.generated.isNitroOverlayFXVisible
 import com.zyfzsi.ninebotdash.renderer.generated.makeNitroEffectContext
@@ -74,6 +75,8 @@ class AndroidDashboardRenderer(
     private val reactiveFX = ReactiveThemeState()
     private val nitroFX = NitroOverlayFXState()
     var nitroEffectOverride: NitroEffectOverride? = null
+    @Volatile
+    var activePowertrainAlert: ZeehoPowertrainAlert? = null
     @Volatile
     private var dynamicMapBackdrop: Bitmap? = null
     private data class BoundWallpaper(
@@ -386,6 +389,7 @@ class AndroidDashboardRenderer(
             dispatchGeneratedTheme(theme, dashCanvas, powerFX, reactiveFX, effectiveSnapshot)
             // Shared rain alert strip on top of every theme (Spec §3.4).
             drawWeatherAlertBanner(dashCanvas, effectiveSnapshot)
+            drawPowertrainAlertOverlay(dashCanvas, activePowertrainAlert, effectiveSnapshot.timestampMs)
 
             if (needsZeehoViewport || needsLegacyViewport) {
                 dashCanvas.restore()
@@ -540,6 +544,7 @@ class AndroidDashboardRenderer(
                 FluxRuntime.drawFailSafeSpeedHUD(dashCanvas, effectiveSnapshot, store.lastRuntimeError(installId) ?: "主题加载失败")
             }
             drawWeatherAlertBanner(dashCanvas, effectiveSnapshot)
+            drawPowertrainAlertOverlay(dashCanvas, activePowertrainAlert, effectiveSnapshot.timestampMs)
 
             if (needsZeehoViewport || needsLegacyViewport) {
                 dashCanvas.restore()

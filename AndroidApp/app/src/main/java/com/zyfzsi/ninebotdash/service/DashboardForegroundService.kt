@@ -86,7 +86,7 @@ class DashboardForegroundService : Service() {
             return candidates.distinct()
         }
 
-        fun start(context: Context, title: String = "ZEEHODash 正在投屏到 ZEEHO AE5i 仪表"): Boolean {
+        fun start(context: Context, title: String = "ZEE5Dash 正在投屏到 ZEEHO AE5i 仪表"): Boolean {
             return startInternal(
                 context = context,
                 title = title,
@@ -98,7 +98,7 @@ class DashboardForegroundService : Service() {
         fun startStandby(
             context: Context,
             statusText: String = "零功耗蓝牙监听中 · 拧钥匙通电自动直连投屏",
-            title: String = "ZEEHODash 上电自动投屏待机中"
+            title: String = "ZEE5Dash 上电自动投屏待机中"
         ): Boolean {
             return startInternal(
                 context = context,
@@ -151,7 +151,7 @@ class DashboardForegroundService : Service() {
         fun updateNotification(
             context: Context,
             statusText: String,
-            title: String = "ZEEHODash 正在投屏到 ZEEHO AE5i 仪表",
+            title: String = "ZEE5Dash 正在投屏到 ZEEHO AE5i 仪表",
             standbyMode: Boolean = false
         ) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
@@ -182,7 +182,7 @@ class DashboardForegroundService : Service() {
         private fun buildNotification(
             context: Context,
             text: String,
-            title: String = "ZEEHODash 正在投屏到 ZEEHO AE5i 仪表",
+            title: String = "ZEE5Dash 正在投屏到 ZEEHO AE5i 仪表",
             standbyMode: Boolean = false
         ): Notification {
             val openIntent = Intent(context, MainActivity::class.java).apply {
@@ -237,7 +237,7 @@ class DashboardForegroundService : Service() {
                     updateNotification(
                         context = this,
                         statusText = "零功耗蓝牙监听中 · 拧钥匙通电自动直连投屏",
-                        title = "ZEEHODash 上电自动投屏待机中",
+                        title = "ZEE5Dash 上电自动投屏待机中",
                         standbyMode = true
                     )
                 } else {
@@ -263,9 +263,9 @@ class DashboardForegroundService : Service() {
                 }
                 val standbyMode = intent.getBooleanExtra(EXTRA_STANDBY_MODE, false)
                 val title = intent.getStringExtra(EXTRA_TITLE) ?: if (standbyMode) {
-                    "ZEEHODash 上电自动投屏待机中"
+                    "ZEE5Dash 上电自动投屏待机中"
                 } else {
-                    "ZEEHODash 正在投屏到 ZEEHO AE5i 仪表"
+                    "ZEE5Dash 正在投屏到 ZEEHO AE5i 仪表"
                 }
                 val statusText = intent.getStringExtra(EXTRA_STATUS_TEXT) ?: if (standbyMode) {
                     "零功耗蓝牙监听中 · 拧钥匙通电自动直连投屏"
@@ -414,7 +414,7 @@ class DashboardForegroundService : Service() {
                 "仪表投屏后台保活",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "保持锁屏期间 ZEEHODash 仪表投屏与上电待机稳定运行"
+                description = "保持锁屏期间 ZEE5Dash 仪表投屏与上电待机稳定运行"
                 setShowBadge(false)
             }
             nm.createNotificationChannel(ch)

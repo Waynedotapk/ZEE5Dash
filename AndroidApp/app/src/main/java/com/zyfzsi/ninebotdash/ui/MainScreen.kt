@@ -137,6 +137,7 @@ import com.zyfzsi.ninebotdash.core.telemetry.dashboardDisplaySpeedKmh
 import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySource
 import com.zyfzsi.ninebotdash.core.telemetry.ThemeFavorites
 import com.zyfzsi.ninebotdash.core.update.AppReleaseInfo
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideSummary
 import com.zyfzsi.ninebotdash.core.update.AppUpdateChecker
 import com.zyfzsi.ninebotdash.core.whatsnew.WhatsNewCatalog
 import com.zyfzsi.ninebotdash.renderer.DashScreenProfile
@@ -308,6 +309,13 @@ fun MainScreen(
                     onSwitchSuggestedModel = { runtime.setDashboardModel(it) }
                 )
 
+                state.lastRideSummary?.let { summary ->
+                    LastRideSummaryCard(
+                        summary = summary,
+                        onDismiss = { runtime.dismissLastRideSummary() }
+                    )
+                }
+
                 val favDescriptors = remember(state.allThemeDescriptors, state.favoriteThemeIds) {
                     state.allThemeDescriptors.filter { it.id in state.favoriteThemeIds }
                 }
@@ -404,7 +412,7 @@ fun MainScreen(
             }
 
             Text(
-                "ZEEHODash v${BuildConfig.VERSION_NAME} · ZEEHO AE5i 专属衍生版（GPL-3.0）",
+                "ZEE5Dash v${BuildConfig.VERSION_NAME} · ZEEHO AE5i 专属衍生版（GPL-3.0）",
                 color = DashColors.TextTertiary,
                 fontSize = 11.sp,
                 textAlign = TextAlign.Center,
@@ -543,6 +551,8 @@ fun MainScreen(
                 if (enabled) onRequestP2pPermissions()
                 runtime.setAutoWakeOnPowerEnabled(enabled)
             },
+            onUpdatePowertrainAlertConfig = { runtime.updatePowertrainAlertConfig(it) },
+            onResetLearnedConsumption = { runtime.resetLearnedWhPerKm() },
             onImuFusionChange = { runtime.setImuFusionEnabled(it) },
             onGpsLagChange = { runtime.setGpsLagCompensation(it) },
             onMaxScaleChange = { runtime.setMaxScaleKmh(it) },
@@ -804,7 +814,7 @@ private fun MainPrimaryTopBar(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ic_launcher_foreground_photo),
-                contentDescription = "ZEEHODash",
+                contentDescription = "ZEE5Dash",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(30.dp)
@@ -2252,7 +2262,7 @@ private fun WelcomeNoticeDialog(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text("欢迎使用 ZEEHODash", color = DashColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("欢迎使用 ZEE5Dash", color = DashColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Text("ZEEHO AE5i 6.2 寸专属投屏座舱（非官方 GPL-3.0 衍生版）", color = DashColors.TextSecondary, fontSize = 12.5.sp)
             }
             Box(
@@ -2325,6 +2335,141 @@ private fun WelcomeNoticeDialog(
             color = DashColors.TextTertiary,
             fontSize = 12.sp,
             lineHeight = 17.sp
+        )
+    }
+}
+
+@Composable
+private fun LastRideSummaryCard(
+    summary: ZeehoRideSummary,
+    onDismiss: () -> Unit
+) {
+    GroupCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Bolt,
+                        contentDescription = null,
+                        tint = DashColors.Cyan,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        "单次骑行战报",
+                        color = DashColors.TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp
+                    )
+                    if (summary.finishedAtLabel.isNotBlank()) {
+                        Text(
+                            summary.finishedAtLabel,
+                            color = DashColors.TextTertiary,
+                            fontSize = 11.5.sp
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "收起骑行战报",
+                        tint = DashColors.TextTertiary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                RideSummaryStatCell(
+                    label = "本次里程",
+                    value = String.format(Locale.US, "%.1f km", summary.distanceKm),
+                    accent = DashColors.Cyan,
+                    modifier = Modifier.weight(1f)
+                )
+                RideSummaryStatCell(
+                    label = "骑行极速",
+                    value = String.format(Locale.US, "%.0f km/h", summary.maxSpeedKmh),
+                    accent = DashColors.TextPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                RideSummaryStatCell(
+                    label = "峰值功率",
+                    value = TelemetrySnapshot.formatPower(summary.peakPowerWatts),
+                    accent = DashColors.Amber,
+                    modifier = Modifier.weight(1f)
+                )
+                RideSummaryStatCell(
+                    label = "消耗能量",
+                    value = String.format(Locale.US, "%.0f Wh", summary.consumedWh),
+                    accent = DashColors.Green,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            val rideRateText = summary.rideWhPerKm?.let { String.format(Locale.US, "%.1f Wh/km", it) } ?: "--"
+            val learnedText = String.format(Locale.US, "%.1f Wh/km", summary.learnedWhPerKm)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(DashShapes.Small)
+                    .background(DashColors.BgObsidian)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    "本次电耗 $rideRateText  ·  记忆基准 $learnedText",
+                    color = DashColors.TextSecondary,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RideSummaryStatCell(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(DashShapes.Small)
+            .background(DashColors.BgObsidian)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(label, color = DashColors.TextTertiary, fontSize = 11.sp)
+        Text(
+            value,
+            color = accent,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            fontSize = 16.sp,
+            maxLines = 1
         )
     }
 }
