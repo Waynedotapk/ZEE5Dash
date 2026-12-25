@@ -116,7 +116,7 @@ class LfaZeehoSportThemeTest {
             timestampMs = 1_730_000_000_000L
         )
 
-        // Gear 1 -> Ice Blue
+        // Gear 1 -> ECO (Emerald-Mint)
         val c1 = CapturingTestCanvas()
         assertNull(
             FluxRuntime.renderTheme(
@@ -125,10 +125,10 @@ class LfaZeehoSportThemeTest {
             )
         )
         assertEquals(0, c1.saveDepth)
-        assertTrue(c1.texts.any { it.contains("GEAR  1") })
+        assertTrue(c1.texts.any { it == "ECO" })
         assertTrue(c1.texts.any { it.contains("RNG 68km") })
 
-        // Gear 2 -> Amber Gold
+        // Gear 2 -> STREET (Blazing Amber-Gold)
         val c2 = CapturingTestCanvas()
         assertNull(
             FluxRuntime.renderTheme(
@@ -137,9 +137,9 @@ class LfaZeehoSportThemeTest {
             )
         )
         assertEquals(0, c2.saveDepth)
-        assertTrue(c2.texts.any { it.contains("GEAR  2") })
+        assertTrue(c2.texts.any { it == "STREET" })
 
-        // Shift into Gear 3 -> ZEEHO-Sport multi-stage entry animation (t = 0.25s)
+        // Shift into Gear 3 -> ZEEHO Sport full-screen cinematic takeover (t = 0.25s)
         val c3Anim = CapturingTestCanvas()
         assertNull(
             FluxRuntime.renderTheme(
@@ -148,7 +148,7 @@ class LfaZeehoSportThemeTest {
             )
         )
         assertEquals(0, c3Anim.saveDepth)
-        assertTrue(c3Anim.texts.any { it == "ZEEHO-Sport" })
+        assertTrue(c3Anim.texts.any { it == "ZEEHO Sport" })
 
         // Gear 4 raw must clamp to Gear 3 (no 4+)
         val c4Clamp = CapturingTestCanvas()
@@ -159,7 +159,7 @@ class LfaZeehoSportThemeTest {
             )
         )
         assertEquals(0, c4Clamp.saveDepth)
-        assertTrue(c4Clamp.texts.any { it == "ZEEHO-Sport" })
+        assertTrue(c4Clamp.texts.any { it == "ZEEHO Sport" })
 
         // Powertrain redline overlay draws zero ops when null and draws warning pill when active
         val cSilent = CapturingTestCanvas()
