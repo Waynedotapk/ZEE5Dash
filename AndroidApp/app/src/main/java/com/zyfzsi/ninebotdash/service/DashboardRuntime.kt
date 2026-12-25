@@ -442,6 +442,14 @@ class DashboardRuntime private constructor(private val appContext: Context) {
     private var wasNitroActive = false
     private val frameGate = DashboardFrameGate(idleKeepaliveInterval = 0.5)
     private val batteryResolver = BatteryTelemetryResolver()
+    private val energyTrackerLock = Any()
+    private val energyTracker = ZeehoEnergyAndRideTracker(
+        initialLearnedWhPerKm = prefs.getFloat(
+            "zeeho_learned_wh_per_km",
+            ZeehoEnergyAndRideTracker.DEFAULT_WH_PER_KM.toFloat()
+        ).toDouble(),
+        initialLearnedTotalKm = prefs.getFloat("zeeho_learned_total_km", 0f).toDouble()
+    )
 
     val linkManager = NinebotLinkManager(appContext)
     private val ignitionWakeMonitor by lazy { ZeehoIgnitionWakeMonitor(appContext, mainHandler) }
@@ -563,16 +571,6 @@ class DashboardRuntime private constructor(private val appContext: Context) {
     private var lastBleDiagLogUptime = 0.0
     private var lastBleFallbackDiagUptime = 0.0
     private var lastNinebotYieldMode = false
-    private val energyTrackerLock = Any()
-    private val energyTracker: ZeehoEnergyAndRideTracker by lazy {
-        ZeehoEnergyAndRideTracker(
-            initialLearnedWhPerKm = prefs.getFloat(
-                "zeeho_learned_wh_per_km",
-                ZeehoEnergyAndRideTracker.DEFAULT_WH_PER_KM.toFloat()
-            ).toDouble(),
-            initialLearnedTotalKm = prefs.getFloat("zeeho_learned_total_km", 0f).toDouble()
-        )
-    }
     @Volatile
     private var bleGearDiagnosticProbeActive = false
     private val gearPollingSyncLock = Any()
