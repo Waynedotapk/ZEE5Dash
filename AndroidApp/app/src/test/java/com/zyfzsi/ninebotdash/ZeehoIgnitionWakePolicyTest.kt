@@ -1,0 +1,159 @@
+// Copyright (c) 2026 ZEEHODash Contributors (derived from zyfzsi/NinebotDash, GPL-3.0-only)
+// SPDX-License-Identifier: GPL-3.0-only
+
+package com.zyfzsi.ninebotdash
+
+import com.zyfzsi.ninebotdash.service.ZeehoIgnitionWakePolicy
+import com.zyfzsi.ninebotdash.service.ZeehoIgnitionWakeStateMachine
+import com.zyfzsi.ninebotdash.service.ZeehoIgnitionWakeStateMachine.TickAction
+import com.zyfzsi.ninebotdash.stream.NinebotP2pManager
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ZeehoIgnitionWakePolicyTest {
+
+    @Test
+    fun headUnitBleMatchesBoundNameAndRejectsTboxOrNeighborBike() {
+        // Exact bound AE5i 6.2" multimedia head-unit BLE name matches (100% stock bike, no controller needed).
+        assertTrue(
+            ZeehoIgnitionWakePolicy.matchesHeadUnitBleAdvertisement(
+                savedP2pName = "ZEEHO-20315a",
+                savedP2pMac = "AA:BB:CC:11:22:33",
+                advName = "ZEEHO-20315a",
+                advMac = "AA:BB:CC:11:22:34",
+                serviceUuidsUpper = emptySet(),
+                macMatcher = NinebotP2pManager::macMatchesVehicleBle
+            )
+        )
+        // Always-on 24/7 inductive-unlock T-Box (B354) without matching head-unit name MUST NOT wake!
+        assertFalse(
+            ZeehoIgnitionWakePolicy.matchesHeadUnitBleAdvertisement(
+                savedP2pName = "ZEEHO-20315a",
+                savedP2pMac = "AA:BB:CC:11:22:33",
+                advName = "CFMOTO-TBOX",
+                advMac = "AA:BB:CC:11:22:34",
+                serviceUuidsUpper = setOf(
+                    ZeehoIgnitionWakePolicy.ZEEHO_TBOX_INDUCTIVE_SERVICE_UUID,
+                    ZeehoIgnitionWakePolicy.EASYCONN_BLE_SERVICE_UUID
+                ),
+                macMatcher = NinebotP2pManager::macMatchesVehicleBle
+            )
+        )
+        // Neighbor's AE5i broadcasting EasyConn UUID with a different name MUST NOT wake!
+        assertFalse(
+            ZeehoIgnitionWakePolicy.matchesHeadUnitBleAdvertisement(
+                savedP2pName = "ZEEHO-20315a",
+                savedP2pMac = "AA:BB:CC:11:22:33",
+                advName = "ZEEHO-999999",
+                advMac = "11:22:33:44:55:66",
+                serviceUuidsUpper = setOf(ZeehoIgnitionWakePolicy.EASYCONN_BLE_SERVICE_UUID),
+                macMatcher = NinebotP2pManager::macMatchesVehicleBle
+            )
+        )
+    }
+
+    @Test
+    fun boundControllerAndBmsDischargeSignalsWorkAcrossAllBrands() {
+        assertTrue(
+            ZeehoIgnitionWakePolicy.matchesBoundControllerAdvertisement(
+                controllerEnabled = true,
+                preferredControllerMac = "11:22:33:AA:BB:CC",
+                advMac = "11:22:33:aa:bb:cc"
+            )
+        )
+        assertFalse(
+            ZeehoIgnitionWakePolicy.matchesBoundControllerAdvertisement(
+                controllerEnabled = true,
+                preferredControllerMac = "11:22:33:AA:BB:CC",
+                advMac = "99:88:77:66:55:44"
+            )
+        )
+        // BMS charging (-350W) or parked idle (5W) never triggers; active discharge >= 80W triggers.
+        assertFalse(
+            ZeehoIgnitionWakePolicy.isBmsDischargeWakeActive(
+                bmsEnabled = true,
+                bmsConnected = true,
+                controllerConnected = false,
+                dischargePowerWatts = -350.0
+            )
+        )
+        assertFalse(
+            ZeehoIgnitionWakePolicy.isBmsDischargeWakeActive(
+                bmsEnabled = true,
+                bmsConnected = true,
+                controllerConnected = false,
+                dischargePowerWatts = 5.0
+            )
+        )
+        assertTrue(
+            ZeehoIgnitionWakePolicy.isBmsDischargeWakeActive(
+                bmsEnabled = true,
+                bmsConnected = true,
+                controllerConnected = false,
+                dischargePowerWatts = 120.0
+            )
+        )
+    }
+
+    @Test
+    fun stateMachineLatchesPerRideRetriesColdBootAndAutoSleepsOnPowerOff() {
+        val sm = ZeehoIgnitionWakeStateMachine()
+
+        // 1. Key ON: controller wakes first, latches session.
+        assertTrue(sm.onSignalObserved(nowMs = 1_000L, canTrigger = true, isStreaming = false, isP2pConnecting = false))
+        assertFalse(sm.onSignalObserved(nowMs = 2_000L, canTrigger = true, isStreaming = false, isP2pConnecting = false))
+
+        // 2. AE5i screen still booting: allows up to 2 boot retries within window.
+        assertTrue(sm.onP2pReconnectFailed(nowMs = 6_000L, canTrigger = true, isStreaming = false))
+        assertTrue(sm.onP2pReconnectFailed(nowMs = 12_000L, canTrigger = true, isStreaming = false))
+        assertFalse(sm.onP2pReconnectFailed(nowMs = 18_000L, canTrigger = true, isStreaming = false))
+
+        // 3. Stream connects, then user manually stops while bike stays ON -> must NOT re-trigger.
+        sm.onStreamConnected(nowMs = 20_000L)
+        sm.onManualStop(nowMs = 30_000L)
+        assertFalse(sm.onSignalObserved(nowMs = 31_000L, canTrigger = true, isStreaming = false, isP2pConnecting = false))
+
+        // 4. Bike powers off for 25s -> re-arms for next ride.
+        assertEquals(
+            TickAction.REARMED_AFTER_POWER_OFF,
+            sm.evaluatePeriodicTick(
+                nowMs = 56_000L,
+                isStreaming = false,
+                isP2pGroupFormed = false,
+                isStreamConnected = false,
+                isControllerConnected = false,
+                autoWakeEnabled = true
+            )
+        )
+        assertTrue(sm.onSignalObserved(nowMs = 60_000L, canTrigger = true, isStreaming = false, isP2pConnecting = false))
+
+        // 5. Riding -> lock bike & walk away -> after 50s P2P disconnect + 25s signal silence -> auto-stop to standby!
+        sm.onStreamConnected(nowMs = 65_000L)
+        assertEquals(
+            TickAction.NONE,
+            sm.evaluatePeriodicTick(
+                nowMs = 70_000L,
+                isStreaming = true,
+                isP2pGroupFormed = false,
+                isStreamConnected = false,
+                isControllerConnected = false,
+                autoWakeEnabled = true
+            )
+        )
+        assertEquals(
+            TickAction.AUTO_STOP_STREAM_TO_STANDBY,
+            sm.evaluatePeriodicTick(
+                nowMs = 121_000L,
+                isStreaming = true,
+                isP2pGroupFormed = false,
+                isStreamConnected = false,
+                isControllerConnected = false,
+                autoWakeEnabled = true
+            )
+        )
+        // Re-armed immediately after auto-sleep for the next ride!
+        assertTrue(sm.onSignalObserved(nowMs = 200_000L, canTrigger = true, isStreaming = false, isP2pConnecting = false))
+    }
+}

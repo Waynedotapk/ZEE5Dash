@@ -179,6 +179,7 @@ fun MainScreen(
     var wallpaperEditorProfile by remember { mutableStateOf<DashScreenProfile?>(null) }
     var wallpaperEditorAllowSwitch by remember { mutableStateOf(false) }
     var showP2pScanner by remember { mutableStateOf(false) }
+    var p2pScannerOpenedForStreamStart by remember { mutableStateOf(false) }
     var showHotspotConfig by remember { mutableStateOf(false) }
     var showLogs by remember { mutableStateOf(false) }
     var confirmResetTrip by remember { mutableStateOf(false) }
@@ -215,6 +216,7 @@ fun MainScreen(
                 val missingP2p = !NinebotP2pManager.hasPermissions(context)
                 if (state.p2pState.savedDashboard == null) {
                     if (missingP2p) onRequestP2pPermissions()
+                    p2pScannerOpenedForStreamStart = true
                     showP2pScanner = true
                     return@toggle
                 }
@@ -323,6 +325,7 @@ fun MainScreen(
                 onSelectLinkMode = { runtime.setLinkMode(it) },
                 onOpenP2pScanner = {
                     onRequestP2pPermissions()
+                    p2pScannerOpenedForStreamStart = false
                     showP2pScanner = true
                 },
                 onReconnectLastP2p = {
@@ -333,6 +336,10 @@ fun MainScreen(
                 },
                 onDisconnectP2p = { runtime.disconnectP2pGroup() },
                 onTrustCurrentP2p = { runtime.trustCurrentP2pGroup() },
+                onToggleAutoWakeOnPower = { enabled ->
+                    if (enabled) onRequestP2pPermissions()
+                    runtime.setAutoWakeOnPowerEnabled(enabled)
+                },
                 onInAppConnectHotspot = {
                     runtime.requestInAppZeehoHotspotConnect(autoStartStream = true)
                 },
@@ -493,7 +500,9 @@ fun MainScreen(
             },
             onToggleShowAll = { runtime.setP2pShowAll(it) },
             onSelectPeer = { peer ->
-                runtime.connectP2pPeer(peer)
+                val startNow = p2pScannerOpenedForStreamStart || state.autoConnectAndCastOnP2p
+                p2pScannerOpenedForStreamStart = false
+                runtime.connectP2pPeer(peer, startStreamOnReady = startNow)
                 showP2pScanner = false
             }
         )
@@ -530,6 +539,10 @@ fun MainScreen(
             onPowerSavingChange = { runtime.setPowerSavingEnabled(it) },
             onAntiPreemptChange = { runtime.setAntiPreemptKeepalive(it) },
             onAutoCastOnP2pChange = { runtime.setAutoConnectAndCastOnP2p(it) },
+            onAutoWakeOnPowerChange = { enabled ->
+                if (enabled) onRequestP2pPermissions()
+                runtime.setAutoWakeOnPowerEnabled(enabled)
+            },
             onImuFusionChange = { runtime.setImuFusionEnabled(it) },
             onGpsLagChange = { runtime.setGpsLagCompensation(it) },
             onMaxScaleChange = { runtime.setMaxScaleKmh(it) },
@@ -1033,6 +1046,7 @@ private fun DashboardLinkCard(
     onReconnectLastP2p: () -> Unit,
     onDisconnectP2p: () -> Unit,
     onTrustCurrentP2p: () -> Unit,
+    onToggleAutoWakeOnPower: (Boolean) -> Unit,
     onInAppConnectHotspot: () -> Unit,
     onDisconnectHotspot: () -> Unit,
     onOpenHotspotConfig: () -> Unit
@@ -1123,6 +1137,62 @@ private fun DashboardLinkCard(
                     ) {
                         Text("确认这是 ZEEHO 仪表并保存", color = DashColors.Green, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
+                }
+
+                RowDivider(startInset = 16.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                "上电自动唤醒投屏",
+                                color = DashColors.TextPrimary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            if (state.isAutoWakeStandbyActive && !state.isStreamingToNinebot) {
+                                Surface(
+                                    color = DashColors.Green.copy(alpha = 0.16f),
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        "待机中",
+                                        color = DashColors.Green,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            when {
+                                p2p.savedDashboard == null -> "首次绑定仪表后生效 · 锁屏揣兜，通电即自动直连"
+                                state.autoWakeOnPowerEnabled -> "零功耗蓝牙待机 · 车机或控制器上电即投，断电休眠"
+                                else -> "已关闭后台待机（仅打开 App 时自动直连）"
+                            },
+                            color = DashColors.TextSecondary,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Switch(
+                        checked = state.autoWakeOnPowerEnabled,
+                        onCheckedChange = onToggleAutoWakeOnPower,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = DashColors.OnCyan,
+                            checkedTrackColor = DashColors.Cyan
+                        )
+                    )
                 }
 
                 RowDivider(startInset = 16.dp)

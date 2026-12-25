@@ -317,6 +317,7 @@ class MainActivity : ComponentActivity() {
     private fun requestP2pPermissions() {
         val perms = buildList {
             addAll(NinebotP2pManager.requiredPermissions())
+            addAll(AndroidBleTransport.requiredPermissions())
             add(Manifest.permission.ACCESS_FINE_LOCATION)
             add(Manifest.permission.ACCESS_COARSE_LOCATION)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

@@ -37,9 +37,11 @@ class DashboardForegroundService : Service() {
         private const val NOTIFICATION_ID = 5012
         const val ACTION_START = "com.zyfzsi.ninebotdash.action.START"
         const val ACTION_STOP = "com.zyfzsi.ninebotdash.action.STOP"
+        const val ACTION_STOP_STANDBY = "com.zyfzsi.ninebotdash.action.STOP_STANDBY"
         const val ACTION_UPDATE = "com.zyfzsi.ninebotdash.action.UPDATE"
         const val EXTRA_STATUS_TEXT = "status_text"
         const val EXTRA_TITLE = "title_text"
+        private const val EXTRA_STANDBY_MODE = "standby_mode"
         private const val EXTRA_START_TOKEN = "start_token"
 
         private val fgsStateLock = Any()
@@ -84,13 +86,42 @@ class DashboardForegroundService : Service() {
             return candidates.distinct()
         }
 
-        fun start(context: Context, title: String = "NinebotDash 正在投屏到九号 5 寸仪表"): Boolean {
+        fun start(context: Context, title: String = "ZEEHODash 正在投屏到 ZEEHO AE5i 仪表"): Boolean {
+            return startInternal(
+                context = context,
+                title = title,
+                statusText = "后台锁屏运行中，正在向仪表投屏",
+                standbyMode = false
+            )
+        }
+
+        fun startStandby(
+            context: Context,
+            statusText: String = "零功耗蓝牙监听中 · 拧钥匙通电自动直连投屏",
+            title: String = "ZEEHODash 上电自动投屏待机中"
+        ): Boolean {
+            return startInternal(
+                context = context,
+                title = title,
+                statusText = statusText,
+                standbyMode = true
+            )
+        }
+
+        private fun startInternal(
+            context: Context,
+            title: String,
+            statusText: String,
+            standbyMode: Boolean
+        ): Boolean {
             var failure: Throwable? = null
             val started = synchronized(fgsStateLock) {
                 val token = nextStartToken++
                 val intent = Intent(context, DashboardForegroundService::class.java).apply {
                     action = ACTION_START
                     putExtra(EXTRA_TITLE, title)
+                    putExtra(EXTRA_STATUS_TEXT, statusText)
+                    putExtra(EXTRA_STANDBY_MODE, standbyMode)
                     putExtra(EXTRA_START_TOKEN, token)
                 }
                 stopRequestedWhilePending = false
@@ -120,14 +151,15 @@ class DashboardForegroundService : Service() {
         fun updateNotification(
             context: Context,
             statusText: String,
-            title: String = "NinebotDash 正在投屏到九号仪表"
+            title: String = "ZEEHODash 正在投屏到 ZEEHO AE5i 仪表",
+            standbyMode: Boolean = false
         ) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             val active = runCatching {
                 nm.activeNotifications.any { it.id == NOTIFICATION_ID }
             }.getOrDefault(false)
             if (active) {
-                nm.notify(NOTIFICATION_ID, buildNotification(context, statusText, title))
+                nm.notify(NOTIFICATION_ID, buildNotification(context, statusText, title, standbyMode))
             }
         }
 
@@ -150,7 +182,8 @@ class DashboardForegroundService : Service() {
         private fun buildNotification(
             context: Context,
             text: String,
-            title: String = "NinebotDash 正在投屏到九号仪表"
+            title: String = "ZEEHODash 正在投屏到 ZEEHO AE5i 仪表",
+            standbyMode: Boolean = false
         ): Notification {
             val openIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -160,11 +193,14 @@ class DashboardForegroundService : Service() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
+            val stopAction = if (standbyMode) ACTION_STOP_STANDBY else ACTION_STOP
+            val stopLabel = if (standbyMode) "关闭待机" else "停止投屏"
+            val stopReqCode = if (standbyMode) 2 else 1
             val stopIntent = Intent(context, DashboardForegroundService::class.java).apply {
-                action = ACTION_STOP
+                action = stopAction
             }
             val stopPending = PendingIntent.getService(
-                context, 1, stopIntent,
+                context, stopReqCode, stopIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
@@ -175,7 +211,7 @@ class DashboardForegroundService : Service() {
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setContentIntent(openPending)
-                .addAction(android.R.drawable.ic_media_pause, "停止投屏", stopPending)
+                .addAction(android.R.drawable.ic_media_pause, stopLabel, stopPending)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .build()
         }
@@ -194,7 +230,28 @@ class DashboardForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                DashboardRuntime.get(this).stopNinebotStreaming()
+                val rt = DashboardRuntime.get(this)
+                rt.stopNinebotStreaming(recordManualStop = true)
+                if (rt.shouldKeepStandbyServiceAlive()) {
+                    releaseLocks()
+                    updateNotification(
+                        context = this,
+                        statusText = "零功耗蓝牙监听中 · 拧钥匙通电自动直连投屏",
+                        title = "ZEEHODash 上电自动投屏待机中",
+                        standbyMode = true
+                    )
+                } else {
+                    releaseLocks()
+                    ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+                return START_NOT_STICKY
+            }
+
+            ACTION_STOP_STANDBY -> {
+                DashboardRuntime.get(this).setAutoWakeOnPowerEnabled(false)
+                releaseLocks()
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -204,10 +261,22 @@ class DashboardForegroundService : Service() {
                     stopSelf(startId)
                     return START_NOT_STICKY
                 }
-                val title = intent.getStringExtra(EXTRA_TITLE) ?: "NinebotDash 正在投屏到九号仪表"
-                val statusText = intent.getStringExtra(EXTRA_STATUS_TEXT) ?: "后台锁屏运行中，正在向仪表投屏"
+                val standbyMode = intent.getBooleanExtra(EXTRA_STANDBY_MODE, false)
+                val title = intent.getStringExtra(EXTRA_TITLE) ?: if (standbyMode) {
+                    "ZEEHODash 上电自动投屏待机中"
+                } else {
+                    "ZEEHODash 正在投屏到 ZEEHO AE5i 仪表"
+                }
+                val statusText = intent.getStringExtra(EXTRA_STATUS_TEXT) ?: if (standbyMode) {
+                    "零功耗蓝牙监听中 · 拧钥匙通电自动直连投屏"
+                } else {
+                    "后台锁屏运行中，正在向仪表投屏"
+                }
                 val startToken = intent.getLongExtra(EXTRA_START_TOKEN, 0L)
-                startForegroundSafe(buildNotification(this, statusText, title))
+                startForegroundSafe(buildNotification(this, statusText, title, standbyMode = standbyMode))
+                val rt = DashboardRuntime.get(this)
+                val streamingNow = rt.uiState.value.isStreamingToNinebot
+                val standbyAlive = rt.shouldKeepStandbyServiceAlive()
                 val shouldStopNow = synchronized(fgsStateLock) {
                     if (startToken != 0L) {
                         pendingStartTokens.remove(startToken)
@@ -216,7 +285,7 @@ class DashboardForegroundService : Service() {
                     if (pendingStartTokens.isEmpty()) {
                         stopRequestedWhilePending = false
                     }
-                    deferredStop || !DashboardRuntime.get(this).uiState.value.isStreamingToNinebot
+                    deferredStop || (!streamingNow && !standbyAlive)
                 }
                 if (shouldStopNow) {
                     // Always stop only after startForegroundSafe() has satisfied Android O+ FGS contract,
@@ -226,7 +295,12 @@ class DashboardForegroundService : Service() {
                     stopSelf(startId)
                     return START_NOT_STICKY
                 }
-                acquireLocks()
+                if (streamingNow && !standbyMode) {
+                    acquireLocks()
+                } else {
+                    // Standby auto-wake mode holds ZERO CPU WakeLock and ZERO Wi-Fi Lock.
+                    releaseLocks()
+                }
                 return START_NOT_STICKY
             }
         }
@@ -340,7 +414,7 @@ class DashboardForegroundService : Service() {
                 "仪表投屏后台保活",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "保持锁屏或后台期间九号仪表投屏稳定运行"
+                description = "保持锁屏期间 ZEEHODash 仪表投屏与上电待机稳定运行"
                 setShowBadge(false)
             }
             nm.createNotificationChannel(ch)

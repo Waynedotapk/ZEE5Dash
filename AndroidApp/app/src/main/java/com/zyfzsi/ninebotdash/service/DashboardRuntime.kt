@@ -236,6 +236,8 @@ data class DashboardUiState(
     val antiPreemptKeepalive: Boolean = false,
     val hasEverConnectedBle: Boolean = false,
     val autoConnectAndCastOnP2p: Boolean = false,
+    val autoWakeOnPowerEnabled: Boolean = true,
+    val isAutoWakeStandbyActive: Boolean = false,
     val bleProjectionTriggerEnabled: Boolean = false,
     val bleProjectionMode: NinebotTFTProjectionMode = NinebotTFTProjectionMode.SIMPLE_NAVI,
     val tftProjectionState: NinebotTFTProjectionState = NinebotTFTProjectionState.Idle,
@@ -433,6 +435,9 @@ class DashboardRuntime private constructor(private val appContext: Context) {
     private val batteryResolver = BatteryTelemetryResolver()
 
     val linkManager = NinebotLinkManager(appContext)
+    private val ignitionWakeMonitor by lazy { ZeehoIgnitionWakeMonitor(appContext, mainHandler) }
+    @Volatile
+    private var pendingCastAfterManualPeerPick: Boolean = false
     private val streamer = AndroidNinebotStreamer(appContext)
     private val previewServer = AndroidHttpPreviewServer()
     private val sensorProvider = AndroidLocationMotionProvider(appContext)
@@ -750,6 +755,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             }
         }
         linkManager.hotspotConnector.startMonitoring()
+        setupIgnitionWakeMonitor()
         linkManager.p2pManager.start()
         observeP2pState()
         logEnvironmentSnapshot("应用启动")
@@ -841,6 +847,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         val autoCastOnP2p = if (dashboardModel.brand == DashboardBrand.ZEEHO) {
             prefs.getBoolean("nd_zeeho_auto_cast", true)
         } else if (hasEverBle) prefs.getBoolean("nd_auto_cast_on_p2p", false) else false
+        val autoWakeOnPower = prefs.getBoolean("nd_zeeho_auto_wake_power", true)
         val bleTftTrigger = if (hasEverBle) prefs.getBoolean("nd_ble_tft_trigger", false) else false
         val bleTftNaviTheme = if (hasEverBle) {
             NinebotTFTNaviThemeMode.fromRaw(prefs.getString("nd_ble_tft_navi_theme_mode", NinebotTFTNaviThemeMode.OFF.rawValue))
@@ -916,6 +923,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             antiPreemptKeepalive = antiPreempt,
             hasEverConnectedBle = hasEverBle,
             autoConnectAndCastOnP2p = autoCastOnP2p,
+            autoWakeOnPowerEnabled = autoWakeOnPower,
             bleProjectionTriggerEnabled = bleTftTrigger,
             bleProjectionMode = bleTftMode,
             bleTFTNaviThemeMode = bleTftNaviTheme,
@@ -1051,8 +1059,15 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         collector.execute {
             kotlinx.coroutines.runBlocking {
                 linkManager.p2pManager.state.collect { p2p ->
-                    val wifiWasEnabled = _uiState.value.p2pState.wifiP2pEnabled
+                    val prevP2p = _uiState.value.p2pState
+                    val wifiWasEnabled = prevP2p.wifiP2pEnabled
                     _uiState.update { it.copy(p2pState = p2p) }
+                    if (prevP2p.savedDashboard != p2p.savedDashboard ||
+                        prevP2p.isGroupFormed != p2p.isGroupFormed ||
+                        prevP2p.isConnecting != p2p.isConnecting
+                    ) {
+                        mainHandler.post { syncIgnitionWakeStandby(allowStartFgs = appForeground) }
+                    }
                     if (!wifiWasEnabled && p2p.wifiP2pEnabled) {
                         mainHandler.post { maybeAutoConnectAndCastZeeho("Wi-Fi Direct 已启用") }
                     }
@@ -1099,6 +1114,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             maybeAutoConnectBleOnForeground("应用进入前台")
             maybeAutoConnectPeripheralsOnForeground("应用进入前台")
             maybeAutoConnectAndCastZeeho("应用进入前台")
+            syncIgnitionWakeStandby(allowStartFgs = true)
             val cur = _uiState.value
             if ((cur.dashboardModel.brand == DashboardBrand.NINEBOT || cur.dashboardModel.brand == DashboardBrand.ZEEHO) &&
                 cur.isStreamingToNinebot &&
@@ -1205,6 +1221,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         maybeAutoConnectBleOnForeground("权限已授予")
         maybeAutoConnectPeripheralsOnForeground("权限已授予")
         maybeAutoConnectAndCastZeeho("权限已授予")
+        syncIgnitionWakeStandby(allowStartFgs = appForeground)
     }
 
     fun refreshLocationPermissionState(upgradeRunningServiceIfNeeded: Boolean = false) {
@@ -2199,6 +2216,109 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         }
     }
 
+    fun setAutoWakeOnPowerEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("nd_zeeho_auto_wake_power", enabled).apply()
+        _uiState.update { it.copy(autoWakeOnPowerEnabled = enabled) }
+        if (enabled) {
+            userStoppedZeehoAutoCast = false
+            ignitionWakeMonitor.resetLatch()
+        }
+        appendLog(
+            "上电自动唤醒投屏（后台待机）：${if (enabled) "已开启（锁屏零功耗监听车机/控制器上电）" else "已关闭"}",
+            "WAKE"
+        )
+        syncIgnitionWakeStandby(allowStartFgs = appForeground)
+    }
+
+    fun shouldKeepStandbyServiceAlive(): Boolean {
+        val s = _uiState.value
+        return s.dashboardModel.brand == DashboardBrand.ZEEHO &&
+            s.autoWakeOnPowerEnabled &&
+            s.linkMode == LinkMode.WIFI_DIRECT_P2P &&
+            !s.isDemoMode &&
+            (s.p2pState.savedDashboard != null ||
+                (s.externalControllerConfig.enabled && s.externalControllerConfig.isDeviceConfigured))
+    }
+
+    private fun setupIgnitionWakeMonitor() {
+        ignitionWakeMonitor.onLog = { msg -> appendLog(msg, "WAKE") }
+        ignitionWakeMonitor.onWakeTriggered = { sourceLabel ->
+            val cur = _uiState.value
+            if (cur.dashboardModel.brand == DashboardBrand.ZEEHO &&
+                cur.autoWakeOnPowerEnabled &&
+                cur.linkMode == LinkMode.WIFI_DIRECT_P2P &&
+                !cur.isDemoMode &&
+                !cur.isStreamingToNinebot
+            ) {
+                appendLog("⚡ 检测到车辆上电（$sourceLabel），自动唤醒 Wi-Fi Direct 直连并准备投屏…", "WAKE")
+                userStoppedZeehoAutoCast = false
+                zeehoPauseClearsOnDisconnect = false
+                userCancelledStreamP2pRecovery = false
+                autoLinkExternalControllerForStreaming()
+                autoLinkBmsForStreaming()
+                val p2p = linkManager.p2pManager.state.value
+                if (p2p.isGroupFormed && !p2p.isGroupOwner && p2p.isVerifiedNinebotGo && !p2p.groupOwnerAddress.isNullOrBlank()) {
+                    startNinebotStreaming(isAutoInitiated = true)
+                } else if (p2p.savedDashboard != null && NinebotP2pManager.hasPermissions(appContext)) {
+                    pendingZeehoAutoReconnect = true
+                    setPendingStreamAfterP2p(active = true)
+                    linkManager.p2pManager.reconnectLastSaved(forceFreshDiscover = true)
+                }
+            }
+        }
+        ignitionWakeMonitor.onBootRetryRequested = { attempt ->
+            val cur = _uiState.value
+            if (!cur.isStreamingToNinebot && cur.p2pState.savedDashboard != null && NinebotP2pManager.hasPermissions(appContext)) {
+                appendLog("车机屏幕启动中，第 $attempt 次自动补发 Wi-Fi Direct 直连…", "WAKE")
+                pendingZeehoAutoReconnect = true
+                setPendingStreamAfterP2p(active = true)
+                linkManager.p2pManager.reconnectLastSaved(forceFreshDiscover = true)
+            }
+        }
+        ignitionWakeMonitor.onAutoStopToStandby = {
+            if (_uiState.value.isStreamingToNinebot) {
+                appendLog("🌙 车辆已断电离开，自动停止编码推流并退回零功耗上电待机", "WAKE")
+                stopNinebotStreaming(recordManualStop = false)
+            }
+        }
+    }
+
+    private fun syncIgnitionWakeStandby(allowStartFgs: Boolean) {
+        val s = _uiState.value
+        val cfg = ZeehoIgnitionWakeMonitor.WakeConfig(
+            enabled = s.autoWakeOnPowerEnabled,
+            isZeehoP2pMode = s.dashboardModel.brand == DashboardBrand.ZEEHO && s.linkMode == LinkMode.WIFI_DIRECT_P2P,
+            isDemoMode = s.isDemoMode,
+            savedP2pName = s.p2pState.savedDashboard?.name,
+            savedP2pMac = s.p2pState.savedDashboard?.address,
+            controllerEnabled = s.externalControllerConfig.enabled,
+            controllerKindName = s.externalControllerConfig.kind.displayName,
+            controllerMac = s.externalControllerConfig.preferredDeviceID,
+            bmsEnabled = s.bmsConfig.enabled,
+            bmsKindName = s.bmsConfig.kind.displayName,
+            isStreaming = s.isStreamingToNinebot,
+            isP2pGroupFormed = s.p2pState.isGroupFormed,
+            isP2pConnecting = s.p2pState.isConnecting,
+            isStreamConnected = s.streamStats.isConnected,
+            isControllerConnected = s.controllerState.isConnected,
+            isBmsConnected = s.bmsState.isConnected
+        )
+        ignitionWakeMonitor.updateConfig(cfg)
+        val wantStandby = cfg.shouldKeepStandbyService
+        if (_uiState.value.isAutoWakeStandbyActive != wantStandby) {
+            _uiState.update { it.copy(isAutoWakeStandbyActive = wantStandby) }
+        }
+        if (!s.isStreamingToNinebot) {
+            if (wantStandby) {
+                if (allowStartFgs) {
+                    DashboardForegroundService.startStandby(appContext)
+                }
+            } else {
+                DashboardForegroundService.stop(appContext)
+            }
+        }
+    }
+
     fun setBleProjectionTriggerEnabled(enabled: Boolean) {
         if (!_uiState.value.hasEverConnectedBle && enabled) return
         prefs.edit().putBoolean("nd_ble_tft_trigger", enabled).apply()
@@ -2523,7 +2643,14 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             _uiState.update { it.copy(isStreamingToNinebot = false) }
             startRenderTimer(effectiveRenderFps())
             streamer.stop()
-            DashboardForegroundService.stop(appContext)
+            if (recordManualStop || fromDashboardExit) {
+                ignitionWakeMonitor.onManualStop()
+            }
+            if (shouldKeepStandbyServiceAlive()) {
+                DashboardForegroundService.startStandby(appContext)
+            } else {
+                DashboardForegroundService.stop(appContext)
+            }
             // Decision #1: Cancel any queued 0x23:0x71 start (even while tftProjectionState is still Idle)
             // and enqueue graceful [0x00] exit inside streamLifecycleLock so it is strictly FIFO-ordered
             // before any subsequent session's requestTFTProjectionStart().
@@ -2536,6 +2663,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             }
         }
         syncBackgroundPowerState()
+        syncIgnitionWakeStandby(allowStartFgs = shouldKeepStandbyServiceAlive())
         appendLog("已停止${current.dashboardModel.shortActionTitle}推流（蓝牙遥测保持当前连接状态）", "NINEBOT")
     }
 
@@ -2545,10 +2673,13 @@ class DashboardRuntime private constructor(private val appContext: Context) {
     }
     fun stopP2pDiscovery() = linkManager.p2pManager.stopDiscovery()
     fun setP2pShowAll(showAll: Boolean) = linkManager.p2pManager.setShowAllDevices(showAll)
-    fun connectP2pPeer(peer: P2pPeerItem, forceReplaceGroup: Boolean = false) {
+    fun connectP2pPeer(peer: P2pPeerItem, forceReplaceGroup: Boolean = false, startStreamOnReady: Boolean = false) {
         userStoppedZeehoAutoCast = false
         zeehoPauseClearsOnDisconnect = false
         userCancelledStreamP2pRecovery = false
+        if (startStreamOnReady) {
+            pendingCastAfterManualPeerPick = true
+        }
         cancelStreamP2pRecovery(resetAttempt = true)
         linkManager.p2pManager.connectToPeer(peer, forceReplaceGroup)
     }
@@ -4412,6 +4543,9 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                     linkManager.p2pManager.trustCurrentGroup("已收到仪表 5013 心跳回包")
                 }
             }
+            if (stats.isConnected) {
+                ignitionWakeMonitor.onStreamConnected()
+            }
             if (stats.isRunning && _uiState.value.keepAliveEnabled) {
                 val nowSec = uptimeSec()
                 val modelTitle = stats.dashboardModel.shortActionTitle
@@ -4450,7 +4584,9 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         linkManager.p2pManager.onLog = { msg -> appendLog(msg, "P2P") }
         linkManager.p2pManager.onReconnectFailed = { reason ->
             pendingZeehoAutoReconnect = false
+            pendingCastAfterManualPeerPick = false
             setPendingStreamAfterP2p(false)
+            ignitionWakeMonitor.onP2pReconnectFailed()
             val cur = _uiState.value
             if ((cur.dashboardModel.brand == DashboardBrand.NINEBOT || cur.dashboardModel.brand == DashboardBrand.ZEEHO) &&
                 cur.isStreamingToNinebot &&
@@ -4482,6 +4618,9 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             if (cur.dashboardModel.brand == DashboardBrand.ZEEHO) {
                 streamer.setP2pGroupFormed(true)
                 pendingZeehoAutoReconnect = false
+                val forceStartFromPick = pendingCastAfterManualPeerPick
+                pendingCastAfterManualPeerPick = false
+                syncIgnitionWakeStandby(allowStartFgs = appForeground)
                 if (cur.isStreamingToNinebot && cur.linkMode == LinkMode.WIFI_DIRECT_P2P) {
                     streamer.updateRoute(
                         targetIP = goIp,
@@ -4490,8 +4629,8 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                         forceReconnectIfDisconnected = true,
                         allowP2pInterfaceFallback = true
                     )
-                } else if (startFromPendingTap) {
-                    appendLog("一键重连仪表就绪，自动启动仪表投屏", "P2P")
+                } else if (startFromPendingTap || forceStartFromPick) {
+                    appendLog("仪表直连就绪，自动启动仪表投屏", "P2P")
                     startNinebotStreaming(isAutoInitiated = false)
                 } else {
                     maybeAutoConnectAndCastZeeho("ZEEHO 仪表连接就绪")
@@ -4917,6 +5056,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             _uiState.update { it.copy(controllerState = st) }
             syncGearPollingModeToBleClient()
             if (st.isConnected && !wasConnected) {
+                ignitionWakeMonitor.onControllerConnected(_uiState.value.externalControllerConfig.kind.displayName)
                 if (disableDemoOnceControllerConnects) {
                     disableDemoOnceControllerConnects = false
                     if (_uiState.value.isDemoMode) {
@@ -4927,6 +5067,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             } else if (!st.isActive) {
                 disableDemoOnceControllerConnects = false
             }
+            syncIgnitionWakeStandby(allowStartFgs = appForeground)
         }
         externalControllerClient.onTelemetryUpdated = { tel ->
             _uiState.update { it.copy(controllerTelemetry = tel) }
@@ -4965,9 +5106,14 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         }
         smartBMSClient.onStateChanged = { st ->
             _uiState.update { it.copy(bmsState = st) }
+            syncIgnitionWakeStandby(allowStartFgs = appForeground)
         }
         smartBMSClient.onTelemetryUpdated = { tel ->
             _uiState.update { it.copy(bmsTelemetry = tel) }
+            ignitionWakeMonitor.onBmsTelemetry(
+                _uiState.value.bmsConfig.kind.displayName,
+                tel.dischargePowerWatts
+            )
         }
         smartBMSClient.onConnectedDeviceUpdated = { deviceName, deviceID ->
             val cur = _uiState.value.bmsConfig

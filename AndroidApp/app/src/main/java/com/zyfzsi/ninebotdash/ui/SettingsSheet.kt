@@ -116,6 +116,7 @@ fun SettingsSheet(
     onPowerSavingChange: (Boolean) -> Unit,
     onAntiPreemptChange: (Boolean) -> Unit,
     onAutoCastOnP2pChange: (Boolean) -> Unit,
+    onAutoWakeOnPowerChange: (Boolean) -> Unit,
     onImuFusionChange: (Boolean) -> Unit,
     onGpsLagChange: (Double) -> Unit,
     onMaxScaleChange: (Double) -> Unit,
@@ -314,6 +315,17 @@ fun SettingsSheet(
                         checked = state.autoConnectAndCastOnP2p,
                         onCheckedChange = onAutoCastOnP2pChange
                     )
+                    if (isZeeho) {
+                        RowDivider()
+                        SwitchRow(
+                            title = "上电自动唤醒投屏（后台待机）",
+                            subtitle = "手机锁屏揣兜不掏出，嗅探到 AE5i 亮屏或任意已绑控制器上电即自动直连投屏，锁车离开 50 秒自动休眠（建议开启下方电池无限制）",
+                            icon = Icons.Default.PhonelinkLock,
+                            iconTint = DashColors.Cyan,
+                            checked = state.autoWakeOnPowerEnabled,
+                            onCheckedChange = onAutoWakeOnPowerChange
+                        )
+                    }
                 }
                 if (!isZeeho) {
                     RowDivider()
