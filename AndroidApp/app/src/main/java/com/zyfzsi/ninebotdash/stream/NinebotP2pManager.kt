@@ -11,7 +11,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.NetworkInfo
+import android.net.wifi.WifiManager
 import android.net.wifi.WpsInfo
 import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pDevice
@@ -70,7 +72,7 @@ data class P2pState(
     val allPeers: List<P2pPeerItem> = emptyList(),
     val savedDashboard: SavedP2pDashboard? = null,
     val pendingGroupConflict: P2pGroupConflict? = null,
-    val statusText: String = "未连接九号仪表"
+    val statusText: String = "未连接 ZEEHO 仪表"
 ) {
     val visiblePeers: List<P2pPeerItem>
         get() = if (showAllDevices) allPeers else allPeers.filter { it.looksLikeNinebot }
@@ -224,11 +226,50 @@ class NinebotP2pManager(private val appContext: Context) {
             return null
         }
 
+        fun isPersonalHotspotEnabled(context: Context): Boolean = runCatching {
+            val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                ?: return false
+            val state = wm.javaClass.getMethod("getWifiApState").invoke(wm) as? Int ?: return false
+            state == 13
+        }.getOrDefault(false)
+
+        fun isSystemLocationEnabled(context: Context): Boolean = runCatching {
+            val lm = context.applicationContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+                ?: return true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                lm.isLocationEnabled
+            } else {
+                @Suppress("DEPRECATION")
+                lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                    lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+            }
+        }.getOrDefault(true)
+
+        fun environmentWarning(context: Context): String? {
+            val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            if (wm != null && !wm.isWifiEnabled) {
+                return "系统 Wi-Fi 未开启，请先打开手机 Wi-Fi（无需手动连热点）"
+            }
+            if (isPersonalHotspotEnabled(context)) {
+                return "手机个人热点处于开启状态，会抢占 Wi-Fi Direct 射频，请先关闭个人热点"
+            }
+            if (!isSystemLocationEnabled(context)) {
+                return "系统定位总开关未开启，ColorOS 可能拦截附近仪表扫描，请打开下拉栏定位开关"
+            }
+            return null
+        }
+
         fun looksLikeNinebotDashboard(name: String): Boolean {
             val u = name.uppercase()
-            return u.contains("NINEBOT") ||
+            return u.contains("ZEEHO") ||
+                u.contains("AE5") ||
+                u.contains("AE4") ||
+                u.contains("AE6") ||
+                u.contains("AE8") ||
+                u.contains("CFMOTO") ||
+                u.contains("MOTOPLAY") ||
+                u.contains("NINEBOT") ||
                 u.contains("SEGWAY") ||
-                u.contains("ZEEHO") ||
                 u.startsWith("NB") ||
                 u.contains("TFT") ||
                 u.contains("DASH") ||
@@ -450,7 +491,7 @@ class NinebotP2pManager(private val appContext: Context) {
             statusText = "已直连仪表：$name"
         )
         if (!alreadyVerified) {
-            onLog?.invoke("✅ 已确认九号 P2P 仪表组：$name (${mac.ifBlank { "--" }}) | 依据：$reason")
+            onLog?.invoke("✅ 已确认 ZEEHO P2P 仪表组：$name (${mac.ifBlank { "--" }}) | 依据：$reason")
         }
         if (!goIp.isNullOrBlank()) {
             waitForLocalIpAndNotify(goIp, name, cur.interfaceName, attempt = 0)
@@ -466,10 +507,21 @@ class NinebotP2pManager(private val appContext: Context) {
             onLog?.invoke("Wi-Fi Direct 扫描缺少必要权限")
             return
         }
+        val envWarn = environmentWarning(appContext)
+        if (envWarn != null) {
+            onLog?.invoke("⚠️ $envWarn")
+            if (isPersonalHotspotEnabled(appContext)) {
+                _state.value = _state.value.copy(isDiscovering = false, statusText = envWarn)
+                return
+            }
+        }
         clearPendingAutoConnect()
         stopPeerPolling()
         lastLoggedPeerSummary = null
-        _state.value = _state.value.copy(isDiscovering = true, statusText = "正在扫描附近九号仪表…")
+        _state.value = _state.value.copy(
+            isDiscovering = true,
+            statusText = envWarn ?: "正在扫描附近 ZEEHO 仪表…"
+        )
         mgr.discoverPeers(ch, object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
                 onLog?.invoke("已启动 Wi-Fi Direct 仪表扫描")
@@ -506,7 +558,7 @@ class NinebotP2pManager(private val appContext: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    fun cancelPendingReconnect(statusText: String = "未连接九号仪表") {
+    fun cancelPendingReconnect(statusText: String = "未连接 ZEEHO 仪表") {
         val hadPending = pendingAutoConnectSaved != null || (_state.value.isConnecting && !_state.value.isGroupFormed)
         clearPendingAutoConnect()
         cancelConnectTimeout()
@@ -568,9 +620,9 @@ class NinebotP2pManager(private val appContext: Context) {
                     lastLoggedPeerSummary = summary
                     if (ninebotPeers.isNotEmpty()) {
                         val listText = ninebotPeers.take(3).joinToString(", ") { "${it.deviceName} (${it.deviceAddress})" }
-                        onLog?.invoke("P2P 扫描列表更新：共 ${items.size} 台设备，命中九号仪表：$listText")
+                        onLog?.invoke("P2P 扫描列表更新：共 ${items.size} 台设备，命中 ZEEHO 仪表：$listText")
                     } else if (items.isNotEmpty()) {
-                        onLog?.invoke("P2P 扫描列表更新：发现 ${items.size} 台其他直连设备，暂未见九号仪表")
+                        onLog?.invoke("P2P 扫描列表更新：发现 ${items.size} 台其他直连设备，暂未见 ZEEHO 仪表")
                     }
                 }
             }
@@ -616,7 +668,7 @@ class NinebotP2pManager(private val appContext: Context) {
                         owner.deviceName.equals(peer.deviceName, ignoreCase = true)
                     )
                 if (sameTarget) {
-                    onLog?.invoke("已复用当前九号仪表 P2P 组：${existingGroup.networkName}")
+                    onLog?.invoke("已复用当前 ZEEHO 仪表 P2P 组：${existingGroup.networkName}")
                     requestedTargetPeer = peer
                     lastNotifiedGoKey = null
                     refreshConnectionInfo()
@@ -662,6 +714,15 @@ class NinebotP2pManager(private val appContext: Context) {
             _state.value = cur.copy(statusText = "缺少附近设备权限")
             onReconnectFailed?.invoke("缺少附近设备权限")
             return
+        }
+        val envWarn = environmentWarning(appContext)
+        if (envWarn != null) {
+            onLog?.invoke("⚠️ $envWarn")
+            if (isPersonalHotspotEnabled(appContext)) {
+                _state.value = cur.copy(isConnecting = false, isDiscovering = false, statusText = envWarn)
+                onReconnectFailed?.invoke(envWarn)
+                return
+            }
         }
         if (pendingAutoConnectSaved != null && cur.isConnecting && !cur.isGroupFormed) {
             onLog?.invoke("已在自动搜索并重连 ${saved.name}，继续等待仪表上线…")
@@ -1087,7 +1148,7 @@ class NinebotP2pManager(private val appContext: Context) {
                     statusText = if (verified) {
                         "已直连仪表：$ownerName"
                     } else {
-                        "已连接设备：$ownerName（未识别为九号仪表，请核对）"
+                        "已连接设备：$ownerName（未识别为 ZEEHO 仪表，请核对）"
                     }
                 )
                 onLog?.invoke("Wi-Fi Direct 组网就绪：GO=$ownerName ($ownerMac) IP=$goIp 网卡=${ifaceName ?: "auto"} | 身份校验=$verifyTag")
@@ -1150,7 +1211,7 @@ class NinebotP2pManager(private val appContext: Context) {
             interfaceName = null,
             connectedDeviceName = null,
             connectedDeviceMac = null,
-            statusText = if (retryingBusy) _state.value.statusText else "未连接九号仪表"
+            statusText = if (retryingBusy) _state.value.statusText else "未连接 ZEEHO 仪表"
         )
         if (wasFormed) {
             onLog?.invoke("Wi-Fi Direct 组网已断开")
@@ -1162,6 +1223,21 @@ class NinebotP2pManager(private val appContext: Context) {
         val name = prefs.getString(KEY_SAVED_NAME, null)
         val mac = prefs.getString(KEY_SAVED_MAC, null)
         return if (!name.isNullOrBlank() && !mac.isNullOrBlank()) SavedP2pDashboard(name, mac) else null
+    }
+
+    /** Persists a ZEEHO dashboard P2P MAC imported from a MotoPlay QR / manual profile. */
+    fun saveQrDashboardProfile(name: String, macAddress: String): Boolean {
+        val cleanMac = ZeehoHotspotAutoConnector.normalizeMac(macAddress)
+        if (cleanMac.isEmpty()) return false
+        val cleanName = name.trim().ifEmpty { "ZEEHO AE5i" }
+        val saved = SavedP2pDashboard(cleanName, cleanMac)
+        saveDashboard(saved)
+        _state.value = _state.value.copy(
+            savedDashboard = saved,
+            statusText = if (_state.value.isGroupFormed) _state.value.statusText else "已绑定 ZEEHO P2P：$cleanName（靠近自动无感直连）"
+        )
+        onLog?.invoke("已绑定 ZEEHO P2P 目标：$cleanName ($cleanMac)")
+        return true
     }
 
     private fun saveDashboard(dash: SavedP2pDashboard) {

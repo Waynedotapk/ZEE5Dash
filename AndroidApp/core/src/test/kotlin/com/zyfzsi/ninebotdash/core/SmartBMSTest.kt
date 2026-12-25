@@ -280,6 +280,26 @@ class SmartBMSTest {
         assertEquals(4.5, pmRegen.first.currentAmps ?: 0.0, 0.05)
         assertEquals(-(76.40 * 4.5), pmRegen.first.dischargePowerWatts ?: 0.0, 1.0)
 
+        // Modern ANT with trailing 0xFE/0xFF extension sub-blocks before AA 55 (newer ANT V2 firmware)
+        val extBody = byteArrayOf(0xFF.toByte(), 0x01, 0x00, 0x02, 0x12, 0x34)
+        val extCrc = BMSChecksum.crc16Modbus(extBody, 0, extBody.size)
+        val extBlock = extBody + byteArrayOf((extCrc and 0xFF).toByte(), ((extCrc ushr 8) and 0xFF).toByte())
+        val extendedFrame = f.copyOfRange(0, totalLen - 2) + extBlock + byteArrayOf(0xAA.toByte(), 0x55)
+        val modernExt = ANTBMSDriver()
+        val pmExt = modernExt.ingestNotification(extendedFrame, BMSTelemetry(), 1800L, 11.5)
+        assertEquals(1, pmExt.second.validFrames)
+        assertEquals(68, pmExt.first.socPercent)
+        assertEquals(76.40, pmExt.first.packVoltageVolts ?: 0.0, 0.01)
+
+        // Verify F5 command probe rotation (0xBE -> Legacy DB DB -> 0xF5)
+        val probeDriver = ANTBMSDriver()
+        probeDriver.onConnected("ANT-BLE24PHUB", "FFE0")
+        assertTrue(probeDriver.initialHandshakeFrames().single().contentEquals(ANTBMSDriver.MODERN_STATUS_COMMAND))
+        val pLeg = probeDriver.nextPollFrames(1.5, 0.0, null, 0.0, 3.0)
+        assertTrue(pLeg.single().contentEquals(ANTBMSDriver.LEGACY_STATUS_COMMAND))
+        val pF5 = probeDriver.nextPollFrames(3.0, 0.0, null, 1.5, 3.0)
+        assertTrue(pF5.single().contentEquals(ANTBMSDriver.MODERN_STATUS_COMMAND_F5))
+
         // Legacy 140B AA 55 AA FF
         val legacy = ANTBMSDriver()
         val lf = makeLegacyAntFrame()

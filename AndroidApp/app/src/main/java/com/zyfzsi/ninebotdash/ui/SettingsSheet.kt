@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Fancy (zyfzsi) <https://github.com/zyfzsi/NinebotDash>
+// Modified on 2026-12-24 for AE5iDash (unofficial ZEEHO AE5i derivative, GPL-3.0-only).
 // SPDX-License-Identifier: GPL-3.0-only
 // Licensed under the GNU General Public License v3.0 with additional terms under Section 7 (see NOTICE).
 
@@ -107,7 +108,6 @@ fun SettingsSheet(
     onOpenBleSettings: () -> Unit,
     onOpenControllerSettings: () -> Unit,
     onOpenBatterySettings: () -> Unit,
-    onOpenNavigationSettings: () -> Unit,
     onOpenWallpaperSettings: () -> Unit,
     onManualTargetIpChange: (String) -> Unit,
     onDashboardModelChange: (NinebotDashboardModel) -> Unit,
@@ -121,7 +121,6 @@ fun SettingsSheet(
     onMaxScaleChange: (Double) -> Unit,
     onPreferBleChange: (Boolean) -> Unit,
     onKeepoutGuidesChange: (Boolean) -> Unit,
-    onWeatherAlertChange: (Boolean) -> Unit,
     onNitroEnabledChange: (Boolean) -> Unit,
     onNitroModeChange: (NitroTriggerMode) -> Unit,
     onNitroSensitivityChange: (NitroSensitivity) -> Unit,
@@ -182,14 +181,6 @@ fun SettingsSheet(
             SectionHeader("功能")
             GroupCard {
                 ListRow(
-                    title = "高德骑行导航",
-                    subtitle = if (state.amapKeyConfigured) "已配置 Key，${state.navTravelMode.displayName}" else "尚未配置高德 Key",
-                    icon = Icons.Default.Navigation,
-                    iconTint = DashColors.Cyan,
-                    onClick = onOpenNavigationSettings
-                )
-                RowDivider()
-                ListRow(
                     title = "电量与电压",
                     subtitle = if (state.bleState.isConnected &&
                         state.resolvedBattery.sourceKind == com.zyfzsi.ninebotdash.core.battery.BatterySourceKind.NONE
@@ -205,7 +196,7 @@ fun SettingsSheet(
                 if (!isZeeho) {
                     RowDivider()
                     ListRow(
-                        title = "九号车辆蓝牙",
+                        title = "ZEEHO车辆蓝牙",
                         subtitle = if (state.hasValidBleCredentials) "已保存凭证，${state.bleState.statusText}" else "按车上 P 键配对，或导入已有凭证",
                         icon = Icons.Default.Bluetooth,
                         iconTint = DashColors.Blue,
@@ -220,7 +211,7 @@ fun SettingsSheet(
                     } else if (isZeeho) {
                         "未启用"
                     } else {
-                        "未启用（可与九号蓝牙同时连接）"
+                        "未启用（可与ZEEHO蓝牙同时连接）"
                     },
                     icon = Icons.Default.Memory,
                     iconTint = DashColors.Purple,
@@ -229,35 +220,28 @@ fun SettingsSheet(
             }
 
             // ── Dashboard & streaming ───────────────────────────────────────
-            SectionHeader("仪表与投屏")
+            SectionHeader("ZEEHO AE5i 仪表与投屏")
             GroupCard {
                 ListRow(
-                    title = "仪表尺寸",
-                    subtitle = state.dashboardModel.pickerSubtitle,
+                    title = "专属适配仪表",
+                    subtitle = "1024×480 / 484 自适应 · PXC/TCP 10930 · 最高 60 FPS",
                     icon = Icons.Default.CropFree,
                     iconTint = DashColors.Cyan,
-                    onClick = { showDashboardModelPicker = true },
                     showChevron = false
                 ) {
                     Text(
-                        text = state.dashboardModel.compactTitle,
+                        text = "AE5i 6.2 寸",
                         color = DashColors.Cyan,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
-                    Icon(
-                        imageVector = Icons.Default.ExpandMore,
-                        contentDescription = "选择仪表尺寸",
-                        tint = DashColors.TextTertiary,
-                        modifier = Modifier.size(18.dp)
-                    )
                 }
                 RowDivider()
                 LabeledBlock(
-                    label = if (isZeeho) "极核仪表地址" else "热点模式仪表地址",
+                    label = if (isZeeho) "ZEEHO仪表地址" else "热点模式仪表地址",
                     hint = if (isZeeho) {
-                        "默认 ${state.dashboardModel.defaultIp}，连上极核 Wi-Fi 或直连后支持自动查找，一般无需修改"
+                        "默认 ${state.dashboardModel.defaultIp}，连上ZEEHO Wi-Fi 或直连后支持自动查找，一般无需修改"
                     } else {
                         "默认 ${state.dashboardModel.defaultIp}，一般无需修改"
                     }
@@ -283,8 +267,8 @@ fun SettingsSheet(
                         NinebotDashboardModel.FOUR_THREE_INCH -> "4.3 寸仪表最高自动限制为 10 FPS"
                         NinebotDashboardModel.SEVEN_INCH -> "7 寸仪表最高自动限制为 25 FPS"
                         NinebotDashboardModel.FIVE_INCH -> "推荐 15 FPS，延迟最低"
-                        NinebotDashboardModel.ZEEHO_SIX_TWO_INCH -> "极核 6.2 寸支持最高 60 FPS（常用 25 / 30 FPS，可切换 60 FPS 测试）"
-                        NinebotDashboardModel.ZEEHO_AE3_FIVE_INCH -> "极核 AE3 支持最高 60 FPS（推荐 30 FPS，1600×770 原生渲染）"
+                        NinebotDashboardModel.ZEEHO_SIX_TWO_INCH -> "AE5i 6.2 寸默认推荐 30 FPS（兼顾流畅与稳定）；可按需切换 60 FPS 高帧率"
+                        NinebotDashboardModel.ZEEHO_AE3_FIVE_INCH -> "ZEEHO AE3 支持最高 60 FPS（推荐 30 FPS，1600×770 原生渲染）"
                     }
                 ) {
                     ChipRow(
@@ -294,7 +278,7 @@ fun SettingsSheet(
                     )
                     if (isZeeho) {
                         if (state.targetFps >= 60) {
-                            InlineWarning("60 FPS 为极核实验高帧率，实际帧率取决于仪表拉帧上限与 Wi-Fi 稳定性。")
+                            InlineWarning("已切至 60 FPS 高帧率模式，实际流畅度取决于仪表拉帧上限与 Wi-Fi 稳定性；日常推荐 30 FPS。")
                         }
                     } else if (state.targetFps > 15) {
                         InlineWarning("高于 15 FPS 会明显增加仪表画面与车速显示延迟，建议切回 15。")
@@ -323,13 +307,7 @@ fun SettingsSheet(
                     RowDivider()
                     SwitchRow(
                         title = "自动连接车辆并投屏",
-                        subtitle = if (isZeeho) {
-                            "仪表直连模式下，打开 App 自动重连上次仪表并投屏；首次需手动直连一次，无需九号蓝牙凭证，手动停止后暂停自动触发"
-                        } else if (state.hasValidBleCredentials) {
-                            "打开应用后自动连接车辆蓝牙与仪表并开始投屏（手动停止后本次不再触发）"
-                        } else {
-                            "需先在蓝牙设置中导入有效离线凭证"
-                        },
+                        subtitle = "仪表直连模式下，打开 App 自动重连上次 ZEEHO 仪表并投屏（手动停止后暂停自动触发）",
                         icon = Icons.Default.PlayCircle,
                         iconTint = DashColors.Green,
                         accent = DashColors.Green,
@@ -337,33 +315,15 @@ fun SettingsSheet(
                         onCheckedChange = onAutoCastOnP2pChange
                     )
                 }
-                RowDivider()
-                SwitchRow(
-                    title = "防官方投屏抢屏",
-                    subtitle = "停车时保持画面持续刷新，避免后台「九号出行」抢回画面",
-                    icon = Icons.Default.Shield,
-                    iconTint = DashColors.Amber,
-                    checked = state.antiPreemptKeepalive,
-                    onCheckedChange = onAntiPreemptChange
-                )
-                RowDivider()
-                ListRow(
-                    title = "后台定位权限",
-                    subtitle = when {
-                        state.hasBackgroundLocationPermission -> "已授予「始终允许」，锁屏骑行 GPS 持续稳定"
-                        state.hasFineLocationPermission -> "当前仅「使用时允许」，点此设为「始终允许」防止锁屏断流"
-                        else -> "尚未授予定位权限，点此按步骤开启「始终允许」"
-                    },
-                    icon = Icons.Default.LocationOn,
-                    iconTint = if (state.hasBackgroundLocationPermission) DashColors.Green else DashColors.Amber,
-                    onClick = onRequestBackgroundLocation,
-                    showChevron = false
-                ) {
-                    Text(
-                        text = if (state.hasBackgroundLocationPermission) "已始终允许" else "去设置",
-                        color = if (state.hasBackgroundLocationPermission) DashColors.Green else DashColors.Amber,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
+                if (!isZeeho) {
+                    RowDivider()
+                    SwitchRow(
+                        title = "防官方投屏抢屏",
+                        subtitle = "停车时保持画面持续刷新，避免后台「ZEEHO 官方 App」抢回画面",
+                        icon = Icons.Default.Shield,
+                        iconTint = DashColors.Amber,
+                        checked = state.antiPreemptKeepalive,
+                        onCheckedChange = onAntiPreemptChange
                     )
                 }
                 RowDivider()
@@ -396,37 +356,8 @@ fun SettingsSheet(
             }
 
             // ── Data source & gauge ─────────────────────────────────────────
-            SectionHeader("测速与表盘")
+            SectionHeader("表盘与特效")
             GroupCard {
-                if (!isZeeho) {
-                    SwitchRow(
-                        title = "优先使用车辆蓝牙数据",
-                        subtitle = "连上车辆蓝牙后，用车辆车速与电量替代手机测速",
-                        icon = Icons.Default.Bluetooth,
-                        iconTint = DashColors.Blue,
-                        checked = state.preferBleTelemetry,
-                        onCheckedChange = onPreferBleChange
-                    )
-                    RowDivider()
-                }
-                SwitchRow(
-                    title = "车速灵敏度优化",
-                    subtitle = "融合手机惯导，让起步、刹车时车速更跟手（推荐）",
-                    icon = Icons.Default.Sensors,
-                    iconTint = DashColors.Cyan,
-                    checked = state.imuFusionEnabled,
-                    onCheckedChange = onImuFusionChange
-                )
-                if (state.imuFusionEnabled) {
-                    LabeledBlock(label = "加速跟手度", hint = null, startPadding = 64.dp) {
-                        ChipRow(
-                            options = listOf(0.8 to "轻度", 1.4 to "标准", 2.0 to "激进"),
-                            selected = state.gpsLagCompensationSec,
-                            onSelect = onGpsLagChange
-                        )
-                    }
-                }
-                RowDivider(startInset = 16.dp)
                 LabeledBlock(
                     label = "速度表满刻度（km/h）",
                     hint = if (state.maxScaleKmh == 25.0) "25 档下，实时车速、极速和均速最高显示 25 km/h。" else null
@@ -437,42 +368,35 @@ fun SettingsSheet(
                         onSelect = onMaxScaleChange
                     )
                 }
-                RowDivider(startInset = 16.dp)
-                SwitchRow(
-                    title = "下雨天气提醒",
-                    subtitle = "填了高德 Key 时，每 15 分钟用当前位置查一次高德天气，要下雨时仪表顶部弹提示",
-                    icon = Icons.Default.Warning,
-                    iconTint = DashColors.Cyan,
-                    checked = state.weatherAlertEnabled,
-                    onCheckedChange = onWeatherAlertChange
-                )
-                RowDivider(startInset = 16.dp)
                 val supportedWallpapers = state.allThemeDescriptors.filter { it.capabilities.supportsCustomWallpaper }
                 val supportedWallpaperCount = supportedWallpapers.count()
-                val activeWallpaperCount = supportedWallpapers.count { d ->
-                    d.id in state.wallpaperThemeIdsWithImage && (state.wallpaperConfigsById[d.id]?.isEnabled != false)
-                }
                 val activeDesc = state.activeThemeDescriptor
-                val currentWallpaperActive = activeDesc.capabilities.supportsCustomWallpaper &&
-                    activeDesc.id in state.wallpaperThemeIdsWithImage &&
-                    (state.wallpaperConfigsById[activeDesc.id]?.isEnabled != false)
-                val wallpaperSubtitle = when {
-                    activeDesc.capabilities.supportsCustomWallpaper && currentWallpaperActive ->
-                        "当前「${activeDesc.displayName}」已启用壁纸 · 共 $activeWallpaperCount 款主题生效"
-                    activeDesc.capabilities.supportsCustomWallpaper ->
-                        "为「${activeDesc.displayName}」等 $supportedWallpaperCount 款暗色主题分别设置静态照片壁纸"
-                    activeWallpaperCount > 0 ->
-                        "已为 $activeWallpaperCount 款暗色主题配置壁纸（当前主题使用专属背景）"
-                    else ->
-                        "支持为 $supportedWallpaperCount 款暗色主题独立配置静态壁纸，带避让框裁切与骑行护读遮罩"
+                if (supportedWallpaperCount > 0) {
+                    RowDivider(startInset = 16.dp)
+                    val activeWallpaperCount = supportedWallpapers.count { d ->
+                        d.id in state.wallpaperThemeIdsWithImage && (state.wallpaperConfigsById[d.id]?.isEnabled != false)
+                    }
+                    val currentWallpaperActive = activeDesc.capabilities.supportsCustomWallpaper &&
+                        activeDesc.id in state.wallpaperThemeIdsWithImage &&
+                        (state.wallpaperConfigsById[activeDesc.id]?.isEnabled != false)
+                    val wallpaperSubtitle = when {
+                        activeDesc.capabilities.supportsCustomWallpaper && currentWallpaperActive ->
+                            "当前「${activeDesc.displayName}」已启用壁纸 · 共 $activeWallpaperCount 款主题生效"
+                        activeDesc.capabilities.supportsCustomWallpaper ->
+                            "为「${activeDesc.displayName}」等 $supportedWallpaperCount 款暗色主题分别设置静态照片壁纸"
+                        activeWallpaperCount > 0 ->
+                            "已为 $activeWallpaperCount 款暗色主题配置壁纸（当前主题使用专属背景）"
+                        else ->
+                            "支持为 $supportedWallpaperCount 款暗色主题独立配置静态壁纸，带避让框裁切与骑行护读遮罩"
+                    }
+                    ListRow(
+                        title = "主题自定义壁纸",
+                        subtitle = wallpaperSubtitle,
+                        icon = Icons.Default.Image,
+                        iconTint = if (activeWallpaperCount > 0) DashColors.Green else DashColors.Cyan,
+                        onClick = onOpenWallpaperSettings
+                    )
                 }
-                ListRow(
-                    title = "主题自定义壁纸",
-                    subtitle = wallpaperSubtitle,
-                    icon = Icons.Default.Image,
-                    iconTint = if (activeWallpaperCount > 0) DashColors.Green else DashColors.Cyan,
-                    onClick = onOpenWallpaperSettings
-                )
                 RowDivider(startInset = 16.dp)
                 val nitroAccent = Color(state.nitroColorPreset.swatchArgb)
                 var nitroStrobeDelayDraft by remember(state.nitroStrobeDelaySec) {
@@ -709,10 +633,11 @@ fun SettingsSheet(
             }
 
             // ── About ───────────────────────────────────────────────────────
-            SectionHeader("关于")
+            SectionHeader("关于 ZEEHODash")
             GroupCard {
                 ListRow(
                     title = "版本",
+                    subtitle = "ZEEHO AE5i 专属非官方衍生版（修改日期 2026-12-24）",
                     icon = Icons.Default.Info,
                     iconTint = DashColors.TextSecondary,
                     showChevron = false
@@ -721,39 +646,11 @@ fun SettingsSheet(
                 }
                 RowDivider()
                 ListRow(
-                    title = "检查更新",
-                    subtitle = state.updateCheck.statusText,
-                    subtitleColor = if (state.updateCheck.isUpdateAvailable) DashColors.Cyan else DashColors.TextSecondary,
-                    icon = Icons.Default.SystemUpdate,
-                    iconTint = DashColors.Cyan,
-                    onClick = if (state.updateCheck.isChecking) null else onCheckForUpdates,
-                    showChevron = false
-                ) {
-                    if (state.updateCheck.isUpdateAvailable) {
-                        PillButton("下载", onOpenReleasesPage)
-                    } else {
-                        PillButton(
-                            if (state.updateCheck.isChecking) "检查中…" else "检查",
-                            onCheckForUpdates,
-                            filled = false,
-                            enabled = !state.updateCheck.isChecking
-                        )
-                    }
-                }
-                RowDivider()
-                ListRow(
-                    title = "GitHub 发布页",
+                    title = "上游开源仓库（GPL-3.0）",
+                    subtitle = "基于 Fancy (zyfzsi) 的 NinebotDash 开源项目改编",
                     icon = Icons.AutoMirrored.Filled.OpenInNew,
-                    iconTint = DashColors.TextSecondary,
+                    iconTint = DashColors.Cyan,
                     onClick = onOpenReleasesPage
-                )
-                RowDivider()
-                ListRow(
-                    title = "本次更新内容",
-                    subtitle = "${WhatsNewCatalog.current.versionBadge} 社区致谢与新功能",
-                    icon = Icons.Default.AutoAwesome,
-                    iconTint = DashColors.Purple,
-                    onClick = onShowWhatsNew
                 )
                 RowDivider()
                 ListRow(
@@ -1035,3 +932,4 @@ internal fun dashTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedLabelColor = DashColors.Cyan,
     unfocusedLabelColor = DashColors.TextSecondary
 )
+

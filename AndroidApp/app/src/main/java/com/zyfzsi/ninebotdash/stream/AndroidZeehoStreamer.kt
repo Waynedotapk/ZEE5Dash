@@ -8,6 +8,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Network
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -25,10 +27,12 @@ import org.json.JSONObject
 import java.io.Closeable
 import java.io.IOException
 import java.net.BindException
+import java.net.ConnectException
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
+import java.net.NoRouteToHostException
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
@@ -56,7 +60,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 internal class ZeehoPortInUseException(val port: Int, cause: Throwable? = null) :
-    IOException("极核 TCP $port 端口被占用，请彻底关闭官方极核 App 后重试", cause)
+    IOException("ZEEHO TCP $port 端口被占用，请彻底关闭官方ZEEHO App 后重试", cause)
 
 /** Persistent device-local RSA identity used for Android PXC HUID challenge-response. */
 internal data class ZeehoAndroidIdentity(
@@ -69,7 +73,7 @@ internal data class ZeehoAndroidIdentity(
     fun signHuid(huid: String): ByteArray {
         val raw = huid.toByteArray(StandardCharsets.UTF_8)
         if (raw.isEmpty() || raw.size > 117) {
-            throw IOException("极核仪表 HUID 长度异常 (${raw.size}B)")
+            throw IOException("ZEEHO仪表 HUID 长度异常 (${raw.size}B)")
         }
         val rsa = Cipher.getInstance("RSA/ECB/PKCS1Padding")
         rsa.init(Cipher.ENCRYPT_MODE, keyPair.private)
@@ -81,7 +85,7 @@ internal data class ZeehoAndroidIdentity(
         rsa.init(Cipher.DECRYPT_MODE, keyPair.public)
         val decrypted = String(rsa.doFinal(echoed), StandardCharsets.UTF_8)
         if (decrypted != expectedHuid) {
-            throw IOException("极核媒体通道身份校验失败")
+            throw IOException("ZEEHO媒体通道身份校验失败")
         }
     }
 
@@ -173,7 +177,7 @@ internal class AndroidZeehoPxcConnection(
         resources.add(closeable)
         if (closed) {
             runCatching { closeable.close() }
-            throw IOException("极核投屏会话已停止")
+            throw IOException("ZEEHO投屏会话已停止")
         }
         return closeable
     }
@@ -210,14 +214,14 @@ internal class AndroidZeehoPxcConnection(
                     listeners.add(port to track(server))
                 } catch (_: BindException) {
                     runCatching { server.close() }
-                    onLog("极核备选 TCP $port 端口被占用，继续使用主端口 ${ports.primaryListenPorts().joinToString("/")}")
+                    onLog("ZEEHO备选 TCP $port 端口被占用，继续使用主端口 ${ports.primaryListenPorts().joinToString("/")}")
                 }
             }
             for ((port, server) in listeners) {
                 threads.execute { acceptLoop(server, port) }
             }
             val boundDesc = listeners.joinToString("/") { it.first.toString() }
-            onLog("极核 TCP 已监听 $localIp:$boundDesc，正在向 $resolvedIp:${ports.announcement} 协商")
+            onLog("ZEEHO TCP 已监听 $localIp:$boundDesc，正在向 $resolvedIp:${ports.announcement} 协商")
 
             // 3. Announce Android client on TCP 10930.
             announcement.use { sock ->
@@ -231,7 +235,7 @@ internal class AndroidZeehoPxcConnection(
                 val reply = ZeehoPxcProtocol.readControl(sock.getInputStream())
                 val replyJson = JSONObject(ZeehoPxcProtocol.payloadStringTrimmingNul(reply.payload))
                 if (reply.command != 0x7000_0011 || !replyJson.optBoolean("status")) {
-                    throw IOException("极核仪表未接受 Android 投屏连接请求")
+                    throw IOException("ZEEHO仪表未接受 Android 投屏连接请求")
                 }
             }
         } catch (t: Throwable) {
@@ -249,37 +253,37 @@ internal class AndroidZeehoPxcConnection(
                 )
         ) {
             if (System.nanoTime() >= deadlineNs) {
-                throw SocketTimeoutException("极核媒体会话未就绪，请关闭官方极核 App 并在仪表开启投屏后重试")
+                throw SocketTimeoutException("ZEEHO媒体会话未就绪，请关闭官方ZEEHO App 并在仪表开启投屏后重试")
             }
             Thread.sleep(40)
         }
         checkHealth()
-        val size = negotiatedSize ?: throw IOException("极核仪表已启动媒体但未协商画面尺寸")
+        val size = negotiatedSize ?: throw IOException("ZEEHO仪表已启动媒体但未协商画面尺寸")
         if (!resolvedIp.startsWith("127.")) {
             appContext.getSharedPreferences(DISCOVERY_PREFS, Context.MODE_PRIVATE)
                 .edit()
                 .putString(KEY_LAST_ZEEHO_IP, resolvedIp)
                 .apply()
         }
-        onLog("极核 PXC 握手完成：仪表=$huName ($resolvedIp)，协商输出 $size，等待逐帧拉流")
+        onLog("ZEEHO PXC 握手完成：仪表=$huName ($resolvedIp)，协商输出 $size，等待逐帧拉流")
         return NegotiatedSession(targetIp = resolvedIp, mediaSize = size, huName = huName)
     }
 
     fun waitForH264Request(timeoutMs: Int = 5000): Long {
         checkHealth()
-        val sock = videoSocket ?: throw IOException("极核视频通道未连接")
+        val sock = videoSocket ?: throw IOException("ZEEHO视频通道未连接")
         val startedNs = SystemClock.elapsedRealtimeNanos()
         sock.soTimeout = timeoutMs
         val req = ZeehoPxcProtocol.readAuxiliary(sock.getInputStream())
         if (!ZeehoPxcProtocol.isPullFrameRequest(req)) {
-            throw IOException("极核视频通道收到 0x${Integer.toHexString(req.command)} (${req.payload.size}B)，预期 0x0072")
+            throw IOException("ZEEHO视频通道收到 0x${Integer.toHexString(req.command)} (${req.payload.size}B)，预期 0x0072")
         }
         return (SystemClock.elapsedRealtimeNanos() - startedNs) / 1_000_000L
     }
 
     fun sendH264(annexB: ByteArray): Long {
         checkHealth()
-        val sock = videoSocket ?: throw IOException("极核视频通道未连接")
+        val sock = videoSocket ?: throw IOException("ZEEHO视频通道未连接")
         val packet = ZeehoPxcProtocol.encodeH264Frame(annexB, includePrefix = !videoPrefixSent)
         val startedNs = SystemClock.elapsedRealtimeNanos()
         val out = sock.getOutputStream()
@@ -291,7 +295,7 @@ internal class AndroidZeehoPxcConnection(
 
     fun checkHealth() {
         failure?.let { throw it }
-        if (closed) throw IOException("极核投屏会话已停止")
+        if (closed) throw IOException("ZEEHO投屏会话已停止")
     }
 
     override fun close() {
@@ -301,7 +305,7 @@ internal class AndroidZeehoPxcConnection(
         if (ctrl != null) {
             runCatching {
                 sendControl(ctrl, 0x20590, "{\"control\":0}")
-                onLog("极核已发送停止投屏通知 (0x20590 control=0)")
+                onLog("ZEEHO已发送停止投屏通知 (0x20590 control=0)")
             }
         }
         for (res in resources) {
@@ -330,6 +334,162 @@ internal class AndroidZeehoPxcConnection(
         }
     }
 
+    /**
+     * Queries `_EasyConn._tcp` DNS-SD on Android 13+ bound to the P2P/Wi-Fi [Network] (fast 800ms cap)
+     * with a strictly serialized [NsdManager.ResolveListener] queue (aligned with `zeeho-dashboard-next`
+     * `EasyConnDiscovery.java`) in case the AE5i dashboard shifted its announcement port within `10931..10939`.
+     */
+    private fun discoverEasyConnPort(host: String): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || network == null || closed) return 0
+        val nsd = appContext.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return 0
+        val done = CountDownLatch(1)
+        val open = java.util.concurrent.atomic.AtomicBoolean(true)
+        val resolving = java.util.concurrent.atomic.AtomicBoolean(false)
+        val foundPort = java.util.concurrent.atomic.AtomicInteger(0)
+        val base = ports.announcement
+        val maxPort = base + 9
+
+        class SerializedResolver : NsdManager.ResolveListener {
+            private val pending = ArrayDeque<NsdServiceInfo>()
+
+            @Synchronized
+            fun enqueue(serviceInfo: NsdServiceInfo) {
+                if (!open.get() || network != serviceInfo.network || pending.size >= 8) return
+                pending.addLast(serviceInfo)
+                drainNext()
+            }
+
+            private fun drainNext() {
+                while (open.get() && foundPort.get() == 0 && !resolving.get() && pending.isNotEmpty()) {
+                    val next = pending.removeFirst()
+                    try {
+                        resolving.set(true)
+                        @Suppress("DEPRECATION")
+                        nsd.resolveService(next, Runnable::run, this)
+                        if (!open.get() && Build.VERSION.SDK_INT >= 34) {
+                            runCatching { nsd.stopServiceResolution(this) }
+                        }
+                    } catch (_: RuntimeException) {
+                        resolving.set(false)
+                    }
+                }
+            }
+
+            @Synchronized
+            override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                resolving.set(false)
+                drainNext()
+            }
+
+            @Synchronized
+            override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
+                resolving.set(false)
+                if (open.get() && network == serviceInfo.network) {
+                    val p = serviceInfo.port
+                    if (p in base..maxPort) {
+                        val matched = if (Build.VERSION.SDK_INT >= 34) {
+                            serviceInfo.hostAddresses.any { it.hostAddress == host }
+                        } else {
+                            @Suppress("DEPRECATION")
+                            serviceInfo.host?.hostAddress == host
+                        }
+                        if (matched && foundPort.compareAndSet(0, p)) {
+                            done.countDown()
+                        }
+                    }
+                }
+                drainNext()
+            }
+        }
+
+        val resolver = SerializedResolver()
+        val discoveryListener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(regType: String) = Unit
+            override fun onDiscoveryStopped(serviceType: String) { done.countDown() }
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) { done.countDown() }
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+            override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
+            override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                resolver.enqueue(serviceInfo)
+            }
+        }
+        var started = false
+        return try {
+            nsd.discoverServices("_EasyConn._tcp", NsdManager.PROTOCOL_DNS_SD, network, Runnable::run, discoveryListener)
+            started = true
+            for (i in 0 until 8) {
+                if (closed || done.await(100, TimeUnit.MILLISECONDS)) break
+            }
+            if (closed) 0 else foundPort.get()
+        } catch (_: Throwable) {
+            0
+        } finally {
+            open.set(false)
+            if (started) runCatching { nsd.stopServiceDiscovery(discoveryListener) }
+            if (Build.VERSION.SDK_INT >= 34 && resolving.get()) {
+                runCatching { nsd.stopServiceResolution(resolver) }
+            }
+        }
+    }
+
+    /**
+     * Connects to the EasyConn announcement port on [remoteIp]:
+     * 1. Fast-path: tries the default port (`10930`) immediately (with 1 transient retry on fresh P2P
+     *    [SocketTimeoutException]/[NoRouteToHostException]) so normal handshakes pay 0ms mDNS overhead.
+     * 2. Fallback: only if `10930` refuses connection ([ConnectException]), queries `_EasyConn._tcp`
+     *    mDNS and scans `10931..10939`.
+     */
+    private fun connectAnnouncementWithPortFallback(
+        localAddr: InetAddress,
+        remoteIp: String,
+        timeoutMs: Int,
+        isLoopback: Boolean
+    ): Socket {
+        val base = ports.announcement
+        if (isLoopback) {
+            return openOutboundSocket(localAddr, remoteIp, base, timeoutMs)
+        }
+        var retriedTransient = false
+        var lastError: IOException? = null
+        while (!closed) {
+            try {
+                return openOutboundSocket(localAddr, remoteIp, base, timeoutMs)
+            } catch (e: IOException) {
+                lastError = e
+                if (!retriedTransient && (e is SocketTimeoutException || e is NoRouteToHostException)) {
+                    retriedTransient = true
+                    continue
+                }
+                if (e !is ConnectException) throw e
+                break
+            }
+        }
+
+        val orderedPorts = ArrayDeque<Int>()
+        val seen = LinkedHashSet<Int>()
+        seen.add(base)
+        val advertised = discoverEasyConnPort(remoteIp)
+        if (advertised in (base + 1)..(base + 9) && seen.add(advertised)) {
+            onLog("EasyConn mDNS 发现顺延公告端口：$remoteIp:$advertised")
+            orderedPorts.addLast(advertised)
+        }
+        for (p in (base + 1)..(base + 9)) {
+            if (seen.add(p)) orderedPorts.addLast(p)
+        }
+        while (orderedPorts.isNotEmpty() && !closed) {
+            val port = orderedPorts.removeFirst()
+            try {
+                val s = openOutboundSocket(localAddr, remoteIp, port, timeoutMs)
+                onLog("ZEEHO 公告端口顺延命中：$remoteIp:$port")
+                return s
+            } catch (e: IOException) {
+                lastError = e
+                if (e !is ConnectException) throw e
+            }
+        }
+        throw lastError ?: IOException("无法连接 ZEEHO 公告端口 $remoteIp:$base..${base + 9}")
+    }
+
     private fun connectAnnouncement(localAddr: InetAddress): Pair<String, Socket> {
         val isLoopback = targetIp.startsWith("127.") || localIp.startsWith("127.")
         val prefixLen = if (isLoopback) 24 else resolvePrefixLength(localIp)
@@ -339,17 +499,17 @@ internal class AndroidZeehoPxcConnection(
             if (sameSubnetOrForced) {
                 try {
                     val timeout = if (isLoopback || !autoDiscoverOnSubnet) 3000 else 1000
-                    val s = openOutboundSocket(localAddr, targetIp, ports.announcement, timeout)
+                    val s = connectAnnouncementWithPortFallback(localAddr, targetIp, timeout, isLoopback)
                     return targetIp to s
                 } catch (e: IOException) {
                     if (isLoopback || !autoDiscoverOnSubnet) throw e
-                    onLog("极核直连 $targetIp:${ports.announcement} 未响应，自动扫描当前 Wi-Fi 子网…")
+                    onLog("ZEEHO直连 $targetIp:${ports.announcement} 未响应，自动扫描当前 Wi-Fi 子网…")
                 }
             } else {
                 onLog("配置地址 $targetIp 与当前本机 ($localIp/$prefixLen) 不在同网段，自动扫描当前 Wi-Fi 子网…")
             }
         } else if (!autoDiscoverOnSubnet) {
-            throw IOException("请填写有效的极核仪表 IP 地址")
+            throw IOException("请填写有效的ZEEHO仪表 IP 地址")
         }
 
         val previousIp = appContext.getSharedPreferences(DISCOVERY_PREFS, Context.MODE_PRIVATE)
@@ -364,7 +524,7 @@ internal class AndroidZeehoPxcConnection(
             throw IOException("当前 Wi-Fi 子网无可用扫描地址 ($localIp/$prefixLen)")
         }
 
-        onLog("极核正在自动查找仪表 IP（本机 $localIp/$prefixLen，扫描 TCP ${ports.announcement}）")
+        onLog("ZEEHO正在自动查找仪表 IP（本机 $localIp/$prefixLen，扫描 TCP ${ports.announcement}）")
         val batchSize = 16
         var idx = 0
         while (idx < candidates.size) {
@@ -393,19 +553,19 @@ internal class AndroidZeehoPxcConnection(
             latch.await(1500, TimeUnit.MILLISECONDS)
             if (closed) {
                 hits.forEach { runCatching { it.second.close() } }
-                throw IOException("极核投屏会话已停止")
+                throw IOException("ZEEHO投屏会话已停止")
             }
             for (cand in batch) {
                 val matched = hits.firstOrNull { it.first == cand }
                 if (matched != null) {
                     hits.filter { it.first != cand }.forEach { runCatching { it.second.close() } }
-                    onLog("极核自动发现仪表 IP：${matched.first}:${ports.announcement}")
+                    onLog("ZEEHO自动发现仪表 IP：${matched.first}:${ports.announcement}")
                     return matched
                 }
             }
             idx += batchSize
         }
-        throw SocketTimeoutException("自动查找未发现极核仪表（本机 $localIp），请确认已连上极核 Wi-Fi 并开启仪表投屏")
+        throw SocketTimeoutException("自动查找未发现ZEEHO仪表（本机 $localIp），请确认已连上ZEEHO Wi-Fi 并开启仪表投屏")
     }
 
     private fun resolvePrefixLength(ip: String): Int {
@@ -437,7 +597,7 @@ internal class AndroidZeehoPxcConnection(
                     continue
                 }
                 client.tcpNoDelay = true
-                onLog("极核 TCP $port 已回连")
+                onLog("ZEEHO TCP $port 已回连")
                 if (ports.isVideo(port)) {
                     if (videoSocket == null && !closed) {
                         videoSocket = client
@@ -482,10 +642,10 @@ internal class AndroidZeehoPxcConnection(
                     val name = info.optString("HUName")
                     val huid = info.optString("HUID")
                     if (name.isEmpty() || name.toByteArray(StandardCharsets.UTF_8).size > 128 || huid.isEmpty()) {
-                        throw IOException("极核仪表设备资料缺少 HUName 或 HUID")
+                        throw IOException("ZEEHO仪表设备资料缺少 HUName 或 HUID")
                     }
                     if (name == "TL-DASH-V2") {
-                        throw IOException("目标仪表为台铃 TL-DASH-V2，非极核协议")
+                        throw IOException("目标仪表为台铃 TL-DASH-V2，非ZEEHO协议")
                     }
                     val id = identity ?: throw IOException("本机 RSA 身份未初始化")
                     val sig = id.signHuid(huid)
@@ -510,7 +670,7 @@ internal class AndroidZeehoPxcConnection(
                         .toString()
                     sendControl(socket, req.command + 1, responseJson, req.identifier)
                     identified.countDown()
-                    onLog("极核仪表报告 HUName=$name，已回应本机 RSA 身份")
+                    onLog("ZEEHO仪表报告 HUName=$name，已回应本机 RSA 身份")
                     continue
                 }
                 0x10450 -> {
@@ -545,7 +705,7 @@ internal class AndroidZeehoPxcConnection(
                 sendControl(socket, 0x205a0, "{\"isMaskVisible\":false}", identifier = 5)
                 sendControl(socket, 0x20590, "{\"control\":1}", identifier = 6)
                 reverseControlReady.countDown()
-                onLog("极核已发送开始投屏通知 (0x204c0..0x205a0 + 0x20590 control=1)")
+                onLog("ZEEHO已发送开始投屏通知 (0x204c0..0x205a0 + 0x20590 control=1)")
                 threads.execute { keepaliveLoop(socket) }
             }
         }
@@ -577,14 +737,14 @@ internal class AndroidZeehoPxcConnection(
             when (req.command) {
                 0x10 -> {
                     if (req.payload.size < 32) {
-                        throw IOException("极核媒体配置载荷不足 32 字节")
+                        throw IOException("ZEEHO媒体配置载荷不足 32 字节")
                     }
                     val bb = ByteBuffer.wrap(req.payload).order(ByteOrder.LITTLE_ENDIAN)
                     val reportedW = bb.short.toInt() and 0xFFFF
                     val reportedH = bb.short.toInt() and 0xFFFF
                     val reported = ZeehoFrameSize(reportedW, reportedH)
                     val negotiated = ZeehoFrameSize.negotiateSixTwoInch(reported)
-                        ?: throw IOException("极核仪表不支持上报尺寸：$reported")
+                        ?: throw IOException("ZEEHO仪表不支持上报尺寸：$reported")
                     if (!identified.await(5, TimeUnit.SECONDS)) {
                         throw IOException("媒体配置早于有效仪表身份")
                     }
@@ -596,7 +756,7 @@ internal class AndroidZeehoPxcConnection(
                         Base64.DEFAULT
                     )
                     if (!echoed.contentEquals(expectedSig)) {
-                        throw IOException("极核媒体身份回显不匹配")
+                        throw IOException("ZEEHO媒体身份回显不匹配")
                     }
                     id.verifyEchoedSignature(echoed, huid)
                     negotiatedSize = negotiated
@@ -604,7 +764,7 @@ internal class AndroidZeehoPxcConnection(
                     output.write(ZeehoPxcProtocol.encodeAuxiliary(0x11, req.token, cfgPayload))
                     output.flush()
                     configured = true
-                    onLog("极核媒体身份校验通过：仪表上报 $reported -> 回应 H.264 / $negotiated")
+                    onLog("ZEEHO媒体身份校验通过：仪表上报 $reported -> 回应 H.264 / $negotiated")
                 }
                 0x70 -> {
                     if (!configured) throw IOException("仪表在媒体配置完成前请求启动")
@@ -675,7 +835,7 @@ class AndroidZeehoStreamer(private val appContext: Context) {
 
     @Volatile private var active = false
     private var activeModel: NinebotDashboardModel = NinebotDashboardModel.ZEEHO_SIX_TWO_INCH
-    private var targetFps: Int = 25
+    private var targetFps: Int = 30
     private var bitrateOverride: Int? = null
     private var encoderNeedsRebuild = false
     private var configuredTargetIp: String = "192.168.0.1"
@@ -699,6 +859,8 @@ class AndroidZeehoStreamer(private val appContext: Context) {
     var onStats: ((NinebotStreamStats) -> Unit)? = null
     var onLog: ((String) -> Unit)? = null
     var onVideoDemandChanged: ((Boolean) -> Unit)? = null
+    var boundNetworkProvider: (() -> Network?)? = null
+    var boundLocalIpProvider: (() -> String?)? = null
 
     val stats: NinebotStreamStats
         get() = synchronized(stateLock) { currentStats }
@@ -772,23 +934,29 @@ class AndroidZeehoStreamer(private val appContext: Context) {
         targetIP: String,
         preferP2pInterface: Boolean,
         preferredInterfaceName: String?,
-        allowP2pInterfaceFallback: Boolean = true
+        allowP2pInterfaceFallback: Boolean = true,
+        forceReconnectIfDisconnected: Boolean = false
     ) {
         val cleaned = targetIP.trim()
         val connToRestart: AndroidZeehoPxcConnection? = synchronized(stateLock) {
             if (!active) return
-            if (configuredTargetIp == cleaned &&
+            val unchanged = configuredTargetIp == cleaned &&
                 this.preferP2pInterface == preferP2pInterface &&
                 this.preferredInterfaceName == preferredInterfaceName &&
                 this.allowP2pInterfaceFallback == allowP2pInterfaceFallback
-            ) {
-                return
+            if (unchanged) {
+                if (forceReconnectIfDisconnected && !currentStats.isConnected) {
+                    activeConnection
+                } else {
+                    return
+                }
+            } else {
+                configuredTargetIp = cleaned
+                this.preferP2pInterface = preferP2pInterface
+                this.preferredInterfaceName = preferredInterfaceName
+                this.allowP2pInterfaceFallback = allowP2pInterfaceFallback
+                activeConnection
             }
-            configuredTargetIp = cleaned
-            this.preferP2pInterface = preferP2pInterface
-            this.preferredInterfaceName = preferredInterfaceName
-            this.allowP2pInterfaceFallback = allowP2pInterfaceFallback
-            activeConnection
         }
         runCatching { connToRestart?.close() }
         wakeAll()
@@ -807,7 +975,7 @@ class AndroidZeehoStreamer(private val appContext: Context) {
             clamped to bps
         }
         if (updated != null) {
-            emitLog("极核推流参数已实时更新：${updated.first} FPS，目标码率 ${updated.second / 1000} kbps")
+            emitLog("ZEEHO推流参数已实时更新：${updated.first} FPS，目标码率 ${updated.second / 1000} kbps")
             publishStats()
         }
     }
@@ -918,18 +1086,22 @@ class AndroidZeehoStreamer(private val appContext: Context) {
             val allowP2pFallback = params.allowP2pFallback
             val model = params.model
 
-            val resolvedLocal = expLocal ?: resolveLocalIpForZeeho(cfgTarget, preferP2p, prefIface, allowP2pFallback)
+            val boundNet = if (!cfgTarget.startsWith("127.") && !preferP2p) boundNetworkProvider?.invoke() else null
+            val boundIp = if (!cfgTarget.startsWith("127.") && !preferP2p) boundLocalIpProvider?.invoke() else null
+            val resolvedLocal = expLocal
+                ?: boundIp?.takeIf { it.isNotBlank() }
+                ?: resolveLocalIpForZeeho(cfgTarget, preferP2p, prefIface, allowP2pFallback)
             if (resolvedLocal.isNullOrBlank()) {
                 updateStatus(
                     gen = gen,
                     isConnected = false,
-                    statusText = "未检测到 Wi-Fi 连接 · 等待连上极核仪表 Wi-Fi…",
+                    statusText = "未检测到 Wi-Fi 连接 · 等待连上ZEEHO仪表 Wi-Fi…",
                     localIp = "未连接",
                     portConflict = false,
                     portConflictMsg = null
                 )
                 if (attempt == 1 || attempt % 5 == 0) {
-                    emitLog("极核投屏等待 Wi-Fi 就绪：未找到活跃极核 Wi-Fi/P2P IPv4，请确认手机已连上极核仪表 Wi-Fi 或直连极核仪表")
+                    emitLog("ZEEHO投屏等待 Wi-Fi 就绪：未找到活跃ZEEHO Wi-Fi/P2P IPv4，请确认手机已连上ZEEHO仪表 Wi-Fi 或直连ZEEHO仪表")
                 }
                 waitRetry(2000L, gen)
                 continue
@@ -939,13 +1111,15 @@ class AndroidZeehoStreamer(private val appContext: Context) {
                 it.ip == resolvedLocal && it.name.startsWith("p2p", ignoreCase = true)
             }
             val network = if (!cfgTarget.startsWith("127.")) {
-                AndroidNetworkAddress.findNetworkForTarget(
-                    context = appContext,
-                    preferredInterfaceName = prefIface,
-                    targetIp = cfgTarget.ifBlank { resolvedLocal },
-                    preferP2p = localIsP2p,
-                    resolvedLocalIp = resolvedLocal
-                ) ?: if (localIsP2p) null else AndroidNetworkAddress.findWifiNetwork(appContext)
+                boundNet
+                    ?: AndroidNetworkAddress.findNetworkForTarget(
+                        context = appContext,
+                        preferredInterfaceName = prefIface,
+                        targetIp = cfgTarget.ifBlank { resolvedLocal },
+                        preferP2p = localIsP2p,
+                        resolvedLocalIp = resolvedLocal
+                    )
+                    ?: if (localIsP2p) null else AndroidNetworkAddress.findWifiNetwork(appContext)
             } else {
                 null
             }
@@ -953,7 +1127,7 @@ class AndroidZeehoStreamer(private val appContext: Context) {
             updateStatus(
                 gen = gen,
                 isConnected = false,
-                statusText = if (attempt == 1) "正在连接${model.shortActionTitle}…" else "正在重新连接极核仪表（第 $attempt 次）…",
+                statusText = if (attempt == 1) "正在连接${model.shortActionTitle}…" else "正在重新连接ZEEHO仪表（第 $attempt 次）…",
                 localIp = resolvedLocal,
                 portConflict = false,
                 portConflictMsg = null
@@ -991,11 +1165,11 @@ class AndroidZeehoStreamer(private val appContext: Context) {
                 if (!isCurrent(gen)) return
                 val isPortConflict = t is ZeehoPortInUseException || t.cause is BindException
                 val msg = t.message ?: t.javaClass.simpleName
-                emitLog("极核投屏会话中断：$msg")
+                emitLog("ZEEHO投屏会话中断：$msg")
                 updateStatus(
                     gen = gen,
                     isConnected = false,
-                    statusText = if (isPortConflict) "投屏端口被占用 · 请关闭官方极核 App" else "极核未就绪：$msg",
+                    statusText = if (isPortConflict) "投屏端口被占用 · 请关闭官方ZEEHO App" else "ZEEHO未就绪：$msg",
                     localIp = resolvedLocal,
                     portConflict = isPortConflict,
                     portConflictMsg = if (isPortConflict) msg else null
@@ -1084,7 +1258,7 @@ class AndroidZeehoStreamer(private val appContext: Context) {
                     localIP = localIp,
                     portConflictDetected = false,
                     portConflictMessage = null,
-                    statusText = "极核已连接 ($size) · 等待仪表拉帧…"
+                    statusText = "ZEEHO已连接 ($size) · 等待仪表拉帧…"
                 )
             }
         }
@@ -1183,10 +1357,10 @@ class AndroidZeehoStreamer(private val appContext: Context) {
                                 fullRangeColor = true,
                                 iFrameIntervalSec = 1,
                                 excludedCandidateKeys = failedCandidates,
-                                onDiagnostic = { emitLog("极核编码器：$it") }
+                                onDiagnostic = { emitLog("ZEEHO编码器：$it") }
                             )
                             emptyAttemptsOnCurrentCodec = 0
-                            emitLog("极核 H.264 编码器已就绪：${encoder!!.activeCodecDescription} @ $curFps FPS / ${scaledBps / 1000} kbps")
+                            emitLog("ZEEHO H.264 编码器已就绪：${encoder!!.activeCodecDescription} @ $curFps FPS / ${scaledBps / 1000} kbps")
                             lastKeyframeSec = Double.NEGATIVE_INFINITY
                             synchronized(stateLock) {
                                 currentStats = currentStats.copy(activeBitrateKbps = scaledBps / 1000)
@@ -1214,10 +1388,10 @@ class AndroidZeehoStreamer(private val appContext: Context) {
                                 )
                             ) {
                                 failedCandidates.add(stalledKey!!)
-                                emitLog("⚠️ 极核编码器 [$stalledDesc] 连续无输出，已自动排除并切换下一编码方案")
+                                emitLog("⚠️ ZEEHO编码器 [$stalledDesc] 连续无输出，已自动排除并切换下一编码方案")
                             } else {
                                 failedCandidates.clear()
-                                emitLog("⚠️ 极核编码器 [$stalledDesc] 连续无输出，正在重建编码器恢复")
+                                emitLog("⚠️ ZEEHO编码器 [$stalledDesc] 连续无输出，正在重建编码器恢复")
                             }
                         } else {
                             Thread.sleep(10)
@@ -1241,12 +1415,12 @@ class AndroidZeehoStreamer(private val appContext: Context) {
                         encoder = null
                         emptyAttemptsOnCurrentCodec = 0
                         lastKeyframeSec = Double.NEGATIVE_INFINITY
-                        emitLog("极核 H.264 编码恢复：${t.message ?: t.javaClass.simpleName}")
+                        emitLog("ZEEHO H.264 编码恢复：${t.message ?: t.javaClass.simpleName}")
                         Thread.sleep(20)
                     }
                 }
                 if (!isCurrent(gen)) break
-                val frameOut = encoded ?: throw IOException("极核 H.264 编码器未能产出有效帧")
+                val frameOut = encoded ?: throw IOException("ZEEHO H.264 编码器未能产出有效帧")
 
                 val writeMs = conn.sendH264(frameOut.annexB)
                 if (frameOut.isKeyframe) {
@@ -1258,7 +1432,7 @@ class AndroidZeehoStreamer(private val appContext: Context) {
                     sentFirstFrame = true
                     val hasSps = AnnexBHelper.containsNalType(7, frameOut.annexB)
                     val hasPps = AnnexBHelper.containsNalType(8, frameOut.annexB)
-                    emitLog("极核首帧 H.264 已发出：$size @ 目标 $curFps FPS，${scaledBps / 1000} kbps，${frameOut.annexB.size}B (SPS=$hasSps, PPS=$hasPps)")
+                    emitLog("ZEEHO首帧 H.264 已发出：$size @ 目标 $curFps FPS，${scaledBps / 1000} kbps，${frameOut.annexB.size}B (SPS=$hasSps, PPS=$hasPps)")
                 }
 
                 windowFrames += 1L
@@ -1277,7 +1451,7 @@ class AndroidZeehoStreamer(private val appContext: Context) {
                             packetsSent = currentStats.packetsSent + 1L,
                             bytesSent = currentStats.bytesSent + frameBytes,
                             activeBitrateKbps = scaledBps / 1000,
-                            statusText = "极核 $size · 正在推流 ($curFps FPS)"
+                            statusText = "ZEEHO $size · 正在推流 ($curFps FPS)"
                         )
                         if (elapsed >= 1.0) {
                             val fpsVal = windowFrames.toDouble() / elapsed
@@ -1292,7 +1466,7 @@ class AndroidZeehoStreamer(private val appContext: Context) {
                                 lastSummaryLogSec = nowSec
                                 summaryLine = String.format(
                                     Locale.US,
-                                    "推流统计[极核 %s]：%.1f / %d FPS | %.0f kbps (目标%dk) | 拉帧+写入 %.1fms | 累计 %d 帧 (%d KB)",
+                                    "推流统计[ZEEHO %s]：%.1f / %d FPS | %.0f kbps (目标%dk) | 拉帧+写入 %.1fms | 累计 %d 帧 (%d KB)",
                                     size.toString(),
                                     fpsVal,
                                     curFps,

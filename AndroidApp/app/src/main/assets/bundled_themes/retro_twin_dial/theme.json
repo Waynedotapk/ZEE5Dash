@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "retro_twin_dial",
+  "version": "1.0.2",
+  "minAppVersion": "1.6.8",
+  "name": "复古双炮筒",
+  "shortTag": "复古双指针",
+  "subtitle": "经典黑盘镀铬双炮筒 · 左速右功 -1.5~7kW · 极核 6.2 寸全宽对称",
+  "description": "致敬经典 Café Racer 复古机车双炮筒机械仪表：哑光炭黑盘面配多层拉丝镀铬金属外圈、暖象牙白精密刻度与配重橘红指针。左盘显示实时车速与滚轮里程窗，右盘采用固定 -1.5~7 kW 机械功率刻度（5-7 kW 红区、0~-1.5 kW 绿色动能回收区，无功率自动切纵向 G 值），中控集成复古油表式电量电压条与时钟，原生适配极核 AE5i 6.2 寸全宽屏、九号屏避让与高德导航热插拔。",
+  "author": "RideSafe Wayne",
+  "authorUrl": "https://github.com/Waynedotapk",
+  "license": "MIT",
+  "appearance": "dark",
+  "brands": ["all"],
+  "screens": ["all"],
+  "tags": ["mechanical", "racing", "navigation"],
+  "entryFile": "RetroTwinDialTheme.swift",
+  "entry": "drawRetroTwinDialTheme",
+  "preview": "preview.jpg",
+  "assets": [],
+  "capabilities": {
+    "reactive": true,
+    "navigation": true,
+    "mapBackdrop": true,
+    "continuousDynamic": false,
+    "fullScreenMap": false,
+    "requiresNinebotBLE": false,
+    "usesGear": false,
+    "nitroOpaqueTakeover": false,
+    "customWallpaper": true
+  },
+  "mirrors": []
+}

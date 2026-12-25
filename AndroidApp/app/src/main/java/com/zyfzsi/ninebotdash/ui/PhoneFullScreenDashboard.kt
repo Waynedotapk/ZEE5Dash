@@ -87,8 +87,6 @@ import kotlinx.coroutines.delay
 fun PhoneFullScreenDashboard(
     runtime: DashboardRuntime,
     state: DashboardUiState,
-    navigationSheetOpen: Boolean,
-    onOpenNavigation: () -> Unit,
     onExit: () -> Unit
 ) {
     val bmp by runtime.previewBitmap.collectAsState()
@@ -108,10 +106,6 @@ fun PhoneFullScreenDashboard(
     }
     val favoriteIdSet = state.favoriteThemeIds
 
-    val isNavigating = state.navHudState.status == NavigationStatus.PLANNING ||
-        state.navHudState.status == NavigationStatus.NAVIGATING ||
-        state.navHudState.status == NavigationStatus.REROUTING
-
     val (sourceLabel, sourceColor) = when {
         state.isDemoMode -> "模拟骑行" to DashColors.Purple
         state.activeTelemetrySource == TelemetrySource.EXTERNAL_CONTROLLER && state.controllerState.isConnected ->
@@ -130,8 +124,8 @@ fun PhoneFullScreenDashboard(
         }
     }
 
-    LaunchedEffect(showControls, isTouchLocked, navigationSheetOpen, interactionTick) {
-        if (showControls && !isTouchLocked && !navigationSheetOpen) {
+    LaunchedEffect(showControls, isTouchLocked, interactionTick) {
+        if (showControls && !isTouchLocked) {
             delay(3500L)
             showControls = false
         }
@@ -309,27 +303,6 @@ fun PhoneFullScreenDashboard(
                             }
                         )
                     }
-
-                    HudPillButton(
-                        onClick = {
-                            interactionTick++
-                            onOpenNavigation()
-                        },
-                        content = {
-                            Icon(
-                                Icons.Default.Navigation,
-                                contentDescription = "导航",
-                                tint = if (isNavigating) DashColors.Cyan else Color.White,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                if (isNavigating) "导航中" else "导航",
-                                color = if (isNavigating) DashColors.Cyan else Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    )
 
                     HudPillButton(
                         onClick = {
@@ -529,3 +502,4 @@ private fun HudPillButton(
         content()
     }
 }
+

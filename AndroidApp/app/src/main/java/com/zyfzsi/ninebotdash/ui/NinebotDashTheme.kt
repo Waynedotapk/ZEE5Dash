@@ -10,35 +10,38 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 /**
- * NinebotDash design tokens.
+ * ZEEHODash B1 Obsidian-Titanium Minimalist design tokens.
  *
- * Calm, low-glare dark palette tuned for glanceable use on a handlebar mount:
- * neutral graphite surfaces, one brand accent (cyan) and semantic status colors.
+ * 95% achromatic matte obsidian + titanium silver surfaces with porcelain-white primary controls,
+ * one disciplined ZEEHO hairline accent (#FF5A1F), and semantic status colors only.
  */
 object DashColors {
     // Surfaces
-    val BgObsidian = Color(0xFF0B0E14)
-    val CardSurface = Color(0xFF151A23)
-    val CardSurfaceHigh = Color(0xFF1D2330)
+    val BgObsidian = Color(0xFF07080A)
+    val BgTopAmbient = Color(0xFF14161B)
+    val CardSurface = Color(0xFF111318)
+    val CardSurfaceHigh = Color(0xFF1A1D24)
     val CardBorder = Color(0x14FFFFFF)
-    val Separator = Color(0x12FFFFFF)
+    val CardTopHighlight = Color(0x1CFFFFFF)
+    val Separator = Color(0x10FFFFFF)
 
-    // Brand & semantic
-    val Cyan = Color(0xFF22D3EE)
-    val CyanMuted = Color(0x2622D3EE)
-    val Blue = Color(0xFF60A5FA)
-    val Green = Color(0xFF34D399)
-    val Amber = Color(0xFFFBBF24)
-    val Red = Color(0xFFEF4444)
-    val Purple = Color(0xFFA78BFA)
+    // Monochrome primary + disciplined accents
+    val Cyan = Color(0xFFF5F6F8)          // Porcelain titanium white (primary interactive accent)
+    val CyanMuted = Color(0x16FFFFFF)     // Translucent titanium pill background
+    val AccentHairline = Color(0xFFFF5A1F) // Disciplined ZEEHO orange spark (active tab indicator)
+    val Blue = Color(0xFF9EA6B4)          // Desaturated titanium silver-slate
+    val Green = Color(0xFF34D399)         // Semantic connected indicator
+    val Amber = Color(0xFFFBBF24)         // Semantic connecting / warning
+    val Red = Color(0xFFEF4444)           // Semantic stop / error
+    val Purple = Color(0xFFC4B5FD)        // Muted lavender (demo / nitro only)
 
     // Text
-    val TextPrimary = Color(0xFFF1F5F9)
-    val TextSecondary = Color(0xFF94A3B8)
-    val TextTertiary = Color(0xFF64748B)
+    val TextPrimary = Color(0xFFF5F6F8)
+    val TextSecondary = Color(0xFF8B929E)
+    val TextTertiary = Color(0xFF5A616E)
 
-    /** Foreground used on top of a filled [Cyan] surface. */
-    val OnCyan = Color(0xFF04141A)
+    /** Foreground used on top of a filled porcelain-white [Cyan] surface. */
+    val OnCyan = Color(0xFF090A0C)
 }
 
 private val DarkScheme = darkColorScheme(
@@ -68,3 +71,4 @@ fun NinebotDashTheme(content: @Composable () -> Unit) {
         content = content
     )
 }
+

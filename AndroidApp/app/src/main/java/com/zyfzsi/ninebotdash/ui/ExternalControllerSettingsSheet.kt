@@ -151,7 +151,7 @@ fun ExternalControllerSettingsSheet(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("启用外接控制器连接", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Text(
-                            "与九号车辆蓝牙完全独立，可同时连接互不冲突",
+                            "与ZEEHO车辆蓝牙完全独立，可同时连接互不冲突",
                             color = DashColors.TextSecondary,
                             fontSize = 11.5.sp
                         )
@@ -378,7 +378,7 @@ fun ExternalControllerSettingsSheet(
 
                     val speedSourceName = when (state.activeTelemetrySource) {
                         TelemetrySource.EXTERNAL_CONTROLLER -> "外接控制器"
-                        TelemetrySource.VEHICLE_BLE -> "九号车辆蓝牙"
+                        TelemetrySource.VEHICLE_BLE -> "ZEEHO车辆蓝牙"
                         TelemetrySource.GPS_IMU -> "手机 GPS / IMU"
                         TelemetrySource.DEMO -> "模拟骑行"
                     }
@@ -431,7 +431,7 @@ fun ExternalControllerSettingsSheet(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("使用控制器实时车速", color = Color.White, fontSize = 13.5.sp)
                             Text(
-                                "关闭后车速改用九号蓝牙或手机测速，仍保留实时功率与电压",
+                                "关闭后车速改用ZEEHO蓝牙或手机测速，仍保留实时功率与电压",
                                 color = DashColors.TextSecondary,
                                 fontSize = 11.5.sp
                             )
@@ -501,7 +501,7 @@ fun ExternalControllerSettingsSheet(
                                     feedbackText = "请输入控制器蓝牙名称，或点击上方扫描选择"
                                     feedbackError = true
                                 } else if (BLEDiscoveredDevice(id = "", name = trimmed, rssi = 0, advertisesNUS = false).looksLikeNinebotSN) {
-                                    feedbackText = "不可将九号车辆主蓝牙 SN 作为外接控制器设备"
+                                    feedbackText = "不可将ZEEHO车辆主蓝牙 SN 作为外接控制器设备"
                                     feedbackError = true
                                 } else {
                                     val changed = !cfg.deviceNameHint.equals(trimmed, ignoreCase = true)
@@ -799,7 +799,7 @@ fun ExternalControllerSettingsSheet(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                "1. 支持与九号蓝牙同时在线：九号蓝牙负责仪表自动开屏与车辆状态，外接控制器负责同步实时车速、实时功率与电池电压。",
+                                "1. 支持与ZEEHO蓝牙同时在线：ZEEHO蓝牙负责仪表自动开屏与车辆状态，外接控制器负责同步实时车速、实时功率与电池电压。",
                                 color = Color.White.copy(alpha = 0.9f),
                                 fontSize = 12.sp
                             )
@@ -916,3 +916,4 @@ fun ExternalControllerSettingsSheet(
         )
     }
 }
+

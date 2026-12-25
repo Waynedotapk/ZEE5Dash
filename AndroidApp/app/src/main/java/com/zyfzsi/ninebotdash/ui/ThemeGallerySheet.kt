@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Fancy (zyfzsi) <https://github.com/zyfzsi/NinebotDash>
+// Modified on 2026-12-24 for AE5iDash (unofficial ZEEHO AE5i derivative, GPL-3.0-only).
 // SPDX-License-Identifier: GPL-3.0-only
 // Licensed under the GNU General Public License v3.0 with additional terms under Section 7 (see NOTICE).
 
@@ -149,25 +150,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private enum class GalleryCategory(val label: String) {
-    ALL("全部"),
-    FAVORITES("收藏"),
-    OFFICIAL("官方"),
-    COMMUNITY("社区"),
     INSTALLED("已安装");
 
-    fun filter(all: List<AnyThemeDescriptor>, favoriteIds: Set<String>): List<AnyThemeDescriptor> = when (this) {
-        ALL -> all
-        FAVORITES -> all.filter { it.id in favoriteIds }
-        OFFICIAL -> all.filter { !it.isHotLoaded && it.tier == ThemeTier.OFFICIAL }
-        COMMUNITY -> all.filter { it.isHotLoaded || it.tier == ThemeTier.COMMUNITY }
-        INSTALLED -> all.filter { it.isHotLoaded }
-    }
+    fun filter(all: List<AnyThemeDescriptor>, favoriteIds: Set<String>): List<AnyThemeDescriptor> = all
 }
 
 private enum class GalleryPreviewScenario(val label: String) {
-    BLE_POWER("实车功率"),
-    GPS_ONLY("手机测速"),
-    NAVIGATION("高德导航");
+    BLE_POWER("控制器/BMS 功率"),
+    GPS_ONLY("基础遥测");
 
     fun makeStaticSnapshot(nowMs: Long = System.currentTimeMillis()): TelemetrySnapshot = when (this) {
         BLE_POWER -> TelemetrySnapshot(
@@ -227,61 +217,6 @@ private enum class GalleryPreviewScenario(val label: String) {
             dashboardConnected = true,
             maxScaleKmh = 80.0
         )
-        NAVIGATION -> TelemetrySnapshot(
-            speedKmh = 43.2,
-            maxSpeedKmh = 62.4,
-            avgSpeedKmh = 34.8,
-            tripDistanceKm = 6.84,
-            tripDurationSec = 720.0,
-            altitudeMeters = 44.0,
-            headingDegrees = 311.0,
-            gpsAccuracyMeters = 3.4,
-            hasGPSFix = true,
-            longitudinalG = 0.24,
-            telemetrySource = TelemetrySource.VEHICLE_BLE,
-            vehiclePowerWatts = 1620.0,
-            peakPowerWatts = 2940.0,
-            peakRegenWatts = -640.0,
-            vehicleBatteryPercent = 84,
-            vehicleBatteryVoltage = 79.4,
-            batterySourceKind = BatterySourceKind.VEHICLE_BLE,
-            batteryNominalVoltage = 72,
-            vehicleRangeKm = 56.4,
-            vehicleMainPowerOn = true,
-            bleConnected = true,
-            batteryLevel = 0.86,
-            speedHistory = listOf(18.0, 24.0, 30.0, 34.0, 39.0, 44.0, 41.0, 43.2),
-            timestampMs = nowMs,
-            isSimulated = false,
-            dashboardConnected = true,
-            maxScaleKmh = 80.0,
-            navigation = NavigationHUDState(
-                status = NavigationStatus.NAVIGATING,
-                travelMode = NavigationTravelMode.ELECTROBIKE,
-                destinationName = "王府井步行街",
-                maneuver = NavigationManeuver.LEFT,
-                nextTurnDistanceMeters = 120.0,
-                nextRoadName = "阜荣街辅路",
-                remainingDistanceMeters = 6400.0,
-                remainingDurationSeconds = 1180.0,
-                mapHeadingDeg = 311.0,
-                upcomingPoints = listOf(
-                    NavigationMapPoint(0.0, 0.0),
-                    NavigationMapPoint(0.0, -56.0),
-                    NavigationMapPoint(-58.0, -56.0)
-                ),
-                passedPoints = listOf(
-                    NavigationMapPoint(0.0, 52.0),
-                    NavigationMapPoint(0.0, 0.0)
-                ),
-                hasNextTurnPoint = true,
-                nextTurnX = 0.0,
-                nextTurnY = -56.0,
-                simpleMode = false
-            ),
-            tirePressure = TirePressureReading.SAMPLE_PREVIEW,
-            vehicleGear = VehicleGearReading.SAMPLE_PREVIEW
-        )
     }
 
     fun makeSimulatedSnapshot(simulator: DemoRideSimulator, dtSec: Double): TelemetrySnapshot = when (this) {
@@ -309,12 +244,6 @@ private enum class GalleryPreviewScenario(val label: String) {
             vehicleMainPowerOn = null,
             bleConnected = false
         )
-        NAVIGATION -> simulator.advance(
-            dt = dtSec,
-            dashboardConnected = true,
-            includeNavigation = true,
-            includeTirePressure = true
-        )
     }
 }
 
@@ -323,14 +252,16 @@ private enum class GalleryPreviewScreen(
     val subtitleLabel: String,
     val profile: DashScreenProfile
 ) {
-    FIVE_INCH("九号 5\"", "5 寸仪表", DashScreenProfile.FIVE_INCH),
-    FOUR_THREE_INCH("九号 4.3\"", "4.3 寸仪表", DashScreenProfile.FOUR_THREE_INCH),
-    SEVEN_INCH("九号 7\"", "7 寸仪表", DashScreenProfile.SEVEN_INCH),
-    ZEEHO_SIX_TWO_INCH("极核 6.2\"", "极核 6.2 寸", DashScreenProfile.ZEEHO_SIX_TWO_INCH),
-    ZEEHO_AE3_FIVE_INCH("极核 AE3", "极核 AE3 5 寸", DashScreenProfile.ZEEHO_AE3_FIVE_INCH),
-    ZEEHO_CLEAN("极核预适配", "极核预适配", DashScreenProfile.CLEAN_FULL_SCREEN);
+    FIVE_INCH("ZEEHO 5\"", "5 寸仪表", DashScreenProfile.FIVE_INCH),
+    FOUR_THREE_INCH("ZEEHO 4.3\"", "4.3 寸仪表", DashScreenProfile.FOUR_THREE_INCH),
+    SEVEN_INCH("ZEEHO 7\"", "7 寸仪表", DashScreenProfile.SEVEN_INCH),
+    ZEEHO_SIX_TWO_INCH("AE5i 6.2\"", "ZEEHO AE5i 6.2 寸", DashScreenProfile.ZEEHO_SIX_TWO_INCH),
+    ZEEHO_AE3_FIVE_INCH("ZEEHO AE3", "ZEEHO AE3 5 寸", DashScreenProfile.ZEEHO_AE3_FIVE_INCH),
+    ZEEHO_CLEAN("全屏无遮挡", "全屏无遮挡", DashScreenProfile.CLEAN_FULL_SCREEN);
 
     companion object {
+        val ae5iPreviewOptions: List<GalleryPreviewScreen> = listOf(ZEEHO_SIX_TWO_INCH, ZEEHO_CLEAN)
+
         fun fromModel(model: NinebotDashboardModel): GalleryPreviewScreen = when (model) {
             NinebotDashboardModel.FIVE_INCH -> FIVE_INCH
             NinebotDashboardModel.FOUR_THREE_INCH -> FOUR_THREE_INCH
@@ -441,7 +372,7 @@ fun ThemeGalleryPage(
     }
 
     var inspectedSelection by remember { mutableStateOf(activeSelection) }
-    var selectedCategory by remember { mutableStateOf(GalleryCategory.ALL) }
+    var selectedCategory by remember { mutableStateOf(GalleryCategory.INSTALLED) }
     var selectedStyleTag by remember { mutableStateOf<ThemeStyleTag?>(null) }
     var previewScenario by remember { mutableStateOf(GalleryPreviewScenario.BLE_POWER) }
     var previewScreen by remember { mutableStateOf(GalleryPreviewScreen.fromModel(currentDashboardModel)) }
@@ -456,7 +387,7 @@ fun ThemeGalleryPage(
     val inspectedDescriptor = remember(allDescriptors, inspectedSelection, activeSelection) {
         allDescriptors.firstOrNull { it.selection == inspectedSelection }
             ?: allDescriptors.firstOrNull { it.selection == activeSelection }
-            ?: AnyThemeDescriptor.fromBuiltin(DashboardTheme.CYBER_SPORT)
+            ?: AnyThemeDescriptor.fromBuiltin(DashboardTheme.PAPAYA_720)
     }
 
     var isResumed by remember {
@@ -627,16 +558,7 @@ fun ThemeGalleryPage(
         alignInspection(if (tag == null) base else base.filter { tag in it.styleTags })
     }
     val toggleFavorite: (AnyThemeDescriptor) -> Unit = { desc ->
-        val before = filteredThemes
-        val removing = desc.id in favoriteThemeIds
         onToggleFavoriteId(desc.id)
-        if (selectedCategory == GalleryCategory.FAVORITES && removing && desc.selection == inspectedDescriptor.selection) {
-            val idx = before.indexOfFirst { it.id == desc.id }
-            val after = before.filter { it.id != desc.id }
-            if (idx >= 0 && after.isNotEmpty()) {
-                inspectedSelection = after[minOf(idx, after.size - 1)].selection
-            }
-        }
     }
 
     val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = inspectedIndex.coerceAtLeast(0))
@@ -732,14 +654,9 @@ fun ThemeGalleryPage(
 
             val filterBar: @Composable (Dp) -> Unit = { horizontalPadding ->
                 GalleryFilterSection(
-                    selectedCategory = selectedCategory,
-                    hasFavorites = favoriteThemeIds.isNotEmpty(),
-                    installedHotCount = installedHotCount,
+                    installedCount = allDescriptors.size,
                     updateCount = availableHotThemeUpdates.size,
-                    selectedStyleTag = selectedStyleTag,
                     horizontalPadding = horizontalPadding,
-                    onSelectCategory = selectCategory,
-                    onSelectStyleTag = selectStyleTag,
                     onOpenMarket = { showMarketSheet = true }
                 )
             }
@@ -756,23 +673,7 @@ fun ThemeGalleryPage(
                 ) {
                     if (filteredThemes.isEmpty()) {
                         item(span = { GridItemSpan(2) }) {
-                            when {
-                                selectedCategory == GalleryCategory.INSTALLED -> {
-                                    InstalledHotEmptyCard(onOpenMarket = { showMarketSheet = true })
-                                }
-                                selectedCategory == GalleryCategory.FAVORITES && favoriteThemeIds.isEmpty() -> {
-                                    FavoritesEmptyCard()
-                                }
-                                selectedStyleTag != null -> {
-                                    FilteredStyleEmptyCard(
-                                        styleLabel = selectedStyleTag?.displayName.orEmpty(),
-                                        onResetStyle = { selectStyleTag(null) }
-                                    )
-                                }
-                                else -> {
-                                    CommunityEmptyCard(onOpenUrl)
-                                }
-                            }
+                            InstalledHotEmptyCard(onOpenMarket = { showMarketSheet = true })
                         }
                     } else {
                         items(filteredThemes, key = { it.id }) { desc ->
@@ -1304,131 +1205,80 @@ private fun GalleryPreviewStage(
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Two-layer filter section                                                   */
+/*  Simplified two-tab bar: 已安装 / 市场                                      */
 /* -------------------------------------------------------------------------- */
 
 @Composable
 private fun GalleryFilterSection(
-    selectedCategory: GalleryCategory,
-    hasFavorites: Boolean,
-    installedHotCount: Int,
+    installedCount: Int,
     updateCount: Int,
-    selectedStyleTag: ThemeStyleTag?,
     horizontalPadding: Dp = 0.dp,
-    onSelectCategory: (GalleryCategory) -> Unit,
-    onSelectStyleTag: (ThemeStyleTag?) -> Unit,
     onOpenMarket: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding + 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            color = DashColors.Cyan.copy(alpha = 0.18f),
+            shape = DashShapes.Small,
+            border = BorderStroke(1.dp, DashColors.Cyan.copy(alpha = 0.55f)),
+            modifier = Modifier.weight(1f)
         ) {
-            LazyRow(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
             ) {
-                items(GalleryCategory.entries) { cat ->
-                    val isSel = cat == selectedCategory
-                    Column(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable { onSelectCategory(cat) }
-                            .padding(top = 2.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            if (cat == GalleryCategory.FAVORITES) {
-                                Icon(
-                                    if (isSel || hasFavorites) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                    contentDescription = null,
-                                    tint = when {
-                                        isSel -> DashColors.Cyan
-                                        hasFavorites -> DashColors.Amber
-                                        else -> DashColors.TextTertiary
-                                    },
-                                    modifier = Modifier.size(13.dp)
-                                )
-                            }
-                            val title = if (cat == GalleryCategory.INSTALLED && installedHotCount > 0) {
-                                "${cat.label}($installedHotCount)"
-                            } else {
-                                cat.label
-                            }
-                            Text(
-                                title,
-                                color = if (isSel) DashColors.Cyan else DashColors.TextSecondary,
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 14.sp
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Box(
-                            modifier = Modifier
-                                .width(22.dp)
-                                .height(2.5.dp)
-                                .clip(DashShapes.Pill)
-                                .background(if (isSel) DashColors.Cyan else Color.Transparent)
-                        )
-                    }
-                }
-            }
-
-            val marketTint = if (updateCount > 0) DashColors.Purple else DashColors.Cyan
-            Surface(
-                color = marketTint.copy(alpha = 0.18f),
-                shape = DashShapes.Pill,
-                border = BorderStroke(1.dp, marketTint.copy(alpha = 0.45f)),
-                modifier = Modifier.clip(DashShapes.Pill).clickable(onClick = onOpenMarket)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        if (updateCount > 0) Icons.Default.Refresh else Icons.Default.AddCircle,
-                        contentDescription = null,
-                        tint = marketTint,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        if (updateCount > 0) "可更新($updateCount)" else "主题市场 / 导入",
-                        color = marketTint,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                }
+                Text(
+                    "已安装 ($installedCount)",
+                    color = DashColors.Cyan,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
             }
         }
 
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = horizontalPadding),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        val marketTint = if (updateCount > 0) DashColors.Purple else DashColors.TextPrimary
+        Surface(
+            color = if (updateCount > 0) DashColors.Purple.copy(alpha = 0.18f) else DashColors.CardSurfaceHigh,
+            shape = DashShapes.Small,
+            border = BorderStroke(1.dp, if (updateCount > 0) DashColors.Purple.copy(alpha = 0.55f) else DashColors.CardBorder),
+            modifier = Modifier
+                .weight(1f)
+                .clip(DashShapes.Small)
+                .clickable(onClick = onOpenMarket)
         ) {
-            item(key = "all_styles") {
-                GalleryStyleChip(
-                    label = "全部风格",
-                    selected = selectedStyleTag == null,
-                    onClick = { onSelectStyleTag(null) }
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
+            ) {
+                Icon(
+                    if (updateCount > 0) Icons.Default.Refresh else Icons.Default.AddCircle,
+                    contentDescription = null,
+                    tint = marketTint,
+                    modifier = Modifier.size(15.dp)
                 )
-            }
-            items(ThemeStyleTag.entries, key = { it.name }) { tag ->
-                val isSel = selectedStyleTag == tag
-                GalleryStyleChip(
-                    label = tag.displayName,
-                    selected = isSel,
-                    onClick = { onSelectStyleTag(if (isSel) null else tag) }
+                Text(
+                    if (updateCount > 0) "市场 · 可更新($updateCount)" else "市场",
+                    color = marketTint,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
                 )
             }
         }
     }
 }
+
+@Suppress("UNUSED_PARAMETER")
+@Composable
+private fun GalleryUnusedPlaceholder() {}
 
 @Composable
 private fun GalleryStyleChip(
@@ -1653,7 +1503,7 @@ private fun GalleryApplyBar(
             }
             Text(
                 when {
-                    isBlockedByBrand -> "仅支持九号蓝牙车型，不支持${currentModel.brand.displayName}"
+                    isBlockedByBrand -> "仅支持ZEEHO蓝牙车型，不支持${currentModel.brand.displayName}"
                     isAlreadyActive -> "当前已使用「${descriptor.displayName}」"
                     else -> "应用「${descriptor.displayName}」"
                 },
@@ -1820,9 +1670,6 @@ private fun ThemeDetailBottomSheet(
                     if (descriptor.isHotLoaded) {
                         Pill("FluxVM 热加载沙盒", DashColors.Purple)
                     }
-                    if (descriptor.capabilities.supportsNavigation) {
-                        Pill("高德导航热插拔", DashColors.Cyan)
-                    }
                     if (descriptor.isLightAppearance) {
                         Pill("强光浅色底", DashColors.Amber)
                     } else {
@@ -1838,7 +1685,7 @@ private fun ThemeDetailBottomSheet(
                         Pill("专属氮气特效", DashColors.Purple)
                     }
                     if (descriptor.capabilities.requiresNinebotBLE) {
-                        Pill("需九号蓝牙凭证", DashColors.Amber)
+                        Pill("需ZEEHO蓝牙凭证", DashColors.Amber)
                     }
                 }
             }
@@ -1919,7 +1766,7 @@ private fun ThemeDetailBottomSheet(
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
-                        "此主题需配对九号原厂蓝牙凭证以读取实时档位，换挡瞬间触发居中巨字与全屏冲击波变色特效（未配对时可在模拟骑行预览）。",
+                        "此主题需配对ZEEHO原厂蓝牙凭证以读取实时档位，换挡瞬间触发居中巨字与全屏冲击波变色特效（未配对时可在模拟骑行预览）。",
                         color = DashColors.TextSecondary,
                         fontSize = 12.sp,
                         lineHeight = 17.sp
@@ -2083,7 +1930,7 @@ private fun GalleryScreenPicker(
             onDismissRequest = { expanded = false },
             modifier = Modifier.background(DashColors.CardSurfaceHigh)
         ) {
-            GalleryPreviewScreen.entries.forEach { option ->
+            GalleryPreviewScreen.ae5iPreviewOptions.forEach { option ->
                 val covered = option.profile.isCoveredBy(descriptor.compatibility)
                 DropdownMenuItem(
                     text = {
@@ -2399,3 +2246,4 @@ private fun GalleryOverlayTag(text: String, dotColor: Color, modifier: Modifier 
         Text(text, color = Color.White.copy(alpha = 0.92f), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
     }
 }
+

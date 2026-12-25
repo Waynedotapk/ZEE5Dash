@@ -14,7 +14,7 @@ import kotlin.math.min
  * Reference: `patman15/aiobmsble` (`ant_bms.py` & `ant_leg_bms.py`, Apache-2.0) & `syssi/esphome-ant-bms`.
  */
 class ANTBMSDriver : BMSDriver {
-    enum class SubProtocol { MODERN_7E_A1, LEGACY_AA_55 }
+    enum class SubProtocol { MODERN_7E_A1, MODERN_7E_A1_F5, LEGACY_AA_55 }
 
     companion object {
         val ADDITIONAL_CHANNELS: List<BMSBLEChannel> = listOf(
@@ -84,7 +84,8 @@ class ANTBMSDriver : BMSDriver {
             )
         }
 
-        val MODERN_STATUS_COMMAND: ByteArray = makeModernReadCommand()
+        val MODERN_STATUS_COMMAND: ByteArray = makeModernReadCommand(length = 0xBE)
+        val MODERN_STATUS_COMMAND_F5: ByteArray = makeModernReadCommand(length = 0xF5)
         val LEGACY_STATUS_COMMAND: ByteArray = byteArrayOf(0xDB.toByte(), 0xDB.toByte(), 0x00, 0x00, 0x00, 0x00)
     }
 
@@ -92,17 +93,22 @@ class ANTBMSDriver : BMSDriver {
     override val bleProfile: BMSBLEProfile = BLE_PROFILE
 
     private var frameBuffer = ByteArray(0)
-    private var preferredOrder: List<SubProtocol> = listOf(SubProtocol.MODERN_7E_A1, SubProtocol.LEGACY_AA_55)
+    private var preferredOrder: List<SubProtocol> =
+        listOf(SubProtocol.MODERN_7E_A1, SubProtocol.LEGACY_AA_55, SubProtocol.MODERN_7E_A1_F5)
     private var lockedSubProtocol: SubProtocol? = null
+    private var lastDispatchedSubProtocol: SubProtocol = SubProtocol.MODERN_7E_A1
     private var probeIndex: Int = 0
     private var lastSwitchUptimeSec: Double = 0.0
+    private var loggedFirstRawChunk: Boolean = false
 
     override fun reset() {
         frameBuffer = ByteArray(0)
-        preferredOrder = listOf(SubProtocol.MODERN_7E_A1, SubProtocol.LEGACY_AA_55)
+        preferredOrder = listOf(SubProtocol.MODERN_7E_A1, SubProtocol.LEGACY_AA_55, SubProtocol.MODERN_7E_A1_F5)
         lockedSubProtocol = null
+        lastDispatchedSubProtocol = SubProtocol.MODERN_7E_A1
         probeIndex = 0
         lastSwitchUptimeSec = 0.0
+        loggedFirstRawChunk = false
     }
 
     override fun onConnected(deviceName: String, activeServiceUUID: String?) {
@@ -111,13 +117,15 @@ class ANTBMSDriver : BMSDriver {
             upper.startsWith("ANT-BLE0") || upper.startsWith("ANT-BLE1") || upper.startsWith("ANT-BLE22") ||
             upper.startsWith("ANT_BLE0") || upper.startsWith("ANT_BLE1") || upper.startsWith("ANT_BLE22")
         ) {
-            listOf(SubProtocol.LEGACY_AA_55, SubProtocol.MODERN_7E_A1)
+            listOf(SubProtocol.LEGACY_AA_55, SubProtocol.MODERN_7E_A1, SubProtocol.MODERN_7E_A1_F5)
         } else {
-            listOf(SubProtocol.MODERN_7E_A1, SubProtocol.LEGACY_AA_55)
+            listOf(SubProtocol.MODERN_7E_A1, SubProtocol.LEGACY_AA_55, SubProtocol.MODERN_7E_A1_F5)
         }
         lockedSubProtocol = null
+        lastDispatchedSubProtocol = preferredOrder[0]
         probeIndex = 0
         lastSwitchUptimeSec = 0.0
+        loggedFirstRawChunk = false
     }
 
     override fun matchConfidence(device: BLEDiscoveredDevice): Int {
@@ -147,15 +155,19 @@ class ANTBMSDriver : BMSDriver {
             return listOf(commandFor(locked))
         }
         val ref = if (lastSwitchUptimeSec > 0.0) lastSwitchUptimeSec else connectedAtUptimeSec
-        if (uptimeSec - ref < 1.6) return emptyList()
+        if (uptimeSec - ref < 1.2) return emptyList()
         lastSwitchUptimeSec = uptimeSec
         probeIndex = (probeIndex + 1) % preferredOrder.size
         return listOf(commandFor(preferredOrder[probeIndex]))
     }
 
-    private fun commandFor(sub: SubProtocol): ByteArray = when (sub) {
-        SubProtocol.MODERN_7E_A1 -> MODERN_STATUS_COMMAND.copyOf()
-        SubProtocol.LEGACY_AA_55 -> LEGACY_STATUS_COMMAND.copyOf()
+    private fun commandFor(sub: SubProtocol): ByteArray {
+        lastDispatchedSubProtocol = sub
+        return when (sub) {
+            SubProtocol.MODERN_7E_A1 -> MODERN_STATUS_COMMAND.copyOf()
+            SubProtocol.MODERN_7E_A1_F5 -> MODERN_STATUS_COMMAND_F5.copyOf()
+            SubProtocol.LEGACY_AA_55 -> LEGACY_STATUS_COMMAND.copyOf()
+        }
     }
 
     override fun ingestNotification(
@@ -177,38 +189,87 @@ class ANTBMSDriver : BMSDriver {
         var telemetryUpdated = false
         var detectedKind: BMSKind? = null
         var protocolLabel: String? = null
+        var diagnosticMessage: String? = null
         var curTelemetry = telemetry
 
         while (frameBuffer.isNotEmpty()) {
-            // 1. Modern ANT (`7E A1`)
+            // 1. Modern ANT (`7E A1`), supporting both plain `... CRC AA 55` and
+            //    extended firmware frames `... CRC [FE/FF extBlock extCRC]+ AA 55`.
             if (frameBuffer.size >= 2 &&
                 (frameBuffer[0].toInt() and 0xFF) == 0x7E &&
                 (frameBuffer[1].toInt() and 0xFF) == 0xA1
             ) {
                 if (frameBuffer.size < 10) break
-                val expLen = (frameBuffer[5].toInt() and 0xFF) + 10
-                if (expLen !in 10..400) {
+                val dataLen = frameBuffer[5].toInt() and 0xFF
+                val mainCrcPos = 6 + dataLen
+                val baseEnd = mainCrcPos + 4 // +2 CRC +2 AA55
+                if (baseEnd !in 10..512) {
                     frameBuffer = frameBuffer.copyOfRange(2, frameBuffer.size)
                     droppedBytes += 2
                     continue
                 }
-                if (frameBuffer.size < expLen) break
-                val frame = frameBuffer.copyOfRange(0, expLen)
-                if ((frame[expLen - 2].toInt() and 0xFF) != 0xAA || (frame[expLen - 1].toInt() and 0xFF) != 0x55) {
+                if (frameBuffer.size < baseEnd) break
+
+                // Locate true end of frame (either direct AA 55 or trailing FE/FF extension blocks + AA 55)
+                var cursor = mainCrcPos + 2
+                var needMoreBytes = false
+                var frameMalformed = false
+                var fullFrameLen = -1
+                while (cursor + 2 <= 640) {
+                    if (frameBuffer.size < cursor + 2) {
+                        needMoreBytes = true
+                        break
+                    }
+                    val marker = frameBuffer[cursor].toInt() and 0xFF
+                    if (marker == 0xAA && (frameBuffer[cursor + 1].toInt() and 0xFF) == 0x55) {
+                        fullFrameLen = cursor + 2
+                        break
+                    }
+                    if (marker == 0xFE || marker == 0xFF) {
+                        if (frameBuffer.size < cursor + 4) {
+                            needMoreBytes = true
+                            break
+                        }
+                        val extLen = frameBuffer[cursor + 3].toInt() and 0xFF
+                        val extCrcPos = cursor + 4 + extLen
+                        if (extCrcPos + 4 > 640) {
+                            frameMalformed = true
+                            break
+                        }
+                        if (frameBuffer.size < extCrcPos + 4) {
+                            needMoreBytes = true
+                            break
+                        }
+                        val expectedExtCrc = BMSChecksum.crc16Modbus(frameBuffer, cursor, extCrcPos)
+                        val actualExtCrc = BMSChecksum.readUInt16LE(frameBuffer, extCrcPos)
+                        if (expectedExtCrc != actualExtCrc) {
+                            frameMalformed = true
+                            break
+                        }
+                        cursor = extCrcPos + 2
+                    } else {
+                        frameMalformed = true
+                        break
+                    }
+                }
+                if (needMoreBytes) break
+                if (frameMalformed || fullFrameLen < baseEnd) {
                     frameBuffer = frameBuffer.copyOfRange(2, frameBuffer.size)
                     droppedBytes += 2
                     continue
                 }
-                val expectedCrc = BMSChecksum.crc16Modbus(frame, 1, expLen - 4)
-                val actualCrc = BMSChecksum.readUInt16LE(frame, expLen - 4)
+                val expectedCrc = BMSChecksum.crc16Modbus(frameBuffer, 1, mainCrcPos)
+                val actualCrc = BMSChecksum.readUInt16LE(frameBuffer, mainCrcPos)
                 if (expectedCrc != actualCrc) {
                     frameBuffer = frameBuffer.copyOfRange(2, frameBuffer.size)
                     droppedBytes += 2
                     continue
                 }
-                frameBuffer = frameBuffer.copyOfRange(expLen, frameBuffer.size)
-                if ((frame[2].toInt() and 0xFF) == 0x11 && frame[3].toInt() == 0 && frame[4].toInt() == 0) {
-                    val parsed = parseModernStatusFrame(frame, curTelemetry, nowWallMs, uptimeSec)
+                // Slice main payload + 4-byte suffix slots so parseModernStatusFrame offsets stay identical
+                val mainFrame = frameBuffer.copyOfRange(0, mainCrcPos + 4)
+                frameBuffer = frameBuffer.copyOfRange(fullFrameLen, frameBuffer.size)
+                if ((mainFrame[2].toInt() and 0xFF) == 0x11 && mainFrame[3].toInt() == 0 && mainFrame[4].toInt() == 0) {
+                    val parsed = parseModernStatusFrame(mainFrame, curTelemetry, nowWallMs, uptimeSec)
                     if (parsed != null) {
                         curTelemetry = parsed
                         validFrames += 1
@@ -261,10 +322,16 @@ class ANTBMSDriver : BMSDriver {
             }
         }
 
-        if (frameBuffer.size > 512) {
-            val drop = frameBuffer.size - 140
+        if (frameBuffer.size > 768) {
+            val drop = frameBuffer.size - 256
             frameBuffer = frameBuffer.copyOfRange(drop, frameBuffer.size)
             droppedBytes += drop
+        }
+
+        if (validFrames == 0 && lockedSubProtocol == null && !loggedFirstRawChunk) {
+            loggedFirstRawChunk = true
+            val headHex = chunk.take(12).joinToString(" ") { String.format("%02X", it.toInt() and 0xFF) }
+            diagnosticMessage = "蚂蚁 BMS 已收到原始通知 ${chunk.size}B [$headHex]，正在拼包/匹配协议…"
         }
 
         return curTelemetry to BMSDecodeResult(
@@ -272,7 +339,8 @@ class ANTBMSDriver : BMSDriver {
             droppedBytes = droppedBytes,
             telemetryUpdated = telemetryUpdated,
             detectedKind = detectedKind,
-            protocolLabel = protocolLabel
+            protocolLabel = protocolLabel,
+            diagnosticMessage = diagnosticMessage
         )
     }
 
@@ -300,7 +368,7 @@ class ANTBMSDriver : BMSDriver {
         if (frame.size < 48) return null
         val tempCount = frame[8].toInt() and 0xFF
         val cellCount = frame[9].toInt() and 0xFF
-        if (tempCount > 16 || cellCount !in 1..64) return null
+        if (tempCount > 32 || cellCount !in 1..64) return null
         val dynStart = (tempCount + cellCount) * 2
         if (dynStart + 58 > frame.size - 4) return null
 
@@ -331,7 +399,11 @@ class ANTBMSDriver : BMSDriver {
         val current = if (rawCurrent == 0.0) 0.0 else -rawCurrent
         val soc = BMSChecksum.readUInt16LE(frame, dynStart + 42)
         if (voltage <= 0.0 || voltage > 650.0 || soc > 100) return null
-        lockedSubProtocol = SubProtocol.MODERN_7E_A1
+        lockedSubProtocol = if (lastDispatchedSubProtocol == SubProtocol.MODERN_7E_A1_F5) {
+            SubProtocol.MODERN_7E_A1_F5
+        } else {
+            SubProtocol.MODERN_7E_A1
+        }
         val disMosState = frame[dynStart + 46].toInt() and 0xFF
         val chgMosState = frame[dynStart + 47].toInt() and 0xFF
         val balState = frame[dynStart + 48].toInt() and 0xFF

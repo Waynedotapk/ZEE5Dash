@@ -279,6 +279,12 @@ class AndroidNinebotStreamer(private val appContext: Context) {
     var onVideoDemandChanged: ((Boolean) -> Unit)? = null
     var onFatalStartFailure: ((Long, String) -> Unit)? = null
     var onP2pLinkMissing: (() -> Unit)? = null
+    var zeehoBoundNetworkProvider: (() -> android.net.Network?)?
+        get() = zeehoStreamer.boundNetworkProvider
+        set(value) { zeehoStreamer.boundNetworkProvider = value }
+    var zeehoBoundLocalIpProvider: (() -> String?)?
+        get() = zeehoStreamer.boundLocalIpProvider
+        set(value) { zeehoStreamer.boundLocalIpProvider = value }
 
     init {
         zeehoStreamer.onStats = { stats ->
@@ -475,7 +481,13 @@ class AndroidNinebotStreamer(private val appContext: Context) {
     ) {
         val cleaned = targetIP.trim()
         if (usingZeeho) {
-            zeehoStreamer.updateRoute(cleaned, preferP2pInterface, preferredInterfaceName, allowP2pInterfaceFallback)
+            zeehoStreamer.updateRoute(
+                targetIP = cleaned,
+                preferP2pInterface = preferP2pInterface,
+                preferredInterfaceName = preferredInterfaceName,
+                allowP2pInterfaceFallback = allowP2pInterfaceFallback,
+                forceReconnectIfDisconnected = forceReconnectIfDisconnected
+            )
             return
         }
         if (cleaned.isEmpty()) return

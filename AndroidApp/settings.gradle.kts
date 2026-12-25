@@ -14,6 +14,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "NinebotDashAndroid"
+rootProject.name = "ZEEHODashAndroid"
 include(":core")
 include(":app")

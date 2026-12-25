@@ -93,10 +93,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private enum class HotMarketTab(val title: String) {
-    MARKET("官方市场"),
+    MARKET("市场"),
     GIT("Git 导入"),
     ZIP("ZIP 包"),
-    ACCELERATION("国内加速")
+    ACCELERATION("加速")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -262,7 +262,7 @@ fun HotThemeMarketSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "热加载主题中心",
+                    "Waynedotapk 主题市场",
                     color = DashColors.TextPrimary,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
@@ -469,7 +469,7 @@ fun HotThemeMarketSheet(
                         } else {
                             items(filtered, key = { it.installId }) { entry ->
                                 val installed = state.installedHotThemes.firstOrNull { it.installId == entry.installId }
-                                val hasUpdate = installed != null && ThemeRegistryClient.isRemoteEntryNewer(entry, installed)
+                                val hasUpdate = false
                                 val isActive = state.activeThemeSelection == ThemeSelection.Hot(entry.installId)
                                 val appCompatible = ThemeRegistryClient.isAppVersionCompatible(entry.minAppVersion, BuildConfig.VERSION_NAME)
                                 val isBusy = installingId == entry.installId
@@ -1255,3 +1255,4 @@ private fun MarketTagChip(title: String, selected: Boolean, onClick: () -> Unit)
         )
     }
 }
+

@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Fancy (zyfzsi) <https://github.com/zyfzsi/NinebotDash>
+// Modified on 2026-12-24 for AE5iDash (unofficial ZEEHO AE5i derivative, GPL-3.0-only).
 // SPDX-License-Identifier: GPL-3.0-only
 // Licensed under the GNU General Public License v3.0 with additional terms under Section 7 (see NOTICE).
 
@@ -59,7 +60,7 @@ fun P2pScannerSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("扫描附近九号仪表", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text("扫描附近ZEEHO AE5i 仪表", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
                 Button(
                     onClick = onStartScan,
                     colors = ButtonDefaults.buttonColors(containerColor = DashColors.Cyan, contentColor = Color.Black)
@@ -69,9 +70,10 @@ fun P2pScannerSheet(
             }
 
             Text(
-                "请在九号仪表上打开投屏等待界面，然后点选下方扫描到的仪表进行直连。",
+                "给 AE5i 通电后直接点选列表中的 ZEEHO-XXXXXX 即可免密码建立隐形 P2P 直连（不会断开手机 4G/5G，首次绑定后下次自动无感连）。投屏前请确保已关闭官方 ZEEHO App。",
                 color = DashColors.TextSecondary,
-                fontSize = 12.sp
+                fontSize = 12.sp,
+                lineHeight = 17.sp
             )
 
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -92,9 +94,9 @@ fun P2pScannerSheet(
                     }
                     Text(
                         if (p2pState.allPeers.isNotEmpty() && !p2pState.showAllDevices) {
-                            "发现 ${p2pState.allPeers.size} 个设备但名称未识别为九号，可打开上方开关查看全部"
+                            "发现 ${p2pState.allPeers.size} 个设备但名称未识别为ZEEHO仪表，可打开上方开关查看全部"
                         } else {
-                            "正在搜索附近九号仪表…"
+                            "正在搜索附近ZEEHO AE5i 仪表…"
                         },
                         color = DashColors.TextSecondary,
                         fontSize = 12.5.sp
@@ -125,7 +127,7 @@ fun P2pScannerSheet(
                                             }
                                         } else if (peer.looksLikeNinebot) {
                                             Surface(color = DashColors.CyanMuted, shape = RoundedCornerShape(99.dp)) {
-                                                Text("九号", color = DashColors.Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp))
+                                                Text("ZEEHO", color = DashColors.Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp))
                                             }
                                         }
                                     }
@@ -140,3 +142,4 @@ fun P2pScannerSheet(
         }
     }
 }
+

@@ -55,9 +55,9 @@ import androidx.compose.ui.unit.sp
 /* -------------------------------------------------------------------------- */
 
 object DashShapes {
-    val Card = RoundedCornerShape(20.dp)
-    val Inner = RoundedCornerShape(14.dp)
-    val Small = RoundedCornerShape(10.dp)
+    val Card = RoundedCornerShape(22.dp)
+    val Inner = RoundedCornerShape(16.dp)
+    val Small = RoundedCornerShape(12.dp)
     val Pill = RoundedCornerShape(percent = 50)
 }
 
@@ -128,17 +128,17 @@ internal fun RowDivider(startInset: Dp = 64.dp) {
     )
 }
 
-/** Rounded colored square holding a glyph, as used by system settings apps. */
+/** Rounded translucent glass square holding a restrained monochrome glyph. */
 @Composable
 internal fun IconTile(icon: ImageVector, tint: Color, size: Dp = 34.dp) {
     Box(
         modifier = Modifier
             .size(size)
-            .clip(RoundedCornerShape(size * 0.3f))
-            .background(tint.copy(alpha = 0.16f)),
+            .clip(RoundedCornerShape(size * 0.32f))
+            .background(Color.White.copy(alpha = 0.06f)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.56f))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.52f))
     }
 }
 
@@ -315,12 +315,12 @@ internal fun SwitchRow(
             onCheckedChange = onCheckedChange,
             enabled = enabled,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = if (accent == DashColors.Cyan) DashColors.OnCyan else Color.White,
                 checkedTrackColor = accent,
                 checkedBorderColor = accent,
                 uncheckedThumbColor = DashColors.TextSecondary,
                 uncheckedTrackColor = DashColors.CardSurfaceHigh,
-                uncheckedBorderColor = Color(0x33FFFFFF)
+                uncheckedBorderColor = Color(0x28FFFFFF)
             )
         )
     }
@@ -461,3 +461,4 @@ internal fun <T> ChipRow(
         }
     }
 }
+

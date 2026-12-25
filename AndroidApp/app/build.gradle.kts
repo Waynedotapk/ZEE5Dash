@@ -47,11 +47,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.zyfzsi.ninebotdash"
+        applicationId = "com.zeehodash.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 35
-        versionName = "1.7.2"
+        versionName = "1.7.2-zeeho"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -124,14 +124,7 @@ kotlin {
     }
 }
 
-tasks.configureEach {
-    if ((name.startsWith("compile") && name.endsWith("Kotlin")) ||
-        (name.startsWith("merge") && name.endsWith("Assets")) ||
-        (name.startsWith("generate") && name.endsWith("Assets"))
-    ) {
-        dependsOn(rootProject.tasks.named("syncThemes"))
-    }
-}
+// Pre-synced theme Kotlin files are already committed in-repo; no Python sync needed at build time.
 
 dependencies {
     implementation(project(":core"))

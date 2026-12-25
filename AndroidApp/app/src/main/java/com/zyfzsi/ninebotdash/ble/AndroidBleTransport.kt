@@ -1885,11 +1885,15 @@ class AndroidBleTransport(private val appContext: Context) : BLETransport {
         val ninebotAddr = activeGatt?.device?.address
         val savedMac = controllerPendingAddress
         if (savedMac != null && savedMac != ninebotAddr && BluetoothAdapter.checkBluetoothAddress(savedMac)) {
-            val dev = runCatching { adapter.getRemoteDevice(savedMac) }.getOrNull()
+            val liveScanned = discoveredDevices[savedMac]
+            val dev = liveScanned ?: runCatching { adapter.getRemoteDevice(savedMac) }.getOrNull()
             val devName = dev?.let { runCatching { it.name }.getOrNull() }
             if (dev != null && !isNinebotDeviceCandidate(dev.address, devName)) {
-                controllerChannelAdapter.onLog?.invoke("尝试直连上次记录的控制器地址 ($savedMac)…")
-                initiateControllerGattConnection(dev, isSavedMacAttempt = true)
+                controllerChannelAdapter.onLog?.invoke(
+                    if (liveScanned != null) "通过实时扫描缓存直连外接控制器 ($savedMac)…"
+                    else "尝试直连上次记录的控制器地址 ($savedMac)…"
+                )
+                initiateControllerGattConnection(dev, isSavedMacAttempt = liveScanned == null)
                 return
             }
         }
@@ -2481,15 +2485,37 @@ class AndroidBleTransport(private val appContext: Context) : BLETransport {
         data: ByteArray,
         writeType: Int
     ): Boolean {
-        return runCatching {
+        val supportsWithResp = (ch.properties and BluetoothGattCharacteristic.PROPERTY_WRITE) != 0
+        val supportsNoResp = (ch.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
+        val primaryType = when {
+            writeType == BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT && supportsWithResp ->
+                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            writeType == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE && supportsNoResp ->
+                BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+            supportsWithResp -> BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            supportsNoResp -> BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+            else -> writeType
+        }
+        fun tryWrite(type: Int): Boolean = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                gatt.writeCharacteristic(ch, data, writeType) == BluetoothStatusCodes.SUCCESS
+                gatt.writeCharacteristic(ch, data, type) == BluetoothStatusCodes.SUCCESS
             } else {
-                ch.writeType = writeType
+                ch.writeType = type
                 ch.value = data
                 gatt.writeCharacteristic(ch)
             }
         }.getOrDefault(false)
+
+        if (tryWrite(primaryType)) return true
+        if (supportsWithResp && supportsNoResp) {
+            val altType = if (primaryType == BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) {
+                BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+            } else {
+                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            }
+            return tryWrite(altType)
+        }
+        return false
     }
 
     @SuppressLint("MissingPermission")
@@ -2582,10 +2608,14 @@ class AndroidBleTransport(private val appContext: Context) : BLETransport {
         val ctrlAddr = controllerGatt?.device?.address
         val savedMac = bmsPendingAddress
         if (savedMac != null && savedMac != ninebotAddr && savedMac != ctrlAddr && BluetoothAdapter.checkBluetoothAddress(savedMac)) {
-            val dev = runCatching { adapter.getRemoteDevice(savedMac) }.getOrNull()
+            val liveScanned = discoveredDevices[savedMac]
+            val dev = liveScanned ?: runCatching { adapter.getRemoteDevice(savedMac) }.getOrNull()
             if (dev != null) {
-                bmsChannelAdapter.onLog?.invoke("尝试直连上次记录的 BMS 地址 ($savedMac)…")
-                initiateBmsGattConnection(dev, isSavedMacAttempt = true)
+                bmsChannelAdapter.onLog?.invoke(
+                    if (liveScanned != null) "通过实时扫描缓存直连 BMS ($savedMac)…"
+                    else "尝试直连上次记录的 BMS 地址 ($savedMac)…"
+                )
+                initiateBmsGattConnection(dev, isSavedMacAttempt = liveScanned == null)
                 return
             }
         }
@@ -3002,18 +3032,33 @@ class AndroidBleTransport(private val appContext: Context) : BLETransport {
     ) {
         val supportsWithResp = (ch.properties and BluetoothGattCharacteristic.PROPERTY_WRITE) != 0
         val supportsNoResp = (ch.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
-        val writeType = when {
+        val primaryType = when {
             preferWithResponse && supportsWithResp -> BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
             !preferWithResponse && supportsNoResp -> BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-            supportsNoResp -> BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-            else -> BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            supportsWithResp -> BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            else -> BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            gatt.writeCharacteristic(ch, data, writeType)
-        } else {
-            ch.writeType = writeType
-            ch.value = data
-            gatt.writeCharacteristic(ch)
+        fun tryWrite(type: Int): Int = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                gatt.writeCharacteristic(ch, data, type)
+            } else {
+                ch.writeType = type
+                ch.value = data
+                if (gatt.writeCharacteristic(ch)) BluetoothStatusCodes.SUCCESS else -1
+            }
+        }.getOrDefault(-1)
+
+        var rc = tryWrite(primaryType)
+        if (rc != BluetoothStatusCodes.SUCCESS && supportsWithResp && supportsNoResp) {
+            val altType = if (primaryType == BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) {
+                BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+            } else {
+                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            }
+            rc = tryWrite(altType)
+        }
+        if (rc != BluetoothStatusCodes.SUCCESS) {
+            bmsChannelAdapter.onLog?.invoke("BMS 写入特征被系统拒绝 (rc=$rc, uuid=${ch.uuid.toString().uppercase()})")
         }
     }
 }

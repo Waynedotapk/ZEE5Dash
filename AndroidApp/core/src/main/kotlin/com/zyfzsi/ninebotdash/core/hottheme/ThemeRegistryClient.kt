@@ -65,6 +65,11 @@ class ThemeRegistryClient(
 
     fun fetchRegistryIndex(forceRefresh: Boolean = false): RegistryFetchResult {
         val cfg = accelerator.config
+        val trimmedRegistry = cfg.registryRepo.trim()
+        if (trimmedRegistry.startsWith("github-user:", ignoreCase = true)) {
+            val owner = trimmedRegistry.substringAfter(":").trim().ifEmpty { "Waynedotapk" }
+            return fetchGithubUserThemeCatalog(owner, forceRefresh)
+        }
         val repoSource = try {
             GitRepoLocator.parse(cfg.registryRepo)
         } catch (_: Exception) {
@@ -133,11 +138,150 @@ class ThemeRegistryClient(
         throw lastError ?: ThemeRegistryException("无法连接主题索引仓库")
     }
 
+    @Suppress("UNCHECKED_CAST")
+    private fun fetchGithubUserThemeCatalog(owner: String, forceRefresh: Boolean): RegistryFetchResult {
+        val repoCandidates = LinkedHashMap<String, String>() // repoName -> defaultBranch
+        var lastNode = "GitHub ($owner)"
+
+        // 1. Auto-discover public theme repositories under https://github.com/<owner>
+        runCatching {
+            val apiUrl = "https://api.github.com/users/$owner/repos?per_page=100&sort=updated"
+            val res = accelerator.fetchWithFailover(
+                candidates = listOf(
+                    GitAccelerationCandidate(
+                        nodeId = "github_api",
+                        displayName = "GitHub API",
+                        priorityTier = 0,
+                        url = apiUrl
+                    )
+                ),
+                expected = GitExpectedPayload.JSON,
+                timeoutMs = 6_000,
+                maxBytes = 1024 * 1024
+            )
+            val parsed = MiniJson.parse(String(res.data, StandardCharsets.UTF_8)) as? List<*>
+            parsed?.forEach { item ->
+                val obj = item as? Map<String, Any?> ?: return@forEach
+                val archived = obj["archived"] as? Boolean ?: false
+                if (archived) return@forEach
+                val name = (obj["name"] as? String)?.trim().orEmpty()
+                if (name.isEmpty()) return@forEach
+                val lower = name.lowercase()
+                if (lower.contains("theme") || lower.contains("dash") || lower.contains("cluster")) {
+                    val branch = (obj["default_branch"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: "main"
+                    repoCandidates[name] = branch
+                }
+            }
+        }
+
+        // 2. Always include known Waynedotapk AE5i theme repos so China mirrors work even if api.github.com is unreachable
+        if (owner.equals("Waynedotapk", ignoreCase = true)) {
+            listOf(
+                "ninebot-theme-retro-twin-dial",
+                "ninebot-theme-lfa-cluster",
+                "ninebot-theme-motec-rally",
+                "ninebot-theme-vfd-digidash"
+            ).forEach { repoName ->
+                repoCandidates.putIfAbsent(repoName, "main")
+            }
+        }
+
+        val entries = ArrayList<ThemeRegistryEntry>()
+        var lastError: Exception? = null
+        for ((repoName, branch) in repoCandidates) {
+            val canonical = "https://github.com/$owner/$repoName"
+            val source = ParsedGitSource(
+                platform = GitHostPlatform.GITHUB,
+                owner = owner,
+                repo = repoName,
+                ref = branch,
+                subpath = "",
+                originalUrl = canonical,
+                canonicalRepoUrl = canonical
+            )
+            try {
+                val rawCandidates = accelerator.buildRawFileCandidates(
+                    source = source,
+                    ref = branch,
+                    filePath = "theme.json",
+                    preferFreshBranchRead = true
+                )
+                val fetched = accelerator.fetchWithFailover(
+                    candidates = rawCandidates,
+                    expected = GitExpectedPayload.JSON,
+                    timeoutMs = GitAccelerator.METADATA_TIMEOUT_MS,
+                    maxBytes = 512 * 1024
+                )
+                val manifest = HotThemePackageParser.parseThemeJson(fetched.data)
+                lastNode = fetched.displayName
+                entries.add(
+                    ThemeRegistryEntry(
+                        installId = HotThemeNaming.makeInstallId(owner, manifest.id),
+                        id = manifest.id,
+                        name = manifest.name,
+                        shortTag = manifest.shortTag,
+                        subtitle = manifest.subtitle,
+                        description = manifest.description,
+                        author = manifest.author,
+                        authorUrl = manifest.authorUrl ?: "https://github.com/$owner",
+                        license = manifest.license,
+                        version = manifest.version,
+                        minAppVersion = manifest.minAppVersion,
+                        appearance = manifest.appearance,
+                        brands = manifest.brands,
+                        screens = manifest.screens,
+                        tags = manifest.tags,
+                        repo = canonical,
+                        subpath = "",
+                        mirrors = emptyList(),
+                        ref = branch,
+                        commitSha = "",
+                        entryFile = manifest.entryFile,
+                        entry = manifest.entry,
+                        nitroEntry = manifest.nitroEntry,
+                        previewPath = "preview.jpg",
+                        packageSizeBytes = 0,
+                        capabilities = manifest.capabilities,
+                        files = emptyList()
+                    )
+                )
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+
+        if (entries.isNotEmpty()) {
+            return RegistryFetchResult(
+                index = ThemeRegistryIndex(
+                    schemaVersion = 1,
+                    generatedAt = "",
+                    registryRepo = "github-user:$owner",
+                    themes = entries
+                ),
+                fromCache = false,
+                usedNodeName = "$owner · $lastNode",
+                fetchedAtEpochSec = System.currentTimeMillis() / 1000.0
+            )
+        }
+
+        if (!forceRefresh) {
+            loadCachedIndex()?.let { cached ->
+                return RegistryFetchResult(
+                    index = cached,
+                    fromCache = true,
+                    usedNodeName = "本地缓存",
+                    fetchedAtEpochSec = System.currentTimeMillis() / 1000.0
+                )
+            }
+        }
+        throw lastError ?: ThemeRegistryException("无法从 GitHub ($owner) 加载主题仓库")
+    }
+
     fun fetchPreviewImage(entry: ThemeRegistryEntry): ByteArray? {
         val previewPath = entry.previewPath?.trim().orEmpty()
         if (previewPath.isEmpty()) return null
 
-        val shaPrefix = entry.commitSha.take(12)
+        val shaPrefix = entry.commitSha.take(12).ifEmpty { entry.version.replace(Regex("[^A-Za-z0-9._-]"), "_") }
         val cacheKey = "${entry.installId}_$shaPrefix.img"
         val previewCache = cacheDirectory?.let { File(File(it, "previews"), cacheKey) }
         if (previewCache != null && previewCache.exists()) {
@@ -146,6 +290,31 @@ class ThemeRegistryClient(
         }
 
         val cfg = accelerator.config
+        if (cfg.registryRepo.trim().startsWith("github-user:", ignoreCase = true)) {
+            val entrySource = runCatching { GitRepoLocator.parse(entry.repo) }.getOrNull() ?: return null
+            val ref = entry.ref.trim().ifEmpty { "main" }
+            for (pathCandidate in listOf(previewPath, "preview.jpg", "preview.png", "preview.webp").distinct()) {
+                val candidates = accelerator.buildRawFileCandidates(entrySource, ref, pathCandidate)
+                try {
+                    val fetched = accelerator.fetchWithFailover(
+                        candidates = candidates,
+                        expected = GitExpectedPayload.IMAGE,
+                        timeoutMs = GitAccelerator.PAYLOAD_TIMEOUT_MS,
+                        maxBytes = HotThemeQuota.MAX_SINGLE_IMAGE_BYTES
+                    )
+                    previewCache?.let { file ->
+                        try {
+                            file.parentFile?.mkdirs()
+                            file.writeBytes(fetched.data)
+                        } catch (_: Exception) {
+                        }
+                    }
+                    return fetched.data
+                } catch (_: Exception) {
+                }
+            }
+            return null
+        }
         val repoSource = try {
             GitRepoLocator.parse(cfg.registryRepo)
         } catch (_: Exception) {

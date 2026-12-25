@@ -14,12 +14,7 @@ kotlin {
     }
 }
 
-tasks.configureEach {
-    if (name.startsWith("compile") && name.endsWith("Kotlin")) {
-        dependsOn(rootProject.tasks.named("syncThemes"))
-        dependsOn(rootProject.tasks.named("syncWhatsNew"))
-    }
-}
+// Pre-synced Kotlin files are already committed in-repo.
 
 dependencies {
     testImplementation(kotlin("test"))

@@ -76,33 +76,33 @@ enum class NinebotDashboardModel(
     ),
     ZEEHO_SIX_TWO_INCH(
         rawValue = "zeeho6.2inch",
-        displayName = "极核 6.2 寸（实验）",
-        shortBadge = "极核 6.2\"",
-        shortActionTitle = "极核 6.2 寸仪表",
+        displayName = "ZEEHO AE5i 6.2 寸",
+        shortBadge = "ZEEHO 6.2\"",
+        shortActionTitle = "ZEEHO AE5i 仪表",
         width = 1024,
         height = 480,
         codec = NinebotTransportCodec.H264_ZEEHO_TCP,
         defaultIp = "192.168.0.1",
         maxFps = 60,
-        recommendedFps = 25,
-        specSummary = "实验测试 · 极核 6.2 寸 (1024×480) · PXC/TCP 直连，支持 60 FPS"
+        recommendedFps = 30,
+        specSummary = "ZEEHO AE5i 6.2 寸 (1024×480) · PXC/TCP 直连，支持 60 FPS"
     ),
     /**
-     * 极核 AE3 5 寸：仪表上报 1600×770，PXC/TCP 反向直连（兼容 10921/10920 与 10711/10710 回连）。
+     * ZEEHO AE3 5 寸：仪表上报 1600×770，PXC/TCP 反向直连（兼容 10921/10920 与 10711/10710 回连）。
      * 原生按 1600×770 渲染并编码输出，不做 6.2 寸的 48px 顶部裁切。
      */
     ZEEHO_AE3_FIVE_INCH(
         rawValue = "zeehoae3",
-        displayName = "极核 AE3 5 寸（实验）",
-        shortBadge = "极核 AE3",
-        shortActionTitle = "极核 AE3 5 寸仪表",
+        displayName = "ZEEHO AE3 5 寸",
+        shortBadge = "ZEEHO AE3",
+        shortActionTitle = "ZEEHO AE3 5 寸仪表",
         width = 1600,
         height = 770,
         codec = NinebotTransportCodec.H264_ZEEHO_TCP,
         defaultIp = "192.168.49.1",
         maxFps = 60,
         recommendedFps = 30,
-        specSummary = "实验测试 · 极核 AE3 5 寸 (1600×770) · PXC/TCP 原生渲染，支持 60 FPS"
+        specSummary = "ZEEHO AE3 5 寸 (1600×770) · PXC/TCP 原生渲染，支持 60 FPS"
     );
 
     val brand: com.zyfzsi.ninebotdash.core.telemetry.DashboardBrand
@@ -142,8 +142,8 @@ enum class NinebotDashboardModel(
             FIVE_INCH -> "九号 5 寸"
             FOUR_THREE_INCH -> "九号 4.3 寸"
             SEVEN_INCH -> "九号 7 寸"
-            ZEEHO_SIX_TWO_INCH -> "极核 6.2 寸"
-            ZEEHO_AE3_FIVE_INCH -> "极核 AE3 5 寸"
+            ZEEHO_SIX_TWO_INCH -> "ZEEHO 6.2 寸"
+            ZEEHO_AE3_FIVE_INCH -> "ZEEHO AE3 5 寸"
         }
 
     /** Canonical `W×H` pixel resolution label (e.g. `848×480`, `1600×770`). */

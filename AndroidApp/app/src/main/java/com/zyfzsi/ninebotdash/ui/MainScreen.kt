@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Fancy (zyfzsi) <https://github.com/zyfzsi/NinebotDash>
+// Modified on 2026-12-24 for AE5iDash (unofficial ZEEHO AE5i derivative, GPL-3.0-only).
 // SPDX-License-Identifier: GPL-3.0-only
 // Licensed under the GNU General Public License v3.0 with additional terms under Section 7 (see NOTICE).
 
@@ -80,6 +81,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -109,6 +111,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -117,6 +120,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zyfzsi.ninebotdash.BuildConfig
+import com.zyfzsi.ninebotdash.R
 import com.zyfzsi.ninebotdash.ble.AndroidBleTransport
 import com.zyfzsi.ninebotdash.core.battery.BatterySourceKind
 import com.zyfzsi.ninebotdash.core.ble.NinebotBLEConnectionState
@@ -151,6 +155,7 @@ private enum class MainPrimaryTab(val label: String, val icon: ImageVector) {
 @Composable
 fun MainScreen(
     runtime: DashboardRuntime,
+    permissionGrantVersion: Int = 0,
     onRequestP2pPermissions: () -> Unit,
     onRequestBlePermissions: () -> Unit,
     onRequestLocationPermissions: () -> Unit,
@@ -169,12 +174,12 @@ fun MainScreen(
     var openBlePairingDirectly by remember { mutableStateOf(false) }
     var showControllerSettings by remember { mutableStateOf(false) }
     var showBatterySettings by remember { mutableStateOf(false) }
-    var showNavigationSheet by remember { mutableStateOf(false) }
     var showWallpaperEditor by remember { mutableStateOf(false) }
-    var wallpaperEditorSelection by remember { mutableStateOf<ThemeSelection>(ThemeSelection.Builtin(DashboardTheme.CYBER_SPORT)) }
+    var wallpaperEditorSelection by remember { mutableStateOf<ThemeSelection>(ThemeSelection.Builtin(DashboardTheme.PAPAYA_720)) }
     var wallpaperEditorProfile by remember { mutableStateOf<DashScreenProfile?>(null) }
     var wallpaperEditorAllowSwitch by remember { mutableStateOf(false) }
     var showP2pScanner by remember { mutableStateOf(false) }
+    var showHotspotConfig by remember { mutableStateOf(false) }
     var showLogs by remember { mutableStateOf(false) }
     var confirmResetTrip by remember { mutableStateOf(false) }
     val isZeeho = state.dashboardModel.brand == DashboardBrand.ZEEHO
@@ -190,43 +195,40 @@ fun MainScreen(
         }
     }
 
-    LaunchedEffect(state.pendingOpenNavigationSheet) {
-        if (state.pendingOpenNavigationSheet) {
-            runtime.consumePendingOpenNavigationSheet()
-            showSettings = false
-            showBleSettings = false
-            showControllerSettings = false
-            showBatterySettings = false
-            showNavigationSheet = true
+    LaunchedEffect(permissionGrantVersion) {
+        if (permissionGrantVersion > 0) {
+            if (showP2pScanner && NinebotP2pManager.hasPermissions(context)) {
+                runtime.startP2pDiscovery()
+            }
+            if (showBatterySettings && AndroidBleTransport.hasPermissions(context)) {
+                runtime.startBmsScan()
+            }
+            if (showControllerSettings && AndroidBleTransport.hasPermissions(context)) {
+                runtime.startExternalControllerScan()
+            }
         }
     }
 
     val onToggleStream: () -> Unit = toggle@{
         if (!state.isStreamingToNinebot && !state.isAutoConnectingP2p) {
-            onRequestLocationPermissions()
-            if (state.dashboardModel.brand == DashboardBrand.NINEBOT &&
-                state.linkMode == LinkMode.WIFI_DIRECT_P2P &&
-                !state.p2pState.isGroupFormed &&
-                state.p2pState.savedDashboard != null &&
-                !NinebotP2pManager.hasPermissions(context)
-            ) {
-                onRequestP2pPermissions()
-                return@toggle
+            if (state.linkMode == LinkMode.WIFI_DIRECT_P2P && !state.p2pState.isGroupFormed) {
+                val missingP2p = !NinebotP2pManager.hasPermissions(context)
+                if (state.p2pState.savedDashboard == null) {
+                    if (missingP2p) onRequestP2pPermissions()
+                    showP2pScanner = true
+                    return@toggle
+                }
+                if (missingP2p) {
+                    onRequestP2pPermissions()
+                    return@toggle
+                }
             }
+            onRequestLocationPermissions()
         }
         runtime.toggleNinebotStreaming()
     }
 
-    val onOpenNavigation: () -> Unit = {
-        onRequestLocationPermissions()
-        runtime.clearNavigationMessages()
-        showNavigationSheet = true
-    }
-
     val onOpenPhoneFullScreen: () -> Unit = {
-        if (!state.isDemoMode && !state.hasFineLocationPermission) {
-            onRequestLocationPermissions()
-        }
         runtime.setPhoneDashboardActive(true)
     }
 
@@ -277,30 +279,19 @@ fun MainScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to DashColors.BgTopAmbient,
+                            0.32f to DashColors.BgObsidian,
+                            1f to DashColors.BgObsidian
+                        )
+                    )
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                val latestUpdate = state.updateCheck.latestRelease
-                if (state.updateCheck.isUpdateAvailable && !state.updateCheck.bannerDismissed && latestUpdate != null) {
-                    UpdateNotificationBanner(
-                        release = latestUpdate,
-                        onOpenReleasePage = {
-                            onOpenUrl(AppUpdateChecker.sanitizedReleaseUrl(latestUpdate.releaseUrl))
-                        },
-                        onDismiss = { runtime.dismissUpdateBanner() }
-                    )
-                }
-                if (state.availableHotThemeUpdates.isNotEmpty() && !state.hotThemeUpdateBannerDismissed) {
-                    HotThemeUpdateNotificationBanner(
-                        updates = state.availableHotThemeUpdates,
-                        isUpdating = state.isUpdatingHotThemes,
-                        onUpdateAll = { runtime.triggerUpdateAllHotThemes() },
-                        onOpenThemes = { primaryTab = MainPrimaryTab.THEMES },
-                        onDismiss = { runtime.dismissHotThemeUpdateBanner() }
-                    )
-                }
+                // App & theme update banners intentionally disabled in ZEEHODash.
 
                 HeroCard(
                     runtime = runtime,
@@ -327,102 +318,44 @@ fun MainScreen(
                     )
                 }
 
-            SectionHeader("仪表连接方式")
             DashboardLinkCard(
                 state = state,
                 onSelectLinkMode = { runtime.setLinkMode(it) },
                 onOpenP2pScanner = {
-                    if (!NinebotP2pManager.hasPermissions(context)) {
-                        onRequestP2pPermissions()
-                    }
+                    onRequestP2pPermissions()
                     showP2pScanner = true
                 },
                 onReconnectLastP2p = {
-                    if (!NinebotP2pManager.hasPermissions(context)) {
-                        onRequestP2pPermissions()
-                    } else {
+                    onRequestP2pPermissions()
+                    if (NinebotP2pManager.hasPermissions(context)) {
                         runtime.reconnectLastP2p()
                     }
                 },
                 onDisconnectP2p = { runtime.disconnectP2pGroup() },
-                onTrustCurrentP2p = { runtime.trustCurrentP2pGroup() }
+                onTrustCurrentP2p = { runtime.trustCurrentP2pGroup() },
+                onInAppConnectHotspot = {
+                    runtime.requestInAppZeehoHotspotConnect(autoStartStream = true)
+                },
+                onDisconnectHotspot = { runtime.disconnectInAppZeehoHotspot() },
+                onOpenHotspotConfig = { showHotspotConfig = true }
             )
 
-            LiveTelemetrySection(state = state)
+            DualTelemetryCards(
+                state = state,
+                onOpenController = { showControllerSettings = true },
+                onOpenBattery = { showBatterySettings = true }
+            )
 
-            SectionHeader("车辆与导航")
-            GroupCard {
-                NavigationRow(
-                    state = state,
-                    onOpenNavigation = onOpenNavigation,
-                    onSwitchToNavTheme = { runtime.selectTheme(DashboardTheme.NAV_HUD) },
-                    onStopNavigation = { runtime.stopNavigation() }
-                )
-                if (!isZeeho) {
-                    RowDivider()
-                    val openFirstTimePairingOrSettings: () -> Unit = {
-                        val needsSetup = !state.hasValidBleCredentials && !state.isBleActive
-                        if (needsSetup) {
-                            if (!AndroidBleTransport.hasPermissions(context)) {
-                                onRequestBlePermissions()
-                                openBlePairingDirectly = false
-                            } else {
-                                openBlePairingDirectly = true
-                            }
-                        } else {
-                            openBlePairingDirectly = false
-                        }
-                        showBleSettings = true
-                    }
-                    BleRow(
-                        state = state,
-                        onToggleBle = {
-                            if (state.hasValidBleCredentials || state.isBleActive) {
-                                if (!AndroidBleTransport.hasPermissions(context)) {
-                                    onRequestBlePermissions()
-                                    return@BleRow
-                                }
-                                runtime.toggleBleConnection()
-                            } else {
-                                openFirstTimePairingOrSettings()
-                            }
-                        },
-                        onOpenSettings = openFirstTimePairingOrSettings
-                    )
-                }
-                if (state.externalControllerConfig.enabled) {
-                    RowDivider()
-                    ExternalControllerRow(
-                        state = state,
-                        onToggleController = {
-                            if (!AndroidBleTransport.hasPermissions(context)) {
-                                onRequestBlePermissions()
-                                return@ExternalControllerRow
-                            }
-                            if (state.externalControllerConfig.isDeviceConfigured || state.isControllerActive) {
-                                runtime.toggleExternalControllerConnection()
-                            } else {
-                                showControllerSettings = true
-                            }
-                        },
-                        onOpenSettings = { showControllerSettings = true }
-                    )
-                }
-                RowDivider()
-                BatteryRow(state = state, onOpen = { showBatterySettings = true })
-            }
-
-            SectionHeader("工具")
             GroupCard {
                 SwitchRow(
-                    title = "模拟骑行（驱动投屏）",
+                    title = "模拟骑行（桌面演示）",
                     subtitle = if (state.isDemoMode) {
-                        "正在用模拟数据驱动实车投屏，上车前请关闭"
+                        "正在用模拟数据驱动画面，上车前请关闭"
                     } else {
-                        "无车桌面测试投屏时开启；挑表盘可在顶部「主题」页试看"
+                        "无车预览仪表动态效果时开启"
                     },
                     icon = Icons.Default.Speed,
-                    iconTint = DashColors.Purple,
+                    iconTint = if (state.isDemoMode) DashColors.Purple else DashColors.TextSecondary,
                     accent = DashColors.Purple,
                     checked = state.isDemoMode,
                     onCheckedChange = { enabled ->
@@ -433,8 +366,8 @@ fun MainScreen(
                 if (state.isDemoMode) {
                     RowDivider()
                     SwitchRow(
-                        title = "氮气加速穿梭特效",
-                        subtitle = "加速波段自动演示全屏紫色流光穿梭与双侧爆闪灯带",
+                        title = "氮气加速特效",
+                        subtitle = "加速波段演示流光穿梭与双侧灯带",
                         icon = Icons.Default.Bolt,
                         iconTint = DashColors.Purple,
                         accent = DashColors.Purple,
@@ -445,9 +378,9 @@ fun MainScreen(
                 RowDivider()
                 ListRow(
                     title = "里程清零",
-                    subtitle = "重置本次骑行里程与统计",
+                    subtitle = "重置本次骑行统计",
                     icon = Icons.Default.RestartAlt,
-                    iconTint = DashColors.Amber,
+                    iconTint = DashColors.TextSecondary,
                     onClick = { confirmResetTrip = true }
                 )
                 RowDivider()
@@ -464,11 +397,11 @@ fun MainScreen(
             }
 
             Text(
-                "NinebotDash v${BuildConfig.VERSION_NAME}　开源免费，谨防倒卖",
+                "ZEEHODash v${BuildConfig.VERSION_NAME} · ZEEHO AE5i 专属衍生版（GPL-3.0）",
                 color = DashColors.TextTertiary,
-                fontSize = 11.5.sp,
+                fontSize = 11.sp,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp)
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp)
             )
             }
         }
@@ -478,8 +411,6 @@ fun MainScreen(
         PhoneFullScreenDashboard(
             runtime = runtime,
             state = state,
-            navigationSheetOpen = showNavigationSheet,
-            onOpenNavigation = onOpenNavigation,
             onExit = { runtime.setPhoneDashboardActive(false) }
         )
     }
@@ -516,7 +447,7 @@ fun MainScreen(
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
                         "当前手机正连接到「${conflict.existingOwnerName}」。\n\n" +
-                            "是否断开旧连接并切换到九号仪表「${conflict.targetPeer.deviceName}」？"
+                            "是否断开旧连接并切换到ZEEHO AE5i 仪表「${conflict.targetPeer.deviceName}」？"
                     )
                 }
             },
@@ -530,6 +461,19 @@ fun MainScreen(
                     Text("保留现有连接")
                 }
             }
+        )
+    }
+
+    if (showHotspotConfig) {
+        ZeehoHotspotConfigDialog(
+            state = state.hotspotState,
+            onCaptureCurrentSsid = { runtime.captureCurrentWifiSsid() },
+            onParseQr = { runtime.parseZeehoQrPayload(it) },
+            onSave = { ssid, pass, p2pMac, autoCast ->
+                runtime.saveZeehoHotspotProfile(ssid, pass, autoCast, p2pMac)
+                showHotspotConfig = false
+            },
+            onDismiss = { showHotspotConfig = false }
         )
     }
 
@@ -572,12 +516,6 @@ fun MainScreen(
                 showSettings = false
                 showBatterySettings = true
             },
-            onOpenNavigationSettings = {
-                showSettings = false
-                onRequestLocationPermissions()
-                runtime.clearNavigationMessages()
-                showNavigationSheet = true
-            },
             onOpenWallpaperSettings = {
                 showSettings = false
                 wallpaperEditorSelection = state.activeThemeSelection
@@ -597,7 +535,6 @@ fun MainScreen(
             onMaxScaleChange = { runtime.setMaxScaleKmh(it) },
             onPreferBleChange = { runtime.setPreferBleTelemetry(it) },
             onKeepoutGuidesChange = { runtime.setDrawKeepoutGuides(it) },
-            onWeatherAlertChange = { runtime.setWeatherAlertEnabled(it) },
             onNitroEnabledChange = { runtime.setNitroEnabled(it) },
             onNitroModeChange = { runtime.setNitroMode(it) },
             onNitroSensitivityChange = { runtime.setNitroSensitivity(it) },
@@ -629,68 +566,6 @@ fun MainScreen(
     if (state.showWelcomeNotice) {
         WelcomeNoticeDialog(
             onConfirm = { runtime.dismissWelcomeNotice() }
-        )
-    } else if (state.showWhatsNew) {
-        WhatsNewDialog(
-            release = WhatsNewCatalog.current,
-            selectedTheme = state.selectedTheme,
-            onSelectTheme = { theme ->
-                runtime.selectTheme(theme)
-                runtime.dismissWhatsNew()
-            },
-            onOpenUrl = onOpenUrl,
-            onDismiss = { runtime.dismissWhatsNew() }
-        )
-    }
-
-    if (showNavigationSheet) {
-        NavigationSheet(
-            state = state,
-            onDismiss = { showNavigationSheet = false },
-            onSaveAndValidateKey = { key, done -> runtime.saveAndValidateAmapKey(key, done) },
-            onClearKey = { runtime.clearAmapKey() },
-            onTravelModeChange = { runtime.setNavTravelMode(it) },
-            onMotorcycleAvoidHighwayChange = { runtime.setNavMotorcycleAvoidHighway(it) },
-            onSimpleModeChange = { runtime.setNavSimpleModeEnabled(it) },
-            onDarkMapBackdropChange = { runtime.setNavDarkMapBackdropEnabled(it) },
-            onNorthUpChange = { runtime.setNavNorthUpEnabled(it) },
-            onDemoNavigationChange = { runtime.setDemoNavigationEnabled(it) },
-            onSearchSuggestions = { runtime.searchNavigationSuggestions(it) },
-            onSearchPlaces = { runtime.searchNavigationPlaces(it) },
-            onClearSearch = { clearResults -> runtime.cancelNavigationSearch(clearResults) },
-            onPreviewRoutes = { poi ->
-                onRequestLocationPermissions()
-                runtime.previewNavigationRoutes(poi)
-            },
-            onSelectCandidateRoute = { idx -> runtime.selectCandidateRoute(idx) },
-            onClearCandidateRoutes = { runtime.clearNavigationCandidates() },
-            onRemoveCandidateWaypoint = { idx -> runtime.removeCandidateWaypoint(idx) },
-            onIncludeImportedOriginAsWaypoint = { runtime.includeImportedOriginAsFirstWaypoint() },
-            onImportRouteText = { text ->
-                onRequestLocationPermissions()
-                runtime.importExternalRouteText(text)
-            },
-            onImportRouteFile = { bytes, fileName ->
-                onRequestLocationPermissions()
-                runtime.importExternalRouteFile(bytes, fileName)
-            },
-            onConfirmCandidateRoute = {
-                onRequestLocationPermissions()
-                runtime.confirmCandidateRouteSelection(autoSwitchTheme = true)
-            },
-            onStartNavigation = { poi, autoSwitch ->
-                onRequestLocationPermissions()
-                runtime.startNavigation(poi, autoSwitch)
-            },
-            onStopNavigation = { runtime.stopNavigation() },
-            onClearRecentDestinations = { runtime.clearRecentNavDestinations() },
-            onVoiceEnabledChange = { runtime.setNavVoiceEnabled(it) },
-            onVoiceVolumeChange = { runtime.setNavVoiceVolume(it) },
-            onVoiceRateChange = { runtime.setNavVoiceRate(it) },
-            onVoiceDensityChange = { runtime.setNavVoiceDensity(it) },
-            onPlayVoiceSample = { runtime.playNavVoiceSample() },
-            onSwitchToNavTheme = { runtime.selectTheme(DashboardTheme.NAV_HUD) },
-            onOpenAmapConsole = { onOpenUrl("https://console.amap.com/dev/key/app") }
         )
     }
 
@@ -878,10 +753,17 @@ private fun streamStatusOf(state: DashboardUiState): StreamStatusUi {
             DashColors.TextTertiary,
             "未投屏",
             when {
-                isZeeho -> "连上极核仪表 Wi-Fi 并开启仪表投屏后，直接点击下方按钮即可（支持自动查找 IP）"
+                isZeeho -> when {
+                    state.linkMode == LinkMode.WIFI_DIRECT_P2P && state.p2pState.savedDashboard != null ->
+                        "已绑定 ${state.p2pState.savedDashboard.name} · 点下方「开始投屏」即可免密 P2P 直连"
+                    state.linkMode == LinkMode.WIFI_DIRECT_P2P ->
+                        "仪表进入投屏页后，点下方「开始投屏」即可扫描并免密绑定 ZEEHO 仪表"
+                    else ->
+                        "热点快连模式 · 点「一键连接」或连上 ZEEHO 热点后点击「开始投屏」"
+                }
                 state.hasValidBleCredentials && state.bleState !is NinebotBLEConnectionState.KeyInvalid ->
                     "已配置蓝牙凭证，开始投屏时会自动连接车辆"
-                else -> "先完成首页「九号车辆蓝牙」配对，点下方按钮即可自动直连开屏；若连不上请检查或主动连接仪表 Wi-Fi"
+                else -> "先完成首页「ZEEHO车辆蓝牙」配对，点下方按钮即可自动直连开屏；若连不上请检查或主动连接仪表 Wi-Fi"
             }
         )
     }
@@ -897,90 +779,80 @@ private fun MainPrimaryTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(DashColors.BgObsidian)
+            .background(DashColors.BgTopAmbient)
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Surface(
-            modifier = Modifier
-                .weight(1f)
-                .height(44.dp),
-            color = DashColors.CardSurface,
-            shape = DashShapes.Inner,
-            border = BorderStroke(1.dp, DashColors.CardBorder)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row(
+            Image(
+                painter = painterResource(id = R.drawable.ic_launcher_foreground_photo),
+                contentDescription = "ZEEHODash",
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+            )
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 MainPrimaryTab.entries.forEach { tab ->
                     val isSelected = tab == selectedTab
-                    val pillShape = RoundedCornerShape(10.5.dp)
-                    Box(
+                    Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(pillShape)
-                            .background(if (isSelected) DashColors.CyanMuted else Color.Transparent)
-                            .then(
-                                if (isSelected) {
-                                    Modifier.border(1.1.dp, DashColors.Cyan.copy(alpha = 0.52f), pillShape)
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .clickable {
+                            .clickable(
+                                indication = null,
+                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                            ) {
                                 if (!isSelected) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSelectTab(tab)
                                 }
-                            },
-                        contentAlignment = Alignment.Center
+                            }
+                            .padding(vertical = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                tab.icon,
-                                contentDescription = null,
-                                tint = if (isSelected) DashColors.Cyan else DashColors.TextSecondary,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Text(
-                                tab.label,
-                                color = if (isSelected) DashColors.Cyan else DashColors.TextSecondary,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                fontSize = 15.5.sp
-                            )
-                        }
+                        Text(
+                            tab.label,
+                            color = if (isSelected) DashColors.TextPrimary else DashColors.TextSecondary,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = if (isSelected) 18.sp else 16.sp,
+                            letterSpacing = 0.2.sp
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(22.dp)
+                                .height(2.5.dp)
+                                .clip(DashShapes.Pill)
+                                .background(if (isSelected) DashColors.AccentHairline else Color.Transparent)
+                        )
                     }
                 }
             }
         }
 
-        Surface(
+        Box(
             modifier = Modifier
-                .size(44.dp)
-                .clip(DashShapes.Inner)
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.06f))
+                .border(1.dp, DashColors.CardBorder, CircleShape)
                 .clickable(onClick = onOpenSettings),
-            color = DashColors.CardSurface,
-            shape = DashShapes.Inner,
-            border = BorderStroke(1.dp, DashColors.CardBorder)
+            contentAlignment = Alignment.Center
         ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Icon(
-                    Icons.Default.Settings,
-                    contentDescription = "设置",
-                    tint = DashColors.TextPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+            Icon(
+                Icons.Default.Settings,
+                contentDescription = "设置",
+                tint = DashColors.TextPrimary.copy(alpha = 0.86f),
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
@@ -996,144 +868,105 @@ private fun HeroCard(
     // Only this composable subscribes to the live previewBitmap flow!
     val bmp by runtime.previewBitmap.collectAsState()
     val previewRatio = state.dashboardModel.width.toFloat() / state.dashboardModel.height.toFloat().coerceAtLeast(1f)
-    val (sourceLabel, sourceColor) = when {
-        state.isDemoMode -> "模拟骑行" to DashColors.Purple
-        state.activeTelemetrySource == TelemetrySource.EXTERNAL_CONTROLLER && state.controllerState.isConnected ->
-            state.externalControllerConfig.kind.shortBadge to DashColors.Cyan
-        state.activeTelemetrySource == TelemetrySource.VEHICLE_BLE && state.bleState.isConnected -> "车辆蓝牙" to DashColors.Cyan
-        else -> "手机定位" to DashColors.Green
-    }
     val status = streamStatusOf(state)
-
-    // Cap the preview height on wide / short windows so the theme strip below stays visible (Issue #20).
     val maxPreviewHeight = (LocalConfiguration.current.screenHeightDp * 0.36f).dp
 
-    Surface(
-        color = DashColors.CardSurface,
-        shape = DashShapes.Card,
-        border = BorderStroke(1.dp, DashColors.CardBorder)
+    val liveBadgeText = when {
+        state.isStreamingToNinebot && state.streamStats.isConnected -> {
+            val s = state.streamStats
+            if (s.currentRttMs > 0) {
+                String.format(Locale.US, "LIVE · %.0f FPS · %.0fms", s.currentFps, s.currentRttMs)
+            } else {
+                String.format(Locale.US, "LIVE · %.0f FPS", s.currentFps)
+            }
+        }
+        state.isStreamingToNinebot -> "连接仪表中…"
+        state.isAutoConnectingP2p -> "P2P 直连中…"
+        else -> "AE5i · 6.2\""
+    }
+    val showSourceBadge = state.isDemoMode || (state.activeTelemetrySource == TelemetrySource.EXTERNAL_CONTROLLER && state.controllerState.isConnected)
+    val sourceLabel = if (state.isDemoMode) "模拟骑行" else state.externalControllerConfig.kind.shortBadge
+    val sourceDot = if (state.isDemoMode) DashColors.Purple else DashColors.Green
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .heightIn(max = maxPreviewHeight)
-                    .aspectRatio(previewRatio)
-                    .clip(DashShapes.Inner)
-                    .background(Color.Black)
-                    .clickable(onClick = onOpenPhoneFullScreen),
-                contentAlignment = Alignment.Center
-            ) {
-                val current = bmp
-                if (current != null) {
-                    Image(
-                        bitmap = current.asImageBitmap(),
-                        contentDescription = "仪表实时预览",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    CircularProgressIndicator(color = DashColors.Cyan, strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
-                }
-                Row(
-                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (state.isStreamingToNinebot) {
-                        OverlayBadge(text = "投屏中", dotColor = status.color)
-                    }
-                    OverlayBadge(text = state.dashboardModel.shortBadge)
-                }
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .heightIn(max = maxPreviewHeight)
+                .aspectRatio(previewRatio)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color.Black)
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
+                .clickable(onClick = onOpenPhoneFullScreen),
+            contentAlignment = Alignment.Center
+        ) {
+            val current = bmp
+            if (current != null) {
+                Image(
+                    bitmap = current.asImageBitmap(),
+                    contentDescription = "仪表实时预览",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                CircularProgressIndicator(color = DashColors.TextPrimary, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+            }
+
+            OverlayBadge(
+                text = liveBadgeText,
+                dotColor = if (state.isStreamingToNinebot || state.isAutoConnectingP2p) status.color else DashColors.TextTertiary,
+                modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
+            )
+
+            if (showSourceBadge) {
                 OverlayBadge(
                     text = sourceLabel,
-                    dotColor = sourceColor,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                    dotColor = sourceDot,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
                 )
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(8.dp)
-                        .clip(DashShapes.Pill)
-                        .background(Color.Black.copy(alpha = 0.62f))
-                        .border(0.8.dp, Color.White.copy(alpha = 0.20f), DashShapes.Pill)
-                        .clickable(onClick = onOpenPhoneFullScreen)
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        Icons.Default.Fullscreen,
-                        contentDescription = "进入手机全屏仪表",
-                        tint = Color.White.copy(alpha = 0.95f),
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        "全屏仪表",
-                        color = Color.White.copy(alpha = 0.95f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 4.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(10.dp)
+                    .clip(DashShapes.Pill)
+                    .background(Color.Black.copy(alpha = 0.58f))
+                    .border(0.8.dp, Color.White.copy(alpha = 0.16f), DashShapes.Pill)
+                    .clickable(onClick = onOpenPhoneFullScreen)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                StatusDot(status.color, size = 9.dp)
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        status.title,
-                        color = DashColors.TextPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(status.detail, color = DashColors.TextSecondary, fontSize = 12.5.sp, lineHeight = 17.sp, maxLines = 2)
-                }
-                Row(
-                    modifier = Modifier
-                        .clip(DashShapes.Pill)
-                        .background(DashColors.CardSurfaceHigh)
-                        .clickable(onClick = onOpenThemesTab)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        state.activeThemeDescriptor.displayName,
-                        color = DashColors.Cyan,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
-                    )
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = "前往主题页",
-                        tint = DashColors.TextTertiary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
+                Icon(
+                    Icons.Default.Fullscreen,
+                    contentDescription = "进入手机全屏仪表",
+                    tint = Color.White.copy(alpha = 0.92f),
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    "全屏",
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
             }
+        }
 
-            if (state.isStreamingToNinebot) {
-                val s = state.streamStats
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Pill(String.format(Locale.US, "%.1f FPS", s.currentFps), DashColors.TextSecondary, monospace = true)
-                    Pill(String.format(Locale.US, "%.0f kbps", s.currentKbps), DashColors.TextSecondary, monospace = true)
-                    if (s.currentRttMs > 0) {
-                        Pill(String.format(Locale.US, "延迟 %.0f ms", s.currentRttMs), DashColors.TextSecondary, monospace = true)
-                    }
-                    Pill("已发 ${s.framesSent} 帧", DashColors.TextSecondary, monospace = true)
-                    if (s.congestionLevel > 0) Pill("降档排空中", DashColors.Amber)
-                    if (s.socketRecoveryCount > 0) Pill("自愈 ${s.socketRecoveryCount} 次", DashColors.Amber)
-                }
+        if (state.isStreamingToNinebot) {
+            val s = state.streamStats
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Pill(String.format(Locale.US, "%.0f kbps", s.currentKbps), DashColors.TextSecondary, monospace = true)
+                Pill("已发 ${s.framesSent} 帧", DashColors.TextSecondary, monospace = true)
+                if (s.congestionLevel > 0) Pill("降档排空中", DashColors.Amber)
+                if (s.socketRecoveryCount > 0) Pill("自愈 ${s.socketRecoveryCount} 次", DashColors.Amber)
             }
         }
     }
@@ -1176,18 +1009,12 @@ private fun StreamAlerts(
         )
     }
     if (state.streamStats.portConflictDetected) {
-        val isZeeho = state.dashboardModel.brand == com.zyfzsi.ninebotdash.core.telemetry.DashboardBrand.ZEEHO
         AlertCard(
             icon = Icons.Default.Warning,
             color = DashColors.Amber,
-            title = if (isZeeho) "官方极核 App 仍在占用投屏端口" else "「九号出行」仍在占用投屏通道",
-            message = if (isZeeho) {
-                state.streamStats.portConflictMessage ?: "请在后台彻底划掉官方极核 App 后点击下方按钮重新连接。"
-            } else {
-                "仪表可能黑屏、卡顿或断联。\n" +
-                    "推荐：在后台彻底划掉「九号出行」，再点下方按钮重新接管；如尚未配对车辆蓝牙，建议在首页完成一键配对以自动开启仪表画面。"
-            },
-            actionLabel = if (isZeeho) "立即重试连接" else "重新接管投屏",
+            title = "官方 ZEEHO App 仍在占用投屏端口",
+            message = state.streamStats.portConflictMessage ?: "提示：请在手机后台关闭官方 ZEEHO App 后点击下方按钮重试连接。",
+            actionLabel = "立即重试连接",
             actionIcon = Icons.Default.Refresh,
             onAction = onRetryPortRebind
         )
@@ -1205,72 +1032,548 @@ private fun DashboardLinkCard(
     onOpenP2pScanner: () -> Unit,
     onReconnectLastP2p: () -> Unit,
     onDisconnectP2p: () -> Unit,
-    onTrustCurrentP2p: () -> Unit
+    onTrustCurrentP2p: () -> Unit,
+    onInAppConnectHotspot: () -> Unit,
+    onDisconnectHotspot: () -> Unit,
+    onOpenHotspotConfig: () -> Unit
 ) {
-    GroupCard {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChipRow(
-                options = LinkMode.entries.map { it to it.displayName },
-                selected = state.linkMode,
-                onSelect = onSelectLinkMode
-            )
-            Text(
-                if (state.linkMode == LinkMode.WIFI_DIRECT_P2P) "手机与仪表 Wi-Fi Direct 直连，无需切换热点"
-                else "手机先连接仪表 Wi-Fi 热点，再开始投屏",
-                color = DashColors.TextSecondary,
-                fontSize = 12.sp
-            )
-        }
-        RowDivider(startInset = 16.dp)
-        if (state.linkMode == LinkMode.WIFI_DIRECT_P2P) {
-            val p2p = state.p2pState
-            val p2pColor = when {
-                p2p.isVerifiedNinebotGo -> DashColors.Green
-                p2p.isGroupFormed || p2p.isConnecting -> DashColors.Amber
-                else -> DashColors.TextTertiary
-            }
-            val title = p2p.connectedDeviceName
-                ?: p2p.savedDashboard?.name?.let { "上次：$it" }
-                ?: "尚未连接仪表"
-            ListRow(
-                title = title,
-                subtitle = p2p.statusText,
-                icon = Icons.Default.WifiTethering,
-                iconTint = if (p2pColor == DashColors.TextTertiary) DashColors.Blue else p2pColor,
-                showChevron = false,
-                trailing = when {
-                    p2p.isGroupFormed -> ({ PillButton("断开", onDisconnectP2p, color = DashColors.Red, filled = false) })
-                    p2p.savedDashboard != null -> ({ PillButton("重连", onReconnectLastP2p, filled = false) })
-                    else -> null
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = DashColors.CardSurface,
+        shape = DashShapes.Card,
+        border = BorderStroke(1.dp, DashColors.CardBorder)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (state.linkMode == LinkMode.WIFI_DIRECT_P2P) {
+                val p2p = state.p2pState
+                val dotColor = when {
+                    p2p.isVerifiedNinebotGo -> DashColors.Green
+                    p2p.isGroupFormed || p2p.isConnecting -> DashColors.Amber
+                    p2p.savedDashboard != null -> DashColors.Green.copy(alpha = 0.72f)
+                    else -> DashColors.TextTertiary
                 }
-            )
-            if (p2p.isGroupFormed && !p2p.isGroupOwner && !p2p.isVerifiedNinebotGo) {
-                OutlinedButton(
-                    onClick = onTrustCurrentP2p,
-                    modifier = Modifier.fillMaxWidth().padding(start = 64.dp, end = 16.dp, bottom = 12.dp),
-                    shape = DashShapes.Small,
-                    border = BorderStroke(1.dp, DashColors.Green.copy(alpha = 0.6f))
+                val title = p2p.connectedDeviceName
+                    ?: p2p.savedDashboard?.name
+                    ?: "尚未绑定 ZEEHO 仪表"
+                val subtitle = when {
+                    p2p.isVerifiedNinebotGo -> "隐形 P2P 直连中 · 手机 4G/5G 不受影响"
+                    p2p.isConnecting -> p2p.statusText
+                    p2p.savedDashboard != null -> "靠近自动直连 · 免密码握手"
+                    else -> "点右侧扫描并选 ZEEHO-XXXXXX，免密绑定一次即永久自动连"
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenP2pScanner)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("确认这是九号仪表并保存", color = DashColors.Green, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            StatusDot(dotColor, size = 7.dp)
+                            Text(
+                                title,
+                                color = DashColors.TextPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Surface(
+                                color = Color.White.copy(alpha = 0.06f),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    "P2P",
+                                    color = DashColors.TextSecondary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            subtitle,
+                            color = DashColors.TextSecondary,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 20.dp)
+                        )
+                    }
+                    when {
+                        p2p.isGroupFormed -> PillButton("断开", onDisconnectP2p, color = DashColors.Red, filled = false)
+                        p2p.savedDashboard != null -> PillButton("重连", onReconnectLastP2p, color = DashColors.TextPrimary, filled = false)
+                        else -> PillButton("扫描", onOpenP2pScanner, color = DashColors.TextPrimary, filled = false)
+                    }
+                }
+
+                if (p2p.isGroupFormed && !p2p.isGroupOwner && !p2p.isVerifiedNinebotGo) {
+                    OutlinedButton(
+                        onClick = onTrustCurrentP2p,
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                        shape = DashShapes.Small,
+                        border = BorderStroke(1.dp, DashColors.Green.copy(alpha = 0.6f))
+                    ) {
+                        Text("确认这是 ZEEHO 仪表并保存", color = DashColors.Green, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+
+                RowDivider(startInset = 16.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "扫描切换仪表",
+                        color = DashColors.TextSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clip(DashShapes.Pill)
+                            .clickable(onClick = onOpenP2pScanner)
+                            .padding(vertical = 2.dp)
+                    )
+                    Text(
+                        "备用热点模式 ›",
+                        color = DashColors.TextTertiary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clip(DashShapes.Pill)
+                            .clickable { onSelectLinkMode(LinkMode.WIFI_MANUAL_IP) }
+                            .padding(vertical = 2.dp)
+                    )
+                }
+            } else {
+                val hs = state.hotspotState
+                val hsDot = when {
+                    hs.isConnectedToZeehoWifi -> DashColors.Green
+                    hs.isRequestingInApp -> DashColors.Amber
+                    else -> DashColors.TextTertiary
+                }
+                val hsTitle = when {
+                    hs.isConnectedToZeehoWifi -> hs.connectedSsid ?: "ZEEHO 热点已连接"
+                    hs.savedSsid.isNotBlank() -> hs.savedSsid
+                    else -> "备用热点快连（ZEEHO-*）"
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenHotspotConfig)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            StatusDot(hsDot, size = 7.dp)
+                            Text(
+                                hsTitle,
+                                color = DashColors.TextPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Surface(
+                                color = Color.White.copy(alpha = 0.06f),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    "热点",
+                                    color = DashColors.TextSecondary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            hs.statusText,
+                            color = DashColors.TextSecondary,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 20.dp)
+                        )
+                    }
+                    when {
+                        hs.isSpecifierBound -> PillButton("断开", onDisconnectHotspot, color = DashColors.Red, filled = false)
+                        hs.isRequestingInApp -> PillButton("取消", onDisconnectHotspot, color = DashColors.Amber, filled = false)
+                        !hs.isConnectedToZeehoWifi -> PillButton("连接", onInAppConnectHotspot, color = DashColors.TextPrimary, filled = false)
+                        else -> Pill("已就绪", DashColors.Green)
+                    }
+                }
+
+                RowDivider(startInset = 16.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "编辑热点名 / 密码",
+                        color = DashColors.TextSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clip(DashShapes.Pill)
+                            .clickable(onClick = onOpenHotspotConfig)
+                            .padding(vertical = 2.dp)
+                    )
+                    Text(
+                        "切回 P2P 免密直连 ›",
+                        color = DashColors.TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clip(DashShapes.Pill)
+                            .clickable { onSelectLinkMode(LinkMode.WIFI_DIRECT_P2P) }
+                            .padding(vertical = 2.dp)
+                    )
                 }
             }
-            RowDivider()
-            ListRow(
-                title = "扫描附近仪表",
-                icon = Icons.Default.Wifi,
-                iconTint = DashColors.Cyan,
-                onClick = onOpenP2pScanner
-            )
-        } else {
-            ListRow(
-                title = "仪表地址",
-                subtitle = "可在设置中修改",
-                icon = Icons.Default.Wifi,
-                iconTint = DashColors.Cyan,
-                showChevron = false
+        }
+    }
+}
+
+@Composable
+private fun DualTelemetryCards(
+    state: DashboardUiState,
+    onOpenController: () -> Unit,
+    onOpenBattery: () -> Unit
+) {
+    val ctrlCfg = state.externalControllerConfig
+    val ctrlConnected = state.controllerState.isConnected
+    val ctrlDot = when (state.controllerState) {
+        is ExternalControllerConnectionState.Connected -> DashColors.Green
+        is ExternalControllerConnectionState.Scanning,
+        is ExternalControllerConnectionState.Connecting,
+        is ExternalControllerConnectionState.Reconnecting -> DashColors.Amber
+        is ExternalControllerConnectionState.Error -> DashColors.Red
+        ExternalControllerConnectionState.Disconnected -> DashColors.TextTertiary
+    }
+    val (ctrlMainVal, ctrlUnit) = if (ctrlConnected) {
+        splitPower(state.controllerTelemetry.powerWatts)
+    } else {
+        "--" to "kW"
+    }
+    val ctrlFooterLeft = when (state.controllerState) {
+        is ExternalControllerConnectionState.Connected -> "已直连"
+        is ExternalControllerConnectionState.Connecting,
+        is ExternalControllerConnectionState.Reconnecting -> "重连中"
+        is ExternalControllerConnectionState.Error -> "连接异常"
+        else -> if (ctrlCfg.isDeviceConfigured) "待机" else "未配置"
+    }
+    val ctrlFooterRight = if (ctrlConnected) {
+        state.controllerTelemetry.speedKmh?.let {
+            String.format(Locale.US, "%.0f km/h", dashboardDisplaySpeedKmh(it, state.maxScaleKmh))
+        } ?: "0 km/h"
+    } else {
+        "点此设置"
+    }
+
+    val battery = state.resolvedBattery
+    val bmsConnected = state.bmsState.isConnected || battery.hasAnyData
+    val bmsDot = when {
+        state.bmsState.isConnected || battery.sourceKind == BatterySourceKind.SMART_BMS -> DashColors.Green
+        state.bmsState is com.zyfzsi.ninebotdash.core.bms.BMSConnectionState.Connecting ||
+            state.bmsState is com.zyfzsi.ninebotdash.core.bms.BMSConnectionState.Reconnecting -> DashColors.Amber
+        state.bmsState is com.zyfzsi.ninebotdash.core.bms.BMSConnectionState.Error -> DashColors.Red
+        else -> DashColors.TextTertiary
+    }
+    val (bmsMainVal, bmsUnit) = when {
+        battery.percent != null -> "${if (battery.isEstimated) "~" else ""}${battery.percent}" to "%"
+        battery.voltageVolts != null -> String.format(Locale.US, "%.1f", battery.voltageVolts) to "V"
+        else -> "--" to "%"
+    }
+    val bmsFooterLeft = battery.voltageVolts?.let { String.format(Locale.US, "%.1f V", it) }
+        ?: if (state.bmsConfig.isDeviceConfigured) "待机" else "未配置"
+    val bmsAmps = battery.bmsCurrentAmps ?: state.bmsTelemetry.currentAmps
+    val bmsFooterRight = when {
+        bmsAmps != null && bmsAmps.isFinite() -> String.format(Locale.US, "%.1f A", kotlin.math.abs(bmsAmps))
+        bmsConnected -> "已直连"
+        else -> "点此设置"
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SubGaugeCard(
+            title = ctrlCfg.kind.displayName,
+            dotColor = ctrlDot,
+            mainValue = ctrlMainVal,
+            unit = ctrlUnit,
+            footerLeft = ctrlFooterLeft,
+            footerRight = ctrlFooterRight,
+            onClick = onOpenController,
+            modifier = Modifier.weight(1f)
+        )
+        SubGaugeCard(
+            title = state.bmsConfig.kind.displayName,
+            dotColor = bmsDot,
+            mainValue = bmsMainVal,
+            unit = bmsUnit,
+            footerLeft = bmsFooterLeft,
+            footerRight = bmsFooterRight,
+            onClick = onOpenBattery,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun SubGaugeCard(
+    title: String,
+    dotColor: Color,
+    mainValue: String,
+    unit: String,
+    footerLeft: String,
+    footerRight: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.clip(DashShapes.Card).clickable(onClick = onClick),
+        color = DashColors.CardSurface,
+        shape = DashShapes.Card,
+        border = BorderStroke(1.dp, DashColors.CardBorder)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(state.manualTargetIp, color = DashColors.TextPrimary, fontFamily = FontFamily.Monospace, fontSize = 13.5.sp)
+                Text(
+                    title,
+                    color = DashColors.TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
             }
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    mainValue,
+                    color = DashColors.TextPrimary,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    unit,
+                    color = DashColors.TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(DashColors.Separator))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    footerLeft,
+                    color = DashColors.TextSecondary,
+                    fontSize = 11.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1
+                )
+                Text(
+                    footerRight,
+                    color = DashColors.TextSecondary,
+                    fontSize = 11.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZeehoHotspotConfigDialog(
+    state: com.zyfzsi.ninebotdash.stream.ZeehoHotspotState,
+    onCaptureCurrentSsid: () -> String?,
+    onParseQr: (String) -> com.zyfzsi.ninebotdash.stream.ZeehoQrProfile?,
+    onSave: (ssid: String, passphrase: String, p2pMac: String, autoCast: Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var qrDraft by remember { mutableStateOf("") }
+    var ssidDraft by remember(state.savedSsid) { mutableStateOf(state.savedSsid) }
+    var passDraft by remember(state.savedPassphrase) { mutableStateOf(state.savedPassphrase) }
+    var macDraft by remember(state.savedP2pMac) { mutableStateOf(state.savedP2pMac) }
+    var autoCastDraft by remember(state.autoCastOnHotspot) { mutableStateOf(state.autoCastOnHotspot) }
+    var tipText by remember { mutableStateOf<String?>(null) }
+    var tipIsSuccess by remember { mutableStateOf(false) }
+
+    val applyParsedQr: (String) -> Unit = { rawText ->
+        val parsed = onParseQr(rawText)
+        if (parsed != null) {
+            if (parsed.ssid.isNotBlank()) ssidDraft = parsed.ssid
+            if (parsed.password.isNotBlank()) passDraft = parsed.password
+            if (parsed.p2pMac.isNotBlank()) macDraft = parsed.p2pMac
+            tipIsSuccess = true
+            tipText = "解析成功（${parsed.modelId.ifBlank { "AE5i" }}）：MAC=${parsed.p2pMac.ifBlank { "未含" }} · SSID=${parsed.ssid.ifBlank { "未含" }}"
+        } else {
+            tipIsSuccess = false
+            tipText = "未能识别二维码内容，请确认已复制包含 ssid=... 或 mac=... 的完整文本"
+        }
+    }
+
+    ModalCardDialog(
+        onDismissRequest = onDismiss,
+        dismissOnBackPress = true,
+        dismissOnClickOutside = true,
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, DashColors.CardBorder)
+                ) {
+                    Text("取消", color = DashColors.TextSecondary, fontSize = 14.sp)
+                }
+                Button(
+                    onClick = { onSave(ssidDraft, passDraft, macDraft, autoCastDraft) },
+                    modifier = Modifier.weight(1.4f).heightIn(min = 46.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = DashColors.Cyan, contentColor = DashColors.OnCyan)
+                ) {
+                    Text("保存并启用无感", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
+            }
+        }
+    ) {
+        Text("备用热点凭据（可选）", color = DashColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(DashShapes.Small)
+                .background(DashColors.CardSurfaceHigh)
+                .border(1.dp, DashColors.CardBorder, DashShapes.Small)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text("日常推荐使用首页「P2P 免密直连」", color = DashColors.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+            Text("• 给 AE5i 通电后直接点首页扫描选 ZEEHO-XXXXXX 即可免密直连，无需填写密码。", color = DashColors.TextSecondary, fontSize = 11.5.sp, lineHeight = 16.sp)
+            Text("• 仅需备用热点快连时，可从几何面板「投屏 → 手动连接」复制 SSID 与密码填在下方，或粘贴 wifiAddress 文本自动解析。", color = DashColors.TextSecondary, fontSize = 11.5.sp, lineHeight = 16.sp)
+        }
+        Button(
+            onClick = {
+                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                val clipText = cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
+                if (clipText.isBlank()) {
+                    tipIsSuccess = false
+                    tipText = "剪贴板为空，请先复制包含 ssid=... 或 mac=... 的 wifiAddress 文本"
+                } else {
+                    qrDraft = clipText
+                    applyParsedQr(clipText)
+                }
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp),
+            shape = DashShapes.Small,
+            colors = ButtonDefaults.buttonColors(containerColor = DashColors.CardSurfaceHigh, contentColor = DashColors.TextPrimary)
+        ) {
+            Text("从剪贴板解析 wifiAddress 文本", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        }
+        OutlinedTextField(
+            value = qrDraft,
+            onValueChange = { qrDraft = it },
+            label = { Text("可选：粘贴 wifiAddress 参数串") },
+            maxLines = 2,
+            shape = DashShapes.Small,
+            colors = dashTextFieldColors(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (qrDraft.isNotBlank()) {
+            OutlinedButton(
+                onClick = { applyParsedQr(qrDraft) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = DashShapes.Small,
+                border = BorderStroke(1.dp, DashColors.CardBorder)
+            ) {
+                Text("解析输入框内容", color = DashColors.TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (tipText != null) {
+            Text(tipText!!, color = if (tipIsSuccess) DashColors.Green else DashColors.Amber, fontSize = 11.5.sp)
+        }
+        OutlinedTextField(
+            value = ssidDraft,
+            onValueChange = { ssidDraft = it },
+            label = { Text("ZEEHO 热点名称 SSID（如 ZEEHO-20315a）") },
+            singleLine = true,
+            shape = DashShapes.Small,
+            colors = dashTextFieldColors(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = passDraft,
+            onValueChange = { passDraft = it },
+            label = { Text("热点密码（WPA2 至少 8 位）") },
+            singleLine = true,
+            shape = DashShapes.Small,
+            colors = dashTextFieldColors(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = macDraft,
+            onValueChange = { macDraft = it },
+            label = { Text("可选：车机 P2P MAC（如 AA:BB:CC:DD:EE:FF）") },
+            singleLine = true,
+            shape = DashShapes.Small,
+            colors = dashTextFieldColors(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                Text("自动连接并投屏", color = DashColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text("靠近通电仪表后自动连上并开始 30 FPS 投屏", color = DashColors.TextSecondary, fontSize = 11.5.sp)
+            }
+            Switch(
+                checked = autoCastDraft,
+                onCheckedChange = { autoCastDraft = it },
+                colors = SwitchDefaults.colors(checkedThumbColor = DashColors.OnCyan, checkedTrackColor = DashColors.Cyan)
+            )
         }
     }
 }
@@ -1296,35 +1599,23 @@ private fun FavoriteThemeQuickStrip(
             layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
         }
     ) {
-        item(key = "fav_header") {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.padding(start = 2.dp)
-            ) {
-                Icon(Icons.Filled.Star, contentDescription = null, tint = DashColors.Amber, modifier = Modifier.size(13.dp))
-                Text("收藏", color = DashColors.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
         items(favorites, key = { it.id }) { item ->
             val isSel = item.id == selectedId
-            val border by animateColorAsState(if (isSel) DashColors.Cyan else DashColors.CardBorder, label = "favPillBorder")
-            Row(
+            val pillBg by animateColorAsState(
+                if (isSel) DashColors.Cyan else Color.White.copy(alpha = 0.055f),
+                label = "favPillBg"
+            )
+            Box(
                 modifier = Modifier
                     .clip(DashShapes.Pill)
-                    .background(if (isSel) DashColors.Cyan.copy(alpha = 0.12f) else DashColors.CardSurface)
-                    .border(if (isSel) 1.3.dp else 1.dp, border, DashShapes.Pill)
+                    .background(pillBg)
                     .clickable { onSelect(item) }
-                    .padding(horizontal = 11.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    .padding(horizontal = 13.dp, vertical = 7.dp),
+                contentAlignment = Alignment.Center
             ) {
-                if (isSel) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(DashColors.Cyan))
-                }
                 Text(
                     item.displayName,
-                    color = if (isSel) DashColors.Cyan else DashColors.TextPrimary,
+                    color = if (isSel) DashColors.OnCyan else DashColors.TextSecondary,
                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
                     fontSize = 12.sp,
                     maxLines = 1
@@ -1437,75 +1728,8 @@ private fun LiveTelemetrySection(state: DashboardUiState) {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Vehicle & navigation rows                                                  */
+/*  Vehicle & power rows                                                       */
 /* -------------------------------------------------------------------------- */
-
-@Composable
-private fun NavigationRow(
-    state: DashboardUiState,
-    onOpenNavigation: () -> Unit,
-    onSwitchToNavTheme: () -> Unit,
-    onStopNavigation: () -> Unit
-) {
-    val tint = when (state.navHudState.status) {
-        NavigationStatus.NAVIGATING -> DashColors.Cyan
-        NavigationStatus.REROUTING, NavigationStatus.PLANNING -> DashColors.Amber
-        NavigationStatus.ARRIVED -> DashColors.Green
-        NavigationStatus.ERROR -> DashColors.Red
-        NavigationStatus.IDLE -> if (state.amapKeyConfigured) DashColors.Cyan else DashColors.TextTertiary
-    }
-    val active = state.isNavigationActive
-    Column {
-        ListRow(
-            title = "高德骑行导航",
-            titleBadge = { Pill(state.navTravelMode.shortLabel, DashColors.Cyan) },
-            subtitle = when {
-                active -> "前往 ${state.navHudState.destinationName}"
-                state.amapKeyConfigured -> "已就绪，搜索目的地即可开始"
-                else -> "需先填写你自己的高德 Key"
-            },
-            subtitleColor = if (active) DashColors.TextPrimary else DashColors.TextSecondary,
-            subtitleMaxLines = 1,
-            icon = Icons.Default.Navigation,
-            iconTint = tint,
-            onClick = onOpenNavigation
-        ) {
-            PillButton(
-                text = if (active) "换地点" else if (state.amapKeyConfigured) "去哪儿" else "去配置",
-                onClick = onOpenNavigation,
-                filled = !active
-            )
-        }
-        AnimatedVisibility(visible = active, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Column(
-                modifier = Modifier.padding(start = 64.dp, end = 16.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(state.navigationSummaryLine, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    if (!state.activeThemeDescriptor.capabilities.supportsNavigation) {
-                        OutlinedButton(
-                            onClick = onSwitchToNavTheme,
-                            modifier = Modifier.weight(1f),
-                            shape = DashShapes.Small,
-                            border = BorderStroke(1.dp, DashColors.Cyan.copy(alpha = 0.5f))
-                        ) {
-                            Text("切到导航仪表", color = DashColors.Cyan, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = onStopNavigation,
-                        modifier = Modifier.weight(1f),
-                        shape = DashShapes.Small,
-                        border = BorderStroke(1.dp, DashColors.Red.copy(alpha = 0.5f))
-                    ) {
-                        Text("结束导航", color = DashColors.Red, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun BleRow(
@@ -1524,7 +1748,7 @@ private fun BleRow(
     }
     val needsSetup = !state.hasValidBleCredentials && !state.isBleActive
     ListRow(
-        title = "九号车辆蓝牙",
+        title = "ZEEHO车辆蓝牙",
         subtitle = if (needsSetup) "与车辆配对后，手机会自动保存蓝牙凭证" else state.bleState.statusText,
         subtitleColor = when (state.bleState) {
             is NinebotBLEConnectionState.Connected -> DashColors.Green
@@ -1756,52 +1980,61 @@ private fun LogsRows(
 
 @Composable
 private fun StreamActionBar(state: DashboardUiState, onToggleStream: () -> Unit) {
-    val connecting = state.isAutoConnectingP2p && !state.isStreamingToNinebot
+    val connecting = (state.isAutoConnectingP2p || state.hotspotState.isRequestingInApp) && !state.isStreamingToNinebot
+    val streaming = state.isStreamingToNinebot
     val container by animateColorAsState(
         when {
-            state.isStreamingToNinebot -> DashColors.Red
+            streaming -> Color(0xFF231114)
             connecting -> DashColors.Amber
             else -> DashColors.Cyan
         },
         label = "ctaColor"
     )
-    val content = if (state.isStreamingToNinebot) Color.White else DashColors.OnCyan
+    val content by animateColorAsState(
+        when {
+            streaming -> Color(0xFFFCA5A5)
+            else -> DashColors.OnCyan
+        },
+        label = "ctaContent"
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
                     0f to DashColors.BgObsidian.copy(alpha = 0.0f),
-                    0.25f to DashColors.BgObsidian,
+                    0.30f to DashColors.BgObsidian,
                     1f to DashColors.BgObsidian
                 )
             )
             .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)
     ) {
         Button(
             onClick = onToggleStream,
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = DashShapes.Pill,
+            border = if (streaming) BorderStroke(1.dp, DashColors.Red.copy(alpha = 0.45f)) else null,
             colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content)
         ) {
             if (connecting) {
                 CircularProgressIndicator(color = content, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("正在连接仪表…", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("正在连接仪表…", fontWeight = FontWeight.Bold, fontSize = 15.5.sp)
                 Spacer(Modifier.width(8.dp))
-                Text("点击取消", fontSize = 13.sp, color = content.copy(alpha = 0.7f))
+                Text("点击取消", fontSize = 12.5.sp, color = content.copy(alpha = 0.72f))
             } else {
                 Icon(
-                    if (state.isStreamingToNinebot) Icons.Default.Stop else Icons.Default.PlayArrow,
+                    if (streaming) Icons.Default.Stop else Icons.Default.PlayArrow,
                     contentDescription = null,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(7.dp))
                 Text(
-                    if (state.isStreamingToNinebot) "停止投屏" else "开始投屏到${state.dashboardModel.shortActionTitle}",
+                    if (streaming) "停止投屏" else "开始投屏",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    fontSize = 15.5.sp,
+                    letterSpacing = 0.4.sp
                 )
             }
         }
@@ -1907,9 +2140,9 @@ private fun WelcomeNoticeDialog(
 ) {
     val steps = remember {
         listOf(
-            Triple("1", "一键配对车辆蓝牙（免开九号出行）", "给车辆通电并靠近车头，提前彻底关闭官方「九号出行」后台；在首页点击「九号车辆蓝牙 → 配对」选中车辆，等提示车机就绪后短按车上 P 键确认，会自动开启「投屏时自动开启仪表画面」。"),
-            Triple("2", "点击「开始投屏」自动直连开屏", "回到首页直接点「开始投屏」，App 会自动通过 Wi-Fi Direct 直连仪表并唤醒投屏画面，同时读取实车车速、功率、电量与胎压（极核仪表请在设置切换车型后直接投屏）。"),
-            Triple("3", "连不上？检查或主动连接仪表 Wi-Fi", "若直连失败或一直等待仪表回应，请检查手机 Wi-Fi 开关是否开启、是否已连上仪表 Wi-Fi 热点，未连接时请到系统 Wi-Fi 设置主动点连一次再回到本 App 投屏。")
+            Triple("1", "提醒：投屏前请先关闭官方 ZEEHO App", "官方 ZEEHO App 后台可能占用投屏端口 TCP 10930；如出现端口占用提示，从多任务后台划掉官方 App 再重试即可。"),
+            Triple("2", "免扫码：首次扫描绑定一次，之后自动无感直连", "无需登录云账号也无需扫码：靠近通电的 AE5i 仪表点首页「扫描并绑定 ZEEHO 仪表」连接一次后，App 会自动记住车机 P2P MAC，后续打开即自动直连投屏。"),
+            Triple("3", "控制器 / BMS 直读 + 30/60 FPS + 6 套精选主题", "首次扫描请允许附近设备与前台定位权限（用于 ColorOS Wi-Fi Direct 与蓝牙外设发现），首页可直接连接速牛控制器与蚂蚁保护板直读数据，默认 30 FPS（可选 60 FPS），内置 6 套精选主题。")
         )
     }
 
@@ -1949,8 +2182,8 @@ private fun WelcomeNoticeDialog(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text("欢迎使用 NinebotDash", color = DashColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("开源免费，首次使用请花 30 秒看完", color = DashColors.TextSecondary, fontSize = 12.5.sp)
+                Text("欢迎使用 ZEEHODash", color = DashColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("ZEEHO AE5i 6.2 寸专属投屏座舱（非官方 GPL-3.0 衍生版）", color = DashColors.TextSecondary, fontSize = 12.5.sp)
             }
             Box(
                 modifier = Modifier
@@ -1982,7 +2215,7 @@ private fun WelcomeNoticeDialog(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("免费声明，谨防被骗", color = DashColors.Amber, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Text(
-                        "本软件完全免费开源，不收取任何费用！如您通过付费购买或他人倒卖渠道获取，请提高警惕谨防被骗。",
+                        "本软件为基于开源项目 zyfzsi/NinebotDash（GPL-3.0）改编的ZEEHO AE5i 非官方衍生版，完全免费开源！切勿通过付费或倒卖渠道购买。",
                         color = DashColors.TextPrimary.copy(alpha = 0.9f),
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp
@@ -2025,3 +2258,4 @@ private fun WelcomeNoticeDialog(
         )
     }
 }
+

@@ -335,7 +335,7 @@ fun BatterySettingsSheet(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("投屏时自动连接 BMS / 计量模块", color = Color.White, fontSize = 13.sp)
-                            Text("与九号车机及远驱控制器蓝牙独立共存", color = DashColors.TextSecondary, fontSize = 11.sp)
+                            Text("与ZEEHO车机及远驱控制器蓝牙独立共存", color = DashColors.TextSecondary, fontSize = 11.sp)
                         }
                         Switch(
                             checked = bmsCfg.autoConnectOnStream,
@@ -347,7 +347,7 @@ fun BatterySettingsSheet(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("无车机/控制器时用 BMS / 计量电流算功率", color = Color.White, fontSize = 13.sp)
-                            Text("已连远驱或九号车机时保持原高帧率功率", color = DashColors.TextSecondary, fontSize = 11.sp)
+                            Text("已连远驱或ZEEHO车机时保持原高帧率功率", color = DashColors.TextSecondary, fontSize = 11.sp)
                         }
                         Switch(
                             checked = bmsCfg.usePowerFallbackWhenNoVehicleOrController,
@@ -793,3 +793,4 @@ private fun <T> BatteryChipRow(
         }
     }
 }
+

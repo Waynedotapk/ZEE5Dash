@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 enum class LinkMode(val id: String, val displayName: String, val shortTag: String) {
-    WIFI_DIRECT_P2P("p2p", "仪表直连", "免切热点"),
-    WIFI_MANUAL_IP("wifi", "仪表 Wi-Fi 热点", "连热点后投屏");
+    WIFI_DIRECT_P2P("p2p", "AE5i P2P 无感直连", "免切热点"),
+    WIFI_MANUAL_IP("wifi", "AE5i 热点快连", "自动入网");
 
     companion object {
         fun fromId(id: String?): LinkMode = entries.firstOrNull { it.id == id } ?: WIFI_DIRECT_P2P
@@ -35,11 +35,12 @@ data class ResolvedStreamEndpoint(
 class NinebotLinkManager(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("ninebotdash_prefs", Context.MODE_PRIVATE)
     val p2pManager = NinebotP2pManager(context.applicationContext)
+    val hotspotConnector = ZeehoHotspotAutoConnector(context.applicationContext)
 
     private val _mode = MutableStateFlow(LinkMode.fromId(prefs.getString("nd_link_mode", LinkMode.WIFI_DIRECT_P2P.id)))
     val mode: StateFlow<LinkMode> = _mode.asStateFlow()
 
-    private val _manualTargetIp = MutableStateFlow(prefs.getString("nd_target_ip", "192.168.1.1") ?: "192.168.1.1")
+    private val _manualTargetIp = MutableStateFlow(prefs.getString("nd_target_ip", "192.168.0.1") ?: "192.168.0.1")
     val manualTargetIp: StateFlow<String> = _manualTargetIp.asStateFlow()
 
     fun setMode(newMode: LinkMode) {
@@ -66,7 +67,7 @@ class NinebotLinkManager(context: Context) {
                         preferP2pInterface = true,
                         interfaceName = p2p.interfaceName,
                         ready = p2p.isVerifiedNinebotGo,
-                        warningMessage = if (p2p.isVerifiedNinebotGo) null else "当前连接的设备（${p2p.connectedDeviceName}）未识别为九号仪表，请确认后再推流"
+                        warningMessage = if (p2p.isVerifiedNinebotGo) null else "当前连接的设备（${p2p.connectedDeviceName}）未识别为 ZEEHO 仪表，请确认后再推流"
                     )
                 } else {
                     ResolvedStreamEndpoint(
@@ -75,13 +76,13 @@ class NinebotLinkManager(context: Context) {
                         preferP2pInterface = true,
                         interfaceName = p2p.interfaceName,
                         ready = false,
-                        warningMessage = "请先扫描并直连九号仪表，或切换为「仪表 Wi-Fi 热点」模式"
+                        warningMessage = "请先扫描并直连 ZEEHO 仪表，或切换为「AE5i 热点快连」模式"
                     )
                 }
             }
 
             LinkMode.WIFI_MANUAL_IP -> {
-                val ip = _manualTargetIp.value.ifBlank { "192.168.1.1" }
+                val ip = _manualTargetIp.value.ifBlank { "192.168.0.1" }
                 ResolvedStreamEndpoint(
                     mode = curMode,
                     targetIp = ip,

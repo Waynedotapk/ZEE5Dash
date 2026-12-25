@@ -132,13 +132,13 @@ fun CustomWallpaperEditorSheet(
     var targetSelection by remember {
         mutableStateOf(
             if (supportedDescriptors.any { it.selection == initialSelection }) initialSelection
-            else supportedDescriptors.firstOrNull()?.selection ?: ThemeSelection.Builtin(DashboardTheme.CYBER_SPORT)
+            else supportedDescriptors.firstOrNull()?.selection ?: ThemeSelection.Builtin(DashboardTheme.PAPAYA_720)
         )
     }
     val targetDescriptor = remember(supportedDescriptors, targetSelection) {
         supportedDescriptors.firstOrNull { it.selection == targetSelection }
             ?: supportedDescriptors.firstOrNull()
-            ?: AnyThemeDescriptor.fromBuiltin(DashboardTheme.CYBER_SPORT)
+            ?: AnyThemeDescriptor.fromBuiltin(DashboardTheme.PAPAYA_720)
     }
     val screenProfile = initialScreenProfile ?: state.dashboardModel.screenProfile
     val previewAspect = (screenProfile.width / max(1.0, screenProfile.height)).toFloat()
@@ -758,7 +758,7 @@ fun CustomWallpaperEditorSheet(
                                     )
                                 )
                                 Text(
-                                    "支持 0%–85% 调节；压暗过低（尤其是低于 38%）可能会影响骑行时车速、电量与导航等仪表盘信息的阅读。",
+                                    "支持 0%–85% 调节；压暗过低（尤其是低于 38%）可能会影响骑行时车速、电量等仪表盘信息的阅读。",
                                     color = DashColors.TextSecondary,
                                     fontSize = 11.5.sp
                                 )
@@ -848,7 +848,7 @@ fun CustomWallpaperEditorSheet(
                     }
 
                     Text(
-                        "仅支持静态图片（JPG / PNG / WebP / HEIC），不支持 GIF 与视频以防分散骑行注意力；照片自动去 EXIF 缩放到合适分辨率并按主题独立存于本机私有目录，兼容九号 4.3 寸、5 寸、7 寸、极核及手机全屏仪表。",
+                        "仅支持静态图片（JPG / PNG / WebP / HEIC），不支持 GIF 与视频以防分散骑行注意力；照片自动去 EXIF 缩放到合适分辨率并按主题独立存于本机私有目录，兼容ZEEHO 4.3 寸、5 寸、7 寸、ZEEHO及手机全屏仪表。",
                         color = DashColors.TextTertiary,
                         fontSize = 11.sp,
                         lineHeight = 16.sp
@@ -912,3 +912,4 @@ private fun EditorOverlayChip(
         )
     }
 }
+

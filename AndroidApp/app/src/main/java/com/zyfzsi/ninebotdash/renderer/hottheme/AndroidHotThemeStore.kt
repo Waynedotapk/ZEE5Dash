@@ -18,7 +18,72 @@ import java.util.UUID
  * Thread-safe sandbox storage and in-memory [FluxModuleInstance] cache for Android hot-loaded themes.
  */
 class AndroidHotThemeStore(private val baseDir: File) {
-    constructor(context: Context) : this(File(context.applicationContext.filesDir, "hot_themes"))
+    constructor(context: Context) : this(File(context.applicationContext.filesDir, "hot_themes")) {
+        seedBundledThemesFromAssets(context.applicationContext)
+    }
+
+    companion object {
+        data class BundledThemeAsset(
+            val slug: String,
+            val installId: String,
+            val repoUrl: String
+        )
+
+        const val DEFAULT_AE5I_THEME_ID = "hot.waynedotapk.retro_twin_dial"
+
+        /** Built-in themes kept visible in ZEEHODash UI (upstream files remain intact). */
+        val CURATED_BUILTIN_THEMES: Set<DashboardTheme> = setOf(
+            DashboardTheme.STUDIO_4580012345, // Ferrari Giallo
+            DashboardTheme.PAPAYA_720         // McLaren 720S
+        )
+
+        val BUNDLED_AE5I_THEMES: List<BundledThemeAsset> = listOf(
+            BundledThemeAsset(
+                slug = "retro_twin_dial",
+                installId = "hot.waynedotapk.retro_twin_dial",
+                repoUrl = "https://github.com/Waynedotapk/ninebot-theme-retro-twin-dial"
+            ),
+            BundledThemeAsset(
+                slug = "lfa_cluster",
+                installId = "hot.waynedotapk.lfa_cluster",
+                repoUrl = "https://github.com/Waynedotapk/ninebot-theme-lfa-cluster"
+            ),
+            BundledThemeAsset(
+                slug = "motec_rally",
+                installId = "hot.waynedotapk.motec_rally",
+                repoUrl = "https://github.com/Waynedotapk/ninebot-theme-motec-rally"
+            ),
+            BundledThemeAsset(
+                slug = "vfd_digidash",
+                installId = "hot.waynedotapk.vfd_digidash",
+                repoUrl = "https://github.com/Waynedotapk/ninebot-theme-vfd-digidash"
+            )
+        )
+    }
+
+    private fun seedBundledThemesFromAssets(context: Context) {
+        val am = context.assets
+        for (spec in BUNDLED_AE5I_THEMES) {
+            if (isInstalled(spec.installId)) continue
+            runCatching {
+                val dirPath = "bundled_themes/${spec.slug}"
+                val names = am.list(dirPath).orEmpty()
+                if (names.isEmpty()) return@runCatching
+                val files = LinkedHashMap<String, ByteArray>()
+                for (name in names) {
+                    val data = am.open("$dirPath/$name").use { it.readBytes() }
+                    files[name] = data
+                }
+                installFromFileMap(
+                    files = files,
+                    sourceKind = HotThemeSourceKind.GIT,
+                    sourceUrl = spec.repoUrl,
+                    ownerSlug = "waynedotapk",
+                    overrideInstallId = spec.installId
+                )
+            }
+        }
+    }
 
     private val lock = Any()
     private val indexFile = File(baseDir, "installed_index.json")
@@ -51,16 +116,21 @@ class AndroidHotThemeStore(private val baseDir: File) {
         is ThemeSelection.Builtin -> AnyThemeDescriptor.fromBuiltin(selection.theme)
         is ThemeSelection.Hot -> installedTheme(selection.installId)
             ?.let { AnyThemeDescriptor.fromHot(it) }
-            ?: AnyThemeDescriptor.fromBuiltin(DashboardTheme.CYBER_SPORT)
+            ?: AnyThemeDescriptor.fromBuiltin(DashboardTheme.PAPAYA_720)
     }
 
     fun allDescriptors(updateVersions: Map<String, String> = emptyMap()): List<AnyThemeDescriptor> {
         val list = ArrayList<AnyThemeDescriptor>()
-        DashboardTheme.entries.forEach { list.add(AnyThemeDescriptor.fromBuiltin(it)) }
+        // Surface pre-bundled & user-installed AE5i themes first.
         for (item in installedThemes()) {
             val upd = updateVersions[item.installId]
             list.add(AnyThemeDescriptor.fromHot(item, hasUpdate = upd != null, availableUpdateVersion = upd))
         }
+        // Only expose curated built-in themes (Ferrari Giallo & McLaren 720S) in the UI;
+        // upstream theme implementations remain untouched for compatibility.
+        DashboardTheme.entries
+            .filter { it in CURATED_BUILTIN_THEMES }
+            .forEach { list.add(AnyThemeDescriptor.fromBuiltin(it)) }
         return list
     }
 

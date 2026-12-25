@@ -41,12 +41,12 @@ sealed class ThemeSelection {
             isInstalledHotTheme: (String) -> Boolean = { false }
         ): ThemeSelection {
             val trimmed = raw?.trim().orEmpty()
-            if (trimmed.isEmpty()) return Builtin(DashboardTheme.CYBER_SPORT)
+            if (trimmed.isEmpty()) return Builtin(DashboardTheme.PAPAYA_720)
             DashboardTheme.fromRaw(trimmed)?.let { return Builtin(it) }
             if (trimmed.startsWith(HOT_PREFIX) && isInstalledHotTheme(trimmed)) {
                 return Hot(trimmed)
             }
-            return Builtin(DashboardTheme.CYBER_SPORT)
+            return Builtin(DashboardTheme.PAPAYA_720)
         }
     }
 }
