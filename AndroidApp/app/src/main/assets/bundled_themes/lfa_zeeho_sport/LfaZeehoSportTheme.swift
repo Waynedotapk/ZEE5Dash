@@ -198,6 +198,23 @@ public func drawLfaZeehoSportTheme(
     let needleDeg = hasPower ? zgWattsToDeg(smoothWatts) : zgGToDeg(smoothG)
     let livePowerColor = hasPower ? zgModePowerColor(smoothWatts, mode) : modeAccent
 
+    // Staggered LFA Awakening Choreography:
+    // At 0 km/h (parked, zero load), ONLY the circular central dial is shown;
+    // the moment road speed or drive load appears, dial -> left wing -> guides -> right wing
+    // cascade into view cleanly (and fold back in reverse when stopping).
+    let easedSpeedKmh = ctx.fx.speedFrac * dMax(25.0, s.maxScaleKmh)
+    var awakeMix = dClamp(easedSpeedKmh / 2.5, 0.0, 1.0)
+    awakeMix = dMax(awakeMix, dClamp((ctx.fx.loadOutFrac + ctx.fx.loadRegenFrac) * 3.0, 0.0, 1.0))
+    awakeMix = dMax(awakeMix, dClamp(ctx.fx.nitroMix, 0.0, 1.0))
+    awakeMix = dMax(awakeMix, dClamp(stage.navMixEase, 0.0, 1.0))
+    if s.wallpaper.dynamicRidingVeil {
+        awakeMix = dMax(awakeMix, dClamp(ctx.fx.wallpaperRideMix, 0.0, 1.0))
+    }
+    let awakeDial = smoothstep(dClamp(awakeMix / 0.45, 0.0, 1.0))
+    let awakeLeft = smoothstep(dClamp((awakeMix - 0.10) / 0.55, 0.0, 1.0))
+    let awakeGuides = smoothstep(dClamp((awakeMix - 0.20) / 0.50, 0.0, 1.0))
+    let awakeRight = smoothstep(dClamp((awakeMix - 0.30) / 0.55, 0.0, 1.0))
+
     // Pure pitch-black #050608 obsidian backdrop (ZERO cheap gradient fog or edge washes!)
     let usedWallpaper = drawThemeBackdrop(canvas: canvas, ctx: ctx, fallbackOuterColor: zgPalette.bgPrimary)
     if !usedWallpaper {
@@ -211,7 +228,7 @@ public func drawLfaZeehoSportTheme(
     let availH = work.height - tpmsReserveH
     let baseR = dMin(availH * 0.455, work.width * 0.228)
     let navR = baseR * 0.90
-    let dialR = dLerp(baseR, navR, navEase)
+    let dialR = dLerp(baseR, navR, navEase) * dLerp(0.955, 1.0, awakeDial)
     let shiftedCx = work.minX + work.width * 0.605
     let dialCx = dLerp(work.midX, shiftedCx, navEase)
     let dialCy = work.minY + availH * 0.50 + mHy(m, 4.0)
@@ -248,18 +265,24 @@ public func drawLfaZeehoSportTheme(
             dialCx: dialCx, dialCy: dialCy, dialR: dialR,
             navEase: navEase, hasPower: hasPower, smoothWatts: smoothWatts,
             smoothG: smoothG, peakPowerW: peakPowerW, needleDeg: needleDeg,
-            livePowerColor: livePowerColor, elapsed: shiftElapsed, tpmsReserveH: tpmsReserveH
+            livePowerColor: livePowerColor, elapsed: shiftElapsed,
+            awakeLeft: awakeLeft, awakeGuides: awakeGuides, awakeRight: awakeRight,
+            tpmsReserveH: tpmsReserveH
         )
     } else {
         let normalScale = isNormalShift ? dLerp(0.94, 1.0, smoothstep(dClamp(shiftElapsed / 0.42, 0.0, 1.0))) : 1.0
-        let wingAlpha = isNormalShift ? smoothstep(dClamp(shiftElapsed / 0.36, 0.0, 1.0)) : 1.0
+        let wingShiftMul = isNormalShift ? smoothstep(dClamp(shiftElapsed / 0.36, 0.0, 1.0)) : 1.0
 
         drawZgCleanWings(
             canvas: canvas, work: work, m: m, ctx: ctx,
             dialCx: dialCx, dialCy: dialCy, dialR: dialR,
             mode: mode, modeAccent: modeAccent, livePowerColor: livePowerColor,
             hasPower: hasPower, smoothWatts: smoothWatts, smoothG: smoothG,
-            navEase: navEase, alpha: wingAlpha, slideIn: wingAlpha, tpmsReserveH: tpmsReserveH
+            navEase: navEase,
+            leftAlpha: awakeLeft * wingShiftMul,
+            guidesAlpha: awakeGuides * wingShiftMul,
+            rightAlpha: awakeRight * wingShiftMul,
+            tpmsReserveH: tpmsReserveH
         )
 
         if isSport {
@@ -314,6 +337,9 @@ private func drawZgSportCinema(
     needleDeg: Double,
     livePowerColor: DashColor,
     elapsed: Double,
+    awakeLeft: Double,
+    awakeGuides: Double,
+    awakeRight: Double,
     tpmsReserveH: Double
 ) {
     if elapsed < 0.32 {
@@ -327,7 +353,11 @@ private func drawZgSportCinema(
                 dialCx: dialCx, dialCy: dialCy, dialR: dialR,
                 mode: 2, modeAccent: zgModeAccent(2), livePowerColor: zgModePowerColor(smoothWatts, 2),
                 hasPower: hasPower, smoothWatts: smoothWatts, smoothG: smoothG,
-                navEase: navEase, alpha: oldA, slideIn: 1.0 - p, tpmsReserveH: tpmsReserveH
+                navEase: navEase,
+                leftAlpha: oldA * awakeLeft,
+                guidesAlpha: oldA * awakeGuides,
+                rightAlpha: oldA * awakeRight,
+                tpmsReserveH: tpmsReserveH
             )
             drawZgEcoStreetCircularDial(
                 canvas: canvas, m: m, ctx: ctx,
@@ -395,7 +425,11 @@ private func drawZgSportCinema(
             dialCx: dialCx, dialCy: dialCy, dialR: dialR,
             mode: 3, modeAccent: zgModeAccent(3), livePowerColor: livePowerColor,
             hasPower: hasPower, smoothWatts: smoothWatts, smoothG: smoothG,
-            navEase: navEase, alpha: p, slideIn: p, tpmsReserveH: tpmsReserveH
+            navEase: navEase,
+            leftAlpha: p * awakeLeft,
+            guidesAlpha: p * awakeGuides,
+            rightAlpha: p * awakeRight,
+            tpmsReserveH: tpmsReserveH
         )
         drawZgSportCircularArmorDial(
             canvas: canvas, m: m, ctx: ctx,
@@ -492,44 +526,47 @@ private func drawZgCleanWings(
     smoothWatts: Double,
     smoothG: Double,
     navEase: Double,
-    alpha: Double,
-    slideIn: Double,
+    leftAlpha: Double,
+    guidesAlpha: Double,
+    rightAlpha: Double,
     tpmsReserveH: Double
 ) {
-    if alpha <= 0.01 { return }
+    if leftAlpha <= 0.02 && guidesAlpha <= 0.02 && rightAlpha <= 0.02 { return }
     let s = ctx.s
     let isSport = mode == 3
-    let dx = (1.0 - slideIn) * mWx(m, 32.0)
+    let leftDx = (1.0 - leftAlpha) * mWx(m, 34.0)
+    let rightDx = (1.0 - rightAlpha) * mWx(m, 34.0)
 
     // Precision architectural hairline rails (zero glow fog)
     let topRy = dialCy - dialR * 0.43
     let botRy = dialCy + dialR * 0.55
-    let railCol = isSport ? rgba(255.0, 30.0, 60.0, 0.45 * alpha) : rgba(180.0, 196.0, 216.0, 0.22 * alpha)
+    let railCol = isSport ? rgba(255.0, 30.0, 60.0, 0.45 * guidesAlpha) : rgba(180.0, 196.0, 216.0, 0.22 * guidesAlpha)
 
-    let leftWingAlpha = alpha * (1.0 - navEase)
-    if leftWingAlpha > 0.02 {
-        let lxStart = work.minX + mWx(m, 26.0)
-        let lxEnd = dialCx - dialR * 1.13
-        if lxEnd > lxStart + 20.0 {
-            canvas.drawLine(x1: lxStart, y1: topRy, x2: lxEnd, y2: topRy, color: railCol, width: mLine(m, 1.2), cap: DashLineCap.butt)
-            canvas.drawLine(x1: lxStart, y1: botRy, x2: lxEnd, y2: botRy, color: railCol, width: mLine(m, 1.2), cap: DashLineCap.butt)
+    let leftWingAlpha = leftAlpha * (1.0 - navEase)
+    if guidesAlpha > 0.02 {
+        if (1.0 - navEase) > 0.02 {
+            let lxStart = work.minX + mWx(m, 26.0)
+            let lxEnd = dialCx - dialR * 1.13
+            if lxEnd > lxStart + 20.0 {
+                canvas.drawLine(x1: lxStart, y1: topRy, x2: lxEnd, y2: topRy, color: railCol, width: mLine(m, 1.2), cap: DashLineCap.butt)
+                canvas.drawLine(x1: lxStart, y1: botRy, x2: lxEnd, y2: botRy, color: railCol, width: mLine(m, 1.2), cap: DashLineCap.butt)
+            }
+        }
+        let rxStart = dialCx + dialR * 1.13
+        let rxEnd = work.maxX - mWx(m, 26.0)
+        if rxEnd > rxStart + 20.0 {
+            canvas.drawLine(x1: rxStart, y1: topRy, x2: rxEnd, y2: topRy, color: railCol, width: mLine(m, 1.2), cap: DashLineCap.butt)
+            canvas.drawLine(x1: rxStart, y1: botRy, x2: rxEnd, y2: botRy, color: railCol, width: mLine(m, 1.2), cap: DashLineCap.butt)
         }
     }
 
-    let rxStart = dialCx + dialR * 1.13
-    let rxEnd = work.maxX - mWx(m, 26.0)
-    if rxEnd > rxStart + 20.0 {
-        canvas.drawLine(x1: rxStart, y1: topRy, x2: rxEnd, y2: topRy, color: railCol, width: mLine(m, 1.2), cap: DashLineCap.butt)
-        canvas.drawLine(x1: rxStart, y1: botRy, x2: rxEnd, y2: botRy, color: railCol, width: mLine(m, 1.2), cap: DashLineCap.butt)
-    }
-
     // Sport-only sharp crimson mecha chevrons (< >) framing the circular dial
-    if isSport {
-        let chevCol = rgba(255.0, 30.0, 60.0, 0.90 * alpha)
+    if isSport && guidesAlpha > 0.02 {
+        let chevCol = rgba(255.0, 30.0, 60.0, 0.90 * guidesAlpha)
         let chevW = mLine(m, 2.2)
         let chevH = dialR * 0.27
         let chevDx = mWx(m, 14.0)
-        if leftWingAlpha > 0.02 {
+        if (1.0 - navEase) > 0.02 {
             let bxL = dialCx - dialR * 1.16
             canvas.drawLine(x1: bxL - chevDx, y1: dialCy - chevH, x2: bxL, y2: dialCy, color: chevCol, width: chevW, cap: DashLineCap.butt)
             canvas.drawLine(x1: bxL, y1: dialCy, x2: bxL - chevDx, y2: dialCy + chevH, color: chevCol, width: chevW, cap: DashLineCap.butt)
@@ -541,7 +578,7 @@ private func drawZgCleanWings(
 
     // ---- LEFT WING ----
     if leftWingAlpha > 0.02 {
-        let xLeft = work.minX + mWx(m, 28.0) - dx
+        let xLeft = work.minX + mWx(m, 28.0) + leftDx
         let maxRight = dialCx - dialR * 1.14
         let colW = dMax(mWx(m, 140.0), maxRight - xLeft)
 
@@ -667,7 +704,8 @@ private func drawZgCleanWings(
     }
 
     // ---- RIGHT WING ----
-    let xRight = work.maxX - mWx(m, 28.0) + dx
+    if rightAlpha <= 0.02 { return }
+    let xRight = work.maxX - mWx(m, 28.0) - rightDx
     let minLeft = dialCx + dialR * 1.12
     let colW = dMax(mWx(m, 118.0), xRight - minLeft)
 
@@ -676,14 +714,14 @@ private func drawZgCleanWings(
         text: snapshotClockText(s),
         x: xRight, y: topY,
         size: mSp(m, 26.0), weight: DashFontWeight.heavy,
-        color: withAlpha(zgPalette.textPrimary, alpha),
+        color: withAlpha(zgPalette.textPrimary, rightAlpha),
         align: DashTextAlign.right, monoDigits: true, kern: 1.0
     )
     canvas.drawText(
         text: "TRIP \(fmt1(s.displayedTripDistanceKm)) KM",
         x: xRight, y: topY + mHy(m, 26.0),
         size: mSp(m, 13.5), weight: DashFontWeight.bold,
-        color: withAlpha(zgPalette.textMuted, alpha),
+        color: withAlpha(zgPalette.textMuted, rightAlpha),
         align: DashTextAlign.right, monoDigits: true, kern: 0.8
     )
 
@@ -709,7 +747,7 @@ private func drawZgCleanWings(
         text: headerText,
         x: xRight, y: pwrNumY - mHy(m, 40.0),
         size: mSp(m, 12.0), weight: DashFontWeight.bold,
-        color: withAlpha(zgPalette.textMuted, alpha),
+        color: withAlpha(zgPalette.textMuted, rightAlpha),
         align: DashTextAlign.right, kern: 1.5
     )
 
@@ -719,9 +757,9 @@ private func drawZgCleanWings(
         x: xRight, y: pwrNumY,
         size: pwrPt,
         colors: [
-            rgba(255.0, 255.0, 255.0, alpha),
-            withAlpha(livePowerColor, alpha),
-            withAlpha(mixColor(livePowerColor, rgba(180.0, 180.0, 180.0), 0.18), alpha)
+            rgba(255.0, 255.0, 255.0, rightAlpha),
+            withAlpha(livePowerColor, rightAlpha),
+            withAlpha(mixColor(livePowerColor, rgba(180.0, 180.0, 180.0), 0.18), rightAlpha)
         ],
         glowColor: rgba(0.0, 0.0, 0.0, 0.0),
         skew: isSport ? 0.12 : 0.0,
@@ -735,18 +773,18 @@ private func drawZgCleanWings(
         let divW = dMin(colW, mWx(m, 166.0))
         canvas.fillRect(
             rect: DashRect(x: xRight - divW, y: divY, width: divW, height: mLine(m, 1.5)),
-            color: withAlpha(livePowerColor, 0.65 * alpha)
+            color: withAlpha(livePowerColor, 0.65 * rightAlpha)
         )
         canvas.drawText(
             text: "\(fmt1(currentAmps)) A",
             x: xRight, y: divY + mHy(m, 34.0),
             size: curPt, weight: DashFontWeight.bold,
-            color: withAlpha(zgPalette.textSecondary, alpha),
+            color: withAlpha(zgPalette.textSecondary, rightAlpha),
             align: DashTextAlign.right, monoDigits: true
         )
     }
 
-    let footAlpha = alpha * (1.0 - navEase * 0.85)
+    let footAlpha = rightAlpha * (1.0 - navEase * 0.85)
     if footAlpha > 0.04 {
         let footY = work.maxY - tpmsReserveH - mHy(m, 18.0)
         let footText = hasPower

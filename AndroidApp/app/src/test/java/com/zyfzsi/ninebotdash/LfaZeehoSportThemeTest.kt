@@ -117,7 +117,24 @@ class LfaZeehoSportThemeTest {
             timestampMs = 1_730_000_000_000L
         )
 
-        // Gear 1 -> ECO + full -1.5 regen scale + uppercase KM/H
+        // Parked at 0 km/h & 0 W: ONLY circular dial is shown; wings (BATTERY / OUTPUT) stay hidden!
+        val cParked = CapturingTestCanvas()
+        assertNull(
+            FluxRuntime.renderTheme(
+                inst, manifest.id, cParked, PowerFXState(), ReactiveThemeState(),
+                baseSnap.copy(
+                    speedKmh = 0.0,
+                    vehiclePowerWatts = 0.0,
+                    vehicleGear = VehicleGearReading.fromExternalControllerRaw(2),
+                    timestampMs = 1_730_000_000_000L
+                )
+            )
+        )
+        assertEquals(0, cParked.saveDepth)
+        assertTrue(cParked.texts.any { it == "STREET" })
+        assertTrue(cParked.texts.none { it == "BATTERY" || it == "OUTPUT" })
+
+        // Gear 1 -> ECO + full -1.5 regen scale + uppercase KM/H + wings awakened while riding
         val c1 = CapturingTestCanvas()
         assertNull(
             FluxRuntime.renderTheme(
