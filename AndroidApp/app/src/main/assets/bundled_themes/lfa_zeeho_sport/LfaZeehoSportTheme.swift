@@ -1,14 +1,14 @@
 // Copyright (c) 2026 RideSafe Wayne & ZEE5Dash Contributors
-// Custom Lexus LFA Sliding-Bezel 3-Mode Theme v2.0 — ZEEHO AE5i (1024x480)
-// Modes: 1 = ECO (Emerald-Mint) / 2 = STREET (Blazing Amber-Gold) / 3 = ZEEHO Sport (F-Sport Crimson)
+// ZEEHO GEAR v3.0 — Zero-Fog Obsidian-Titanium LFA Cluster for ZEEHO AE5i (1024x480)
+// Modes: ECO / STREET / ZEEHO SPORT (Split-Armor Circular Dial) + Per-Mode 5-Tier Power Spectrum + Non-Pillar Nitro
 
 import Foundation
 
 // @ninebot-theme
 // id: lfa_zeeho_sport
-// name: LFA 机械滑环 · ZEEHO Sport
-// shortTag: ZEEHO Sport
-// subtitle: Eco 翡翠青 / Street 炽琥珀 / ZEEHO Sport 血焰红 · 全屏大开大合切换特效
+// name: ZEEHO GEAR
+// shortTag: ZEEHO GEAR
+// subtitle: ECO / STREET / ZEEHO SPORT · 纯黑零泛光 · 五阶功率色域 · 无边柱氮气
 // author: RideSafe Wayne & ZEE5Dash
 // appearance: dark
 // brands: all
@@ -24,38 +24,37 @@ import Foundation
 // usesGear: true
 // customWallpaper: true
 
-// MARK: - Constants & Base Palette
+// MARK: - Constants & Obsidian Palette
 
-private let lzsDegToRad: Double = 0.017453292519943295
-private let lzsZeroDeg: Double = 180.0
-private let lzsRegenMinDeg: Double = 135.0
-private let lzsMaxMainDeg: Double = 375.0
-private let lzsMaxOutDeg: Double = 405.0
-private let lzsRegenMinKW: Double = -1.5
-private let lzsMaxMainKW: Double = 6.0
-private let lzsMaxOutKW: Double = 7.2
+private let zgDegToRad: Double = 0.017453292519943295
+private let zgZeroDeg: Double = 180.0
+private let zgRegenMinDeg: Double = 135.0
+private let zgMaxMainDeg: Double = 375.0
+private let zgMaxOutDeg: Double = 405.0
+private let zgRegenMinKW: Double = -1.5
+private let zgMaxOutKW: Double = 7.2
 
-private let lzsPalette = DashThemePalette(
+private let zgPalette = DashThemePalette(
     isDark: true,
-    bgPrimary: rgba(6.0, 8.0, 12.0),
-    surfaceFill: rgba(14.0, 18.0, 26.0),
-    surfaceStroke: rgba(148.0, 184.0, 218.0, 0.30),
-    trackFill: rgba(34.0, 42.0, 56.0),
-    textPrimary: rgba(248.0, 250.0, 255.0),
-    textSecondary: rgba(190.0, 202.0, 220.0),
-    textMuted: rgba(126.0, 140.0, 160.0),
-    accentPrimary: rgba(0.0, 240.0, 168.0),
-    accentSecondary: rgba(255.0, 176.0, 0.0),
-    accentWarn: rgba(255.0, 112.0, 24.0),
-    accentDanger: rgba(255.0, 22.0, 56.0),
-    accentRegen: rgba(36.0, 232.0, 196.0)
+    bgPrimary: rgba(5.0, 6.0, 8.0),
+    surfaceFill: rgba(11.0, 14.0, 20.0),
+    surfaceStroke: rgba(148.0, 168.0, 194.0, 0.28),
+    trackFill: rgba(23.0, 28.0, 36.0),
+    textPrimary: rgba(246.0, 249.0, 255.0),
+    textSecondary: rgba(188.0, 199.0, 214.0),
+    textMuted: rgba(126.0, 138.0, 156.0),
+    accentPrimary: rgba(24.0, 230.0, 184.0),
+    accentSecondary: rgba(255.0, 176.0, 24.0),
+    accentWarn: rgba(255.0, 108.0, 24.0),
+    accentDanger: rgba(255.0, 30.0, 60.0),
+    accentRegen: rgba(28.0, 232.0, 158.0)
 )
 
-// MARK: - 3-Mode Resolution (Eco / Street / ZEEHO Sport — No Gear 4+)
+// MARK: - 3-Mode Resolution (ECO / STREET / ZEEHO SPORT — No Gear 4+)
 
-private func lzsResolveGearMode(_ ctx: DashThemeContext) -> Int {
+private func zgResolveMode(_ ctx: DashThemeContext) -> Int {
     if !ctx.effectiveGear.hasData {
-        return 0
+        return 2 // Default clean STREET presentation when no gear sensor connected
     }
     if let raw = ctx.effectiveGear.rawValue {
         if raw < 0 { return -1 }
@@ -72,120 +71,91 @@ private func lzsResolveGearMode(_ ctx: DashThemeContext) -> Int {
     return 0
 }
 
-private func lzsGearPrimaryColor(_ gearMode: Int) -> DashColor {
-    if gearMode == 1 { return rgba(0.0, 238.0, 168.0) }     // ECO: 极光翡翠青
-    if gearMode == 2 { return rgba(255.0, 174.0, 0.0) }     // STREET: 炽金赛道琥珀
-    if gearMode == 3 { return rgba(255.0, 20.0, 54.0) }     // ZEEHO Sport: 血焰绯红
-    if gearMode == -1 { return rgba(255.0, 108.0, 20.0) }   // R: 警示橙
-    return rgba(154.0, 170.0, 194.0)                        // N: 拉丝冷钛银
+private func zgModeAccent(_ mode: Int) -> DashColor {
+    if mode == 1 { return rgba(24.0, 230.0, 184.0) }   // ECO: Ice-Jade
+    if mode == 2 { return rgba(255.0, 176.0, 24.0) }   // STREET: Solar Amber
+    if mode == 3 { return rgba(255.0, 30.0, 60.0) }    // ZEEHO SPORT: F-Sport Crimson
+    if mode == -1 { return rgba(255.0, 112.0, 24.0) }  // REVERSE: Warning Orange
+    return rgba(164.0, 178.0, 198.0)                   // NEUTRAL: Brushed Titanium
 }
 
-private func lzsGearSecondaryColor(_ gearMode: Int) -> DashColor {
-    if gearMode == 1 { return rgba(16.0, 212.0, 248.0) }    // ECO 辅助冰青
-    if gearMode == 2 { return rgba(255.0, 104.0, 0.0) }     // STREET 辅助炽橙
-    if gearMode == 3 { return rgba(255.0, 74.0, 48.0) }     // ZEEHO Sport 辅助烈焰红
-    if gearMode == -1 { return rgba(255.0, 62.0, 24.0) }
-    return rgba(110.0, 130.0, 158.0)
-}
+// MARK: - Per-Mode 5-Tier Progressive Power Color Engine (-1.5 .. 7.2 kW)
 
-private func lzsGearHighlightColor(_ gearMode: Int) -> DashColor {
-    if gearMode == 1 { return rgba(152.0, 255.0, 224.0) }
-    if gearMode == 2 { return rgba(255.0, 232.0, 128.0) }
-    if gearMode == 3 { return rgba(255.0, 148.0, 164.0) }
-    if gearMode == -1 { return rgba(255.0, 192.0, 126.0) }
-    return rgba(220.0, 230.0, 244.0)
-}
-
-private func lzsBackdropTopColor(_ gearMode: Int) -> DashColor {
-    if gearMode == 1 { return rgba(4.0, 28.0, 24.0) }       // 深邃翡翠青底
-    if gearMode == 2 { return rgba(34.0, 21.0, 4.0) }       // 暖琥珀赛道底
-    if gearMode == 3 { return rgba(42.0, 5.0, 12.0) }       // 血红战斗座舱底
-    if gearMode == -1 { return rgba(32.0, 14.0, 4.0) }
-    return rgba(10.0, 13.0, 20.0)
-}
-
-private func lzsBackdropMidColor(_ gearMode: Int) -> DashColor {
-    if gearMode == 1 { return rgba(3.0, 11.0, 12.0) }
-    if gearMode == 2 { return rgba(12.0, 9.0, 4.0) }
-    if gearMode == 3 { return rgba(14.0, 3.0, 6.0) }
-    if gearMode == -1 { return rgba(12.0, 7.0, 4.0) }
-    return rgba(5.0, 7.0, 11.0)
-}
-
-private func lzsPowerColor(_ watts: Double, _ gearMode: Int) -> DashColor {
+private func zgModePowerColor(_ watts: Double, _ mode: Int) -> DashColor {
     if watts < -40.0 {
         let rt = dClamp((-watts) / 1500.0, 0.0, 1.0)
-        return mixColor(rgba(22.0, 214.0, 204.0), rgba(76.0, 250.0, 238.0), rt)
+        return mixColor(rgba(24.0, 218.0, 152.0), rgba(68.0, 250.0, 188.0), rt)
     }
-    let kw = dClamp(watts / 1000.0, 0.0, lzsMaxOutKW)
-    let frac = dClamp(kw / 5.4, 0.0, 1.0)
-    if gearMode == 1 {
-        return mixColor(rgba(0.0, 242.0, 164.0), rgba(44.0, 226.0, 255.0), frac)
+    let kw = dMax(0.0, watts / 1000.0)
+    if mode == 1 {
+        // ECO: Glacier Mint -> Electric Cyan -> Deep Cobalt -> Caution Amber -> Crimson Redline
+        if kw <= 1.2 { return mixColor(rgba(24.0, 232.0, 184.0), rgba(0.0, 214.0, 245.0), kw / 1.2) }
+        if kw <= 2.5 { return mixColor(rgba(0.0, 214.0, 245.0), rgba(46.0, 140.0, 255.0), (kw - 1.2) / 1.3) }
+        if kw <= 3.8 { return mixColor(rgba(46.0, 140.0, 255.0), rgba(255.0, 182.0, 36.0), (kw - 2.5) / 1.3) }
+        if kw <= 5.0 { return mixColor(rgba(255.0, 182.0, 36.0), rgba(255.0, 86.0, 36.0), (kw - 3.8) / 1.2) }
+        return mixColor(rgba(255.0, 86.0, 36.0), rgba(255.0, 28.0, 56.0), dClamp((kw - 5.0) / 2.2, 0.0, 1.0))
     }
-    if gearMode == 2 {
-        return mixColor(rgba(255.0, 214.0, 48.0), rgba(255.0, 98.0, 0.0), frac)
+    if mode == 3 {
+        // ZEEHO SPORT: Titanium-White -> Track Yellow -> Racing Orange -> F-Sport Crimson -> White-Hot Redline
+        if kw <= 1.2 { return mixColor(rgba(214.0, 226.0, 242.0), rgba(255.0, 224.0, 54.0), kw / 1.2) }
+        if kw <= 2.5 { return mixColor(rgba(255.0, 224.0, 54.0), rgba(255.0, 114.0, 24.0), (kw - 1.2) / 1.3) }
+        if kw <= 3.8 { return mixColor(rgba(255.0, 114.0, 24.0), rgba(255.0, 26.0, 56.0), (kw - 2.5) / 1.3) }
+        if kw <= 5.4 { return mixColor(rgba(255.0, 26.0, 56.0), rgba(255.0, 10.0, 44.0), (kw - 3.8) / 1.6) }
+        return mixColor(rgba(255.0, 10.0, 44.0), rgba(255.0, 238.0, 242.0), dClamp((kw - 5.4) / 1.8, 0.0, 1.0))
     }
-    if gearMode == 3 {
-        return mixColor(rgba(255.0, 52.0, 76.0), rgba(255.0, 0.0, 38.0), frac)
-    }
-    if gearMode == -1 {
-        return mixColor(rgba(255.0, 152.0, 52.0), rgba(255.0, 78.0, 20.0), frac)
-    }
-    return mixColor(rgba(164.0, 186.0, 214.0), rgba(112.0, 198.0, 255.0), frac)
+    // STREET / NEUTRAL / REVERSE: Titanium Ice -> Champagne Gold -> Solar Amber -> Race Orange -> Crimson Redline
+    if kw <= 1.2 { return mixColor(rgba(164.0, 206.0, 238.0), rgba(255.0, 212.0, 74.0), kw / 1.2) }
+    if kw <= 2.5 { return mixColor(rgba(255.0, 212.0, 74.0), rgba(255.0, 162.0, 24.0), (kw - 1.2) / 1.3) }
+    if kw <= 3.8 { return mixColor(rgba(255.0, 162.0, 24.0), rgba(255.0, 92.0, 26.0), (kw - 2.5) / 1.3) }
+    if kw <= 5.0 { return mixColor(rgba(255.0, 92.0, 26.0), rgba(255.0, 34.0, 58.0), (kw - 3.8) / 1.2) }
+    return mixColor(rgba(255.0, 34.0, 58.0), rgba(255.0, 14.0, 48.0), dClamp((kw - 5.0) / 2.2, 0.0, 1.0))
 }
 
-private func lzsWattsToDeg(_ watts: Double) -> Double {
-    let kw = dClamp(watts / 1000.0, lzsRegenMinKW, lzsMaxOutKW)
+private func zgWattsToDeg(_ watts: Double) -> Double {
+    let kw = dClamp(watts / 1000.0, zgRegenMinKW, zgMaxOutKW)
     if kw < 0.0 {
-        if kw <= -1.0 { return lzsRegenMinDeg + (kw + 1.5) * 36.0 }
-        if kw <= -0.5 { return lzsRegenMinDeg + 18.0 + (kw + 1.0) * 30.0 }
-        return lzsRegenMinDeg + 33.0 + (kw + 0.5) * 24.0
+        if kw <= -1.0 { return zgRegenMinDeg + (kw + 1.5) * 36.0 }
+        if kw <= -0.5 { return zgRegenMinDeg + 18.0 + (kw + 1.0) * 30.0 }
+        return zgRegenMinDeg + 33.0 + (kw + 0.5) * 24.0
     }
-    if kw <= 1.0 { return lzsZeroDeg + kw * 36.0 }
-    if kw <= 2.0 { return lzsZeroDeg + 36.0 + (kw - 1.0) * 35.0 }
-    if kw <= 3.0 { return lzsZeroDeg + 71.0 + (kw - 2.0) * 34.0 }
-    if kw <= 4.0 { return lzsZeroDeg + 105.0 + (kw - 3.0) * 33.0 }
-    if kw <= 5.0 { return lzsZeroDeg + 138.0 + (kw - 4.0) * 30.0 }
-    if kw <= 6.0 { return lzsZeroDeg + 168.0 + (kw - 5.0) * 27.0 }
-    return lzsZeroDeg + 195.0 + (kw - 6.0) * 25.0
+    if kw <= 1.0 { return zgZeroDeg + kw * 36.0 }
+    if kw <= 2.0 { return zgZeroDeg + 36.0 + (kw - 1.0) * 35.0 }
+    if kw <= 3.0 { return zgZeroDeg + 71.0 + (kw - 2.0) * 34.0 }
+    if kw <= 4.0 { return zgZeroDeg + 105.0 + (kw - 3.0) * 33.0 }
+    if kw <= 5.0 { return zgZeroDeg + 138.0 + (kw - 4.0) * 30.0 }
+    if kw <= 6.0 { return zgZeroDeg + 168.0 + (kw - 5.0) * 27.0 }
+    return zgZeroDeg + 195.0 + (kw - 6.0) * 25.0
 }
 
-private func lzsDegToKW(_ deg: Double) -> Double {
-    if deg <= lzsZeroDeg + 36.0 { return (deg - lzsZeroDeg) / 36.0 }
-    if deg <= lzsZeroDeg + 71.0 { return 1.0 + (deg - lzsZeroDeg - 36.0) / 35.0 }
-    if deg <= lzsZeroDeg + 105.0 { return 2.0 + (deg - lzsZeroDeg - 71.0) / 34.0 }
-    if deg <= lzsZeroDeg + 138.0 { return 3.0 + (deg - lzsZeroDeg - 105.0) / 33.0 }
-    if deg <= lzsZeroDeg + 168.0 { return 4.0 + (deg - lzsZeroDeg - 138.0) / 30.0 }
-    if deg <= lzsMaxMainDeg { return 5.0 + (deg - lzsZeroDeg - 168.0) / 27.0 }
-    return 6.0 + (deg - lzsMaxMainDeg) / 25.0
+private func zgDegToKW(_ deg: Double) -> Double {
+    if deg <= zgZeroDeg + 36.0 { return (deg - zgZeroDeg) / 36.0 }
+    if deg <= zgZeroDeg + 71.0 { return 1.0 + (deg - zgZeroDeg - 36.0) / 35.0 }
+    if deg <= zgZeroDeg + 105.0 { return 2.0 + (deg - zgZeroDeg - 71.0) / 34.0 }
+    if deg <= zgZeroDeg + 138.0 { return 3.0 + (deg - zgZeroDeg - 105.0) / 33.0 }
+    if deg <= zgZeroDeg + 168.0 { return 4.0 + (deg - zgZeroDeg - 138.0) / 30.0 }
+    if deg <= zgMaxMainDeg { return 5.0 + (deg - zgZeroDeg - 168.0) / 27.0 }
+    return 6.0 + (deg - zgMaxMainDeg) / 25.0
 }
 
-private func lzsGToDeg(_ gVal: Double) -> Double {
+private func zgGToDeg(_ gVal: Double) -> Double {
     let g = dClamp(gVal, -1.0, 1.0)
-    if g < 0.0 { return lzsZeroDeg + g * 45.0 }
-    return lzsZeroDeg + g * 225.0
+    if g < 0.0 { return zgZeroDeg + g * 45.0 }
+    return zgZeroDeg + g * 225.0
 }
 
-private func lzsAngleX(_ cx: Double, _ r: Double, _ deg: Double) -> Double {
-    return cx + r * dCos(deg * lzsDegToRad)
+private func zgAngleX(_ cx: Double, _ r: Double, _ deg: Double) -> Double {
+    return cx + r * dCos(deg * zgDegToRad)
 }
 
-private func lzsAngleY(_ cy: Double, _ r: Double, _ deg: Double) -> Double {
-    return cy + r * dSin(deg * lzsDegToRad)
+private func zgAngleY(_ cy: Double, _ r: Double, _ deg: Double) -> Double {
+    return cy + r * dSin(deg * zgDegToRad)
 }
 
-private func lzsNitroPrimaryColor(_ scheme: NitroColorScheme, _ phase: Double) -> DashColor {
+private func zgNitroColor(_ scheme: NitroColorScheme, _ phase: Double) -> DashColor {
     if scheme.isPrism {
-        return nitroPrismColor(hueTurn: dRem(phase * 0.28, 1.0), sat: 0.92, bri: 1.0)
+        return nitroPrismColor(hueTurn: dRem(phase * 0.28, 1.0), sat: 0.90, bri: 1.0)
     }
     return scheme.speedGlow
-}
-
-private func lzsNitroSecondaryColor(_ scheme: NitroColorScheme, _ phase: Double) -> DashColor {
-    if scheme.isPrism {
-        return nitroPrismColor(hueTurn: dRem(phase * 0.28 + 0.16, 1.0), sat: 0.88, bri: 1.0)
-    }
-    return scheme.strobeBloomDark
 }
 
 // MARK: - Main Theme Entry
@@ -208,95 +178,40 @@ public func drawLfaZeehoSportTheme(
     let sp = ctx.screen
     let work = stage.workRect
 
-    // 1. Mode & Full-Screen Cinematic Transition Timing
-    let gearMode = lzsResolveGearMode(ctx)
-    let isSportMode = gearMode == 3
-    let gearPrimary = lzsGearPrimaryColor(gearMode)
-    let gearSecondary = lzsGearSecondaryColor(gearMode)
-    let gearHighlight = lzsGearHighlightColor(gearMode)
+    let mode = zgResolveMode(ctx)
+    let isSport = mode == 3
+    let modeAccent = zgModeAccent(mode)
 
     let shiftElapsed = ctx.fx.gearShiftElapsedSec
-    let shiftPulse = dClamp(ctx.fx.gearShiftPulse, 0.0, 1.0)
-    let isShiftAnim = ctx.effectiveGear.hasData && shiftElapsed >= 0.0 && shiftElapsed < 1.18
-    let isSportShiftAnim = isSportMode && isShiftAnim
-    let shiftT = isShiftAnim ? dClamp(shiftElapsed / 1.18, 0.0, 1.0) : 1.0
+    let isSportCinema = isSport && ctx.effectiveGear.hasData && shiftElapsed >= 0.0 && shiftElapsed < 1.20
+    let isNormalShift = !isSport && ctx.effectiveGear.hasData && shiftElapsed >= 0.0 && shiftElapsed < 0.42
 
-    // 2. Telemetry & Kinematics (Read-Only Host Channels)
+    // Read-only host telemetry channels
     let hasPower = ctx.signals.hasPower
     let rawWatts = s.vehiclePowerWatts ?? ctx.fx.lastValidPowerWatts
     let activeWatts = hasPower ? rawWatts : 0.0
     let rawG = dClamp(s.longitudinalG, -1.2, 1.2)
-
     let smoothWatts = hasPower
         ? ctx.fx.powerDialWattsSmooth + (activeWatts - ctx.fx.powerDialWattsSmooth) * 0.4
         : 0.0
     let smoothG = dClamp(ctx.fx.powerDialGSmooth + (rawG - ctx.fx.powerDialGSmooth) * 0.35, -1.2, 1.2)
+    let needleDeg = hasPower ? zgWattsToDeg(smoothWatts) : zgGToDeg(smoothG)
+    let livePowerColor = hasPower ? zgModePowerColor(smoothWatts, mode) : modeAccent
 
-    let easedSpeedKmh = ctx.fx.speedFrac * dMax(25.0, s.maxScaleKmh)
-    var awakeMix = dClamp(easedSpeedKmh / 2.5, 0.0, 1.0)
-    awakeMix = dMax(awakeMix, dClamp((ctx.fx.loadOutFrac + ctx.fx.loadRegenFrac) * 3.0, 0.0, 1.0))
-    awakeMix = dMax(awakeMix, dClamp(ctx.fx.nitroMix, 0.0, 1.0))
-    awakeMix = dMax(awakeMix, dClamp(stage.navMixEase, 0.0, 1.0))
-    if ctx.effectiveGear.hasData {
-        awakeMix = dMax(awakeMix, 0.94)
-    }
-    if s.wallpaper.dynamicRidingVeil {
-        awakeMix = dMax(awakeMix, dClamp(ctx.fx.wallpaperRideMix, 0.0, 1.0))
-    }
-    let awakeDial = smoothstep(dClamp(awakeMix / 0.45, 0.0, 1.0))
-    let awakeLeft = smoothstep(dClamp((awakeMix - 0.10) / 0.55, 0.0, 1.0))
-    let awakeRight = smoothstep(dClamp((awakeMix - 0.30) / 0.55, 0.0, 1.0))
-    let awakeGuides = smoothstep(dClamp((awakeMix - 0.20) / 0.50, 0.0, 1.0))
-
-    let needleDeg = hasPower ? lzsWattsToDeg(smoothWatts) : lzsGToDeg(smoothG)
-    let isRegen = hasPower && smoothWatts < -40.0
-    let accentColor = isRegen ? lzsPowerColor(smoothWatts, gearMode) : gearPrimary
-    let redlineRatio = isSportMode
-        ? dMax(0.62, dClamp((smoothWatts - 3200.0) / 3800.0, 0.0, 1.0))
-        : dClamp((smoothWatts - 4800.0) / 2400.0, 0.0, 1.0)
-
-    let nitroMix = dClamp(ctx.fx.nitroMix, 0.0, 1.0)
-    let nitroScheme = resolveNitroColorScheme(colorId: s.nitro.colorId)
-    let nitroPrimary = lzsNitroPrimaryColor(nitroScheme, ctx.fx.ambientPhase)
-    let nitroSecondary = lzsNitroSecondaryColor(nitroScheme, ctx.fx.ambientPhase)
-
-    // 3. Fullscreen Mode-Distinct Atmospheric Backdrop
-    let usedWallpaper = drawThemeBackdrop(canvas: canvas, ctx: ctx, fallbackOuterColor: lzsPalette.bgPrimary)
+    // Pure pitch-black #050608 obsidian backdrop (ZERO cheap gradient fog or edge washes!)
+    let usedWallpaper = drawThemeBackdrop(canvas: canvas, ctx: ctx, fallbackOuterColor: zgPalette.bgPrimary)
     if !usedWallpaper {
-        let topBg = lzsBackdropTopColor(gearMode)
-        let midBg = lzsBackdropMidColor(gearMode)
-        canvas.fillLinearGradient(
-            rect: DashRect(x: 0.0, y: 0.0, width: sp.width, height: sp.height),
-            x1: sp.width * 0.5, y1: 0.0, x2: sp.width * 0.5, y2: sp.height,
-            colors: [topBg, midBg, topBg],
-            locations: [0.0, 0.50, 1.0]
-        )
+        canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: sp.width, height: sp.height), color: zgPalette.bgPrimary)
     }
 
-    // 4. AE5i Geometry + Bold Mechanical Bezel Recoil On Gear Switch
+    // Geometry
     let navEase = smoothstep(stage.navMixEase)
     let hasTPMS = hasPriorityTirePressure(ctx)
     let tpmsReserveH = hasTPMS ? mHy(m, 26.0) : 0.0
     let availH = work.height - tpmsReserveH
     let baseR = dMin(availH * 0.455, work.width * 0.228)
     let navR = baseR * 0.90
-
-    // Dramatic kinetic scale recoil: contracts on impact, overshoots, locks cleanly
-    var bezelRecoilScale = 1.0
-    if isShiftAnim && shiftElapsed < 0.48 {
-        let rt = dClamp(shiftElapsed / 0.48, 0.0, 1.0)
-        let kickAmp = isSportMode ? 0.11 : 0.065
-        if rt < 0.28 {
-            let k = smoothstep(rt / 0.28)
-            bezelRecoilScale = 1.0 - kickAmp * k
-        } else {
-            let k = smoothstep((rt - 0.28) / 0.72)
-            let bounce = dSin(k * 3.14159265) * (isSportMode ? 0.042 : 0.022)
-            bezelRecoilScale = dLerp(1.0 - kickAmp, 1.0, k) + bounce
-        }
-    }
-
-    let dialR = dLerp(baseR, navR, navEase) * dLerp(0.955, 1.0, awakeDial) * bezelRecoilScale
+    let dialR = dLerp(baseR, navR, navEase)
     let shiftedCx = work.minX + work.width * 0.605
     let dialCx = dLerp(work.midX, shiftedCx, navEase)
     let dialCy = work.minY + availH * 0.50 + mHy(m, 4.0)
@@ -309,143 +224,64 @@ public func drawLfaZeehoSportTheme(
         height: dMax(80.0, availH - mHy(m, 24.0))
     )
 
-    // 5. Full-Cockpit Mode Lighting Wash (Side Edge Wash + Huge Central Halo)
-    let idleBreath = 0.5 + 0.5 * dSin(ctx.fx.ambientPhase * (isSportMode ? 3.2 : 1.9))
-    let haloColor = nitroMix > 0.05 ? mixColor(accentColor, nitroPrimary, nitroMix * 0.85) : gearPrimary
-    let baseHaloA = isSportMode ? (0.34 + 0.10 * idleBreath) : (gearMode == 2 ? (0.24 + 0.06 * idleBreath) : (0.20 + 0.05 * idleBreath))
-    let haloAlpha = dMin(0.56, baseHaloA + 0.22 * shiftPulse)
-    canvas.drawRadialGlow(
-        cx: dialCx,
-        cy: dialCy,
-        radius: dialR * 1.72,
-        innerColor: withAlpha(haloColor, haloAlpha),
-        outerColor: withAlpha(haloColor, 0.0)
-    )
-
-    // Strong Left & Right Mode Edge Wash (Makes Eco / Street / ZEEHO Sport unmistakable across 1024px!)
-    let edgeW = sp.width * (isSportMode ? 0.26 : 0.19)
-    let baseEdgeA = isSportMode ? (0.30 + 0.08 * idleBreath) : (gearMode == 2 ? 0.19 : (gearMode == 1 ? 0.17 : 0.08))
-    let edgeA = dMin(0.62, baseEdgeA + (isShiftAnim ? 0.24 * (1.0 - shiftT) : 0.0))
-    canvas.fillLinearGradient(
-        rect: DashRect(x: 0.0, y: 0.0, width: edgeW, height: sp.height),
-        x1: 0.0, y1: sp.height * 0.5, x2: edgeW, y2: sp.height * 0.5,
-        colors: [withAlpha(gearPrimary, edgeA), withAlpha(gearSecondary, edgeA * 0.35), withAlpha(gearPrimary, 0.0)],
-        locations: [0.0, 0.42, 1.0]
-    )
-    canvas.fillLinearGradient(
-        rect: DashRect(x: sp.width - edgeW, y: 0.0, width: edgeW, height: sp.height),
-        x1: sp.width, y1: sp.height * 0.5, x2: sp.width - edgeW, y2: sp.height * 0.5,
-        colors: [withAlpha(gearPrimary, edgeA), withAlpha(gearSecondary, edgeA * 0.35), withAlpha(gearPrimary, 0.0)],
-        locations: [0.0, 0.42, 1.0]
-    )
-
-    // Top & Bottom subtle mode horizon bars (anchors color identity around entire bezel frame)
-    let barA = isSportMode ? 0.58 : (gearMode == 2 ? 0.38 : (gearMode == 1 ? 0.34 : 0.14))
-    canvas.fillLinearGradient(
-        rect: DashRect(x: 0.0, y: 0.0, width: sp.width, height: mLine(m, isSportMode ? 4.0 : 2.6)),
-        x1: 0.0, y1: 0.0, x2: sp.width, y2: 0.0,
-        colors: [withAlpha(gearPrimary, 0.0), withAlpha(gearPrimary, barA), withAlpha(gearHighlight, barA * 1.1), withAlpha(gearPrimary, barA), withAlpha(gearPrimary, 0.0)],
-        locations: [0.0, 0.25, 0.5, 0.75, 1.0]
-    )
-    canvas.fillLinearGradient(
-        rect: DashRect(x: 0.0, y: sp.height - mLine(m, isSportMode ? 4.0 : 2.6), width: sp.width, height: mLine(m, isSportMode ? 4.0 : 2.6)),
-        x1: 0.0, y1: 0.0, x2: sp.width, y2: 0.0,
-        colors: [withAlpha(gearPrimary, 0.0), withAlpha(gearPrimary, barA), withAlpha(gearHighlight, barA * 1.1), withAlpha(gearPrimary, barA), withAlpha(gearPrimary, 0.0)],
-        locations: [0.0, 0.25, 0.5, 0.75, 1.0]
-    )
-
-    // 6. FULL-SCREEN CINEMATIC SHIFT CHOREOGRAPHY (Under Text — Zero Readability Loss!)
-    if isShiftAnim {
-        drawLzsFullScreenShiftFX(
-            canvas: canvas,
-            sp: sp,
-            m: m,
-            dialCx: dialCx,
-            dialCy: dialCy,
-            dialR: dialR,
-            gearMode: gearMode,
-            primary: gearPrimary,
-            secondary: gearSecondary,
-            highlight: gearHighlight,
-            elapsedSec: shiftElapsed
-        )
-    }
-
-    if nitroMix > 0.01 {
-        drawLzsNitroUnderlay(
-            canvas: canvas, sp: sp, m: m,
-            dialCx: dialCx, dialCy: dialCy, dialR: dialR,
-            mix: nitroMix, phase: ctx.fx.ambientPhase,
-            primary: nitroPrimary, secondary: nitroSecondary
-        )
-    }
-
-    // 7. Clipped HUD & Telemetry Layers
     canvas.save()
+    canvas.setFontDesign(design: DashFontDesign.mecha)
     canvas.clipOutKeepouts()
 
-    // 7A. Bold Dual-Rail Wing Guides + Full-Width Mode Slashes
-    if awakeGuides > 0.02 {
-        drawLzsWingGuides(
-            canvas: canvas, work: work, m: m,
-            dialCx: dialCx, dialCy: dialCy, dialR: dialR,
-            awakeEase: awakeGuides, navEase: navEase,
-            gearMode: gearMode, gearColor: gearPrimary, gearHighlight: gearHighlight,
-            isShiftAnim: isShiftAnim, shiftElapsed: shiftElapsed,
-            nitroMix: nitroMix, nitroPrimary: nitroPrimary
-        )
-    }
-
-    // 7B. Optional Amap Navigation Viewport
+    // Navigation viewport if active
     if navEase > 0.01 {
         let navPlacement = SlotPlacement(rect: customNavRect, alpha: navEase, scale: 1.0)
         drawNavViewportWidget(
             canvas: canvas, slot: navPlacement,
             slideOffsetX: stage.navSlideOffsetX,
-            ctx: ctx, pal: lzsPalette,
+            ctx: ctx, pal: zgPalette,
             frameStyle: NavFrameStyle.seamlessVignette
         )
     }
 
-    // 7C. Left Telemetry Wing
-    let leftWingAlpha = awakeLeft * (1.0 - navEase)
-    if leftWingAlpha > 0.02 {
-        drawLzsLeftWing(
-            canvas: canvas, work: work, m: m, ctx: ctx,
-            dialCx: dialCx, dialCy: dialCy, dialR: dialR,
-            alpha: leftWingAlpha, phase: awakeMix,
-            gearMode: gearMode, gearColor: gearPrimary, gearHighlight: gearHighlight,
-            tpmsReserveH: tpmsReserveH
-        )
-    }
-
-    // 7D. Right Telemetry Wing (Clock + Relocated TRIP + Output W + Bus A + PK/MAX)
-    if awakeRight > 0.02 {
-        drawLzsRightWing(
-            canvas: canvas, work: work, m: m, ctx: ctx,
-            dialCx: dialCx, dialCy: dialCy, dialR: dialR,
-            awakeEase: awakeRight, phase: awakeMix, navEase: navEase,
-            hasPower: hasPower, smoothWatts: smoothWatts, smoothG: smoothG,
-            accent: accentColor, gearColor: gearPrimary, gearHighlight: gearHighlight,
-            tpmsReserveH: tpmsReserveH
-        )
-    }
-
-    // 7E. Central Lexus LFA Sliding Mechanical Bezel, Full-Scale Calibration Sweep & 6 O'Clock Mode Keystone
     let peakPowerW = dMax(s.peakPowerWatts, powerFX.holdWatts)
-    drawLzsCentralDial(
-        canvas: canvas, m: m, ctx: ctx,
-        cx: dialCx, cy: dialCy, r: dialR,
-        hasPower: hasPower, smoothWatts: smoothWatts, smoothG: smoothG,
-        peakPowerW: peakPowerW, needleDeg: needleDeg,
-        gearMode: gearMode, gearPrimary: gearPrimary, gearSecondary: gearSecondary,
-        gearHighlight: gearHighlight, accent: accentColor, redlineRatio: redlineRatio,
-        awakeEase: awakeDial, isShiftAnim: isShiftAnim, isSportShiftAnim: isSportShiftAnim,
-        shiftElapsed: shiftElapsed, shiftPulse: shiftPulse,
-        nitroMix: nitroMix, nitroPrimary: nitroPrimary, idleBreath: idleBreath
-    )
 
-    // 7F. Priority TPMS Footer
+    if isSportCinema {
+        // 3-Act Pure-Mechanical Typography Cinema (0.00s .. 1.20s): Implode -> ZEEHO -> Laser Cut -> ZEEHO SPORT -> Split-Armor Dial
+        drawZgSportCinema(
+            canvas: canvas, work: work, sp: sp, m: m, ctx: ctx,
+            dialCx: dialCx, dialCy: dialCy, dialR: dialR,
+            navEase: navEase, hasPower: hasPower, smoothWatts: smoothWatts,
+            smoothG: smoothG, peakPowerW: peakPowerW, needleDeg: needleDeg,
+            livePowerColor: livePowerColor, elapsed: shiftElapsed, tpmsReserveH: tpmsReserveH
+        )
+    } else {
+        let normalScale = isNormalShift ? dLerp(0.94, 1.0, smoothstep(dClamp(shiftElapsed / 0.42, 0.0, 1.0))) : 1.0
+        let wingAlpha = isNormalShift ? smoothstep(dClamp(shiftElapsed / 0.36, 0.0, 1.0)) : 1.0
+
+        drawZgCleanWings(
+            canvas: canvas, work: work, m: m, ctx: ctx,
+            dialCx: dialCx, dialCy: dialCy, dialR: dialR,
+            mode: mode, modeAccent: modeAccent, livePowerColor: livePowerColor,
+            hasPower: hasPower, smoothWatts: smoothWatts, smoothG: smoothG,
+            navEase: navEase, alpha: wingAlpha, slideIn: wingAlpha, tpmsReserveH: tpmsReserveH
+        )
+
+        if isSport {
+            drawZgSportCircularArmorDial(
+                canvas: canvas, m: m, ctx: ctx,
+                cx: dialCx, cy: dialCy, r: dialR,
+                hasPower: hasPower, smoothWatts: smoothWatts, smoothG: smoothG,
+                peakPowerW: peakPowerW, needleDeg: needleDeg,
+                livePowerColor: livePowerColor, unfoldT: 1.0
+            )
+        } else {
+            drawZgEcoStreetCircularDial(
+                canvas: canvas, m: m, ctx: ctx,
+                cx: dialCx, cy: dialCy, r: dialR * normalScale,
+                mode: mode, modeAccent: modeAccent,
+                hasPower: hasPower, smoothWatts: smoothWatts, smoothG: smoothG,
+                peakPowerW: peakPowerW, needleDeg: needleDeg,
+                livePowerColor: livePowerColor, alpha: 1.0
+            )
+        }
+    }
+
     if hasTPMS {
         let tpW = dMin(work.width - mWx(m, 32.0), mWx(m, 440.0))
         let tpRect = DashRect(
@@ -453,888 +289,195 @@ public func drawLfaZeehoSportTheme(
             y: work.maxY - mHy(m, 25.0),
             width: tpW, height: mHy(m, 24.0)
         )
-        drawTirePressureWidget(canvas: canvas, rect: tpRect, ctx: ctx, pal: lzsPalette, showFrame: false)
+        drawTirePressureWidget(canvas: canvas, rect: tpRect, ctx: ctx, pal: zgPalette, showFrame: false)
     }
 
     canvas.restore()
 }
 
-// MARK: - Full-Screen Cinematic Mode-Switch FX (Big Curtain Wipe + Shockwaves + Sport Hyper-Warp)
+// MARK: - 3-Act Pure-Mechanical Cinema (Implode -> ZEEHO -> Laser Cut -> ZEEHO SPORT -> Split-Armor Unfold)
 
-private func drawLzsFullScreenShiftFX(
-    canvas: DashCanvas,
-    sp: DashScreenProfile,
-    m: DashScaleMetrics,
-    dialCx: Double,
-    dialCy: Double,
-    dialR: Double,
-    gearMode: Int,
-    primary: DashColor,
-    secondary: DashColor,
-    highlight: DashColor,
-    elapsedSec: Double
-) {
-    let isSport = gearMode == 3
-
-    // 1. Stage 1 (0.00s .. 0.44s): FULL-SCREEN HORIZONTAL ENERGY CURTAIN WIPE (Center -> Left/Right Edges!)
-    if elapsedSec < 0.46 {
-        let wt = smoothstep(dClamp(elapsedSec / 0.44, 0.0, 1.0))
-        let fade = (1.0 - wt) * (1.0 - wt * 0.35)
-        let halfSpan = dMax(dialCx, sp.width - dialCx) * 1.08
-        let frontX = halfSpan * wt
-        let trailW = sp.width * (isSport ? 0.24 : 0.17)
-
-        // Leftward sweeping curtain
-        let lx = dialCx - frontX
-        canvas.fillLinearGradient(
-            rect: DashRect(x: lx, y: 0.0, width: trailW, height: sp.height),
-            x1: lx, y1: sp.height * 0.5, x2: lx + trailW, y2: sp.height * 0.5,
-            colors: [withAlpha(highlight, (isSport ? 0.55 : 0.38) * fade), withAlpha(primary, (isSport ? 0.34 : 0.22) * fade), withAlpha(primary, 0.0)],
-            locations: [0.0, 0.25, 1.0]
-        )
-        // Rightward sweeping curtain
-        let rx = dialCx + frontX - trailW
-        canvas.fillLinearGradient(
-            rect: DashRect(x: rx, y: 0.0, width: trailW, height: sp.height),
-            x1: rx + trailW, y1: sp.height * 0.5, x2: rx, y2: sp.height * 0.5,
-            colors: [withAlpha(highlight, (isSport ? 0.55 : 0.38) * fade), withAlpha(primary, (isSport ? 0.34 : 0.22) * fade), withAlpha(primary, 0.0)],
-            locations: [0.0, 0.25, 1.0]
-        )
-    }
-
-    // 2. Stage 1B (0.00s .. 0.36s): Central Ignition Bloom (Full-screen crimson flash on ZEEHO Sport!)
-    if elapsedSec < 0.38 {
-        let ft = dClamp(elapsedSec / 0.38, 0.0, 1.0)
-        let fa = (1.0 - ft) * (1.0 - ft) * (isSport ? 0.56 : 0.32)
-        canvas.drawRadialGlow(
-            cx: dialCx, cy: dialCy,
-            radius: dMax(sp.width, sp.height) * (isSport ? (0.45 + 0.45 * ft) : (0.32 + 0.28 * ft)),
-            innerColor: withAlpha(highlight, fa),
-            outerColor: withAlpha(primary, 0.0)
-        )
-    }
-
-    // 3. Stage 2 (0.02s .. 1.05s): Expanding Full-Screen Shockwave Rings (2 rings for Eco/Street, 3 MASSIVE rings for ZEEHO Sport!)
-    let ringCount = isSport ? 3 : 2
-    for idx in 0..<ringCount {
-        let startAt = 0.02 + toDouble(idx) * 0.12
-        let dur = isSport ? 0.82 : 0.64
-        if elapsedSec >= startAt && elapsedSec <= startAt + dur {
-            let rt = smoothstep(dClamp((elapsedSec - startAt) / dur, 0.0, 1.0))
-            let maxExpand = isSport ? 1.55 : 0.92
-            let wr = dialR * (1.00 + rt * maxExpand)
-            let wa = (1.0 - rt) * (1.0 - rt) * (idx == 0 ? 0.85 : (idx == 1 ? 0.62 : 0.45))
-            let col = idx == 0 ? withAlpha(highlight, wa) : withAlpha(primary, wa)
-            canvas.drawArc(
-                cx: dialCx, cy: dialCy, radius: wr,
-                startDeg: 0.0, endDeg: 360.0,
-                color: col,
-                lineWidth: mLine(m, (isSport ? 4.4 : 3.2) * (1.0 - rt * 0.5)),
-                cap: DashLineCap.butt
-            )
-        }
-    }
-
-    // 4. Stage 3 (ZEEHO Sport Exclusive): 36 Full-Screen Hyper-Warp Comet Streaks + Slamming Crimson Side Blades!
-    if isSport {
-        if elapsedSec >= 0.03 && elapsedSec < 1.02 {
-            let st = dClamp((elapsedSec - 0.03) / 0.99, 0.0, 1.0)
-            let fade = (1.0 - st) * dMin(1.0, st * 6.0)
-            let maxSpan = dMax(sp.width, sp.height) * 0.78
-            for i in 0..<36 {
-                let h1 = hashUnit(i, 23)
-                let h2 = hashUnit(i, 61)
-                let deg = toDouble(i) * 10.0 + (h1 - 0.5) * 4.0
-                let rStart = dialR * 1.04 + st * (maxSpan - dialR) * (0.58 + h2 * 0.42)
-                let len = dialR * (0.28 + h2 * 0.40) * (1.0 - st * 0.35)
-                let rEnd = rStart + len
-                let xm = lzsAngleX(dialCx, rStart + len * 0.55, deg)
-                let ym = lzsAngleY(dialCy, rStart + len * 0.55, deg)
-                canvas.drawLine(
-                    x1: lzsAngleX(dialCx, rStart, deg), y1: lzsAngleY(dialCy, rStart, deg),
-                    x2: xm, y2: ym,
-                    color: withAlpha(secondary, 0.42 * fade),
-                    width: mLine(m, 1.8), cap: DashLineCap.round
-                )
-                canvas.drawLine(
-                    x1: xm, y1: ym,
-                    x2: lzsAngleX(dialCx, rEnd, deg), y2: lzsAngleY(dialCy, rEnd, deg),
-                    color: withAlpha(highlight, 0.78 * fade),
-                    width: mLine(m, 2.8), cap: DashLineCap.round
-                )
-            }
-        }
-
-        // Slamming Crimson F-Sport Side-Blades at left/right borders (0.04s .. 0.90s)
-        if elapsedSec >= 0.04 && elapsedSec < 0.96 {
-            let bt = dClamp((elapsedSec - 0.04) / 0.92, 0.0, 1.0)
-            let inT = smoothstep(dClamp(bt / 0.24, 0.0, 1.0))
-            let outA = bt > 0.48 ? dClamp(1.0 - (bt - 0.48) / 0.44, 0.0, 1.0) : 1.0
-            let bladeW = mWx(m, 22.0) * inT
-            let skew = mWx(m, 16.0)
-
-            let leftBlade = DashPath()
-            leftBlade.moveTo(0.0, sp.height * 0.14)
-            leftBlade.lineTo(bladeW + skew, sp.height * 0.24)
-            leftBlade.lineTo(bladeW, sp.height * 0.76)
-            leftBlade.lineTo(0.0, sp.height * 0.86)
-            leftBlade.close()
-            canvas.fillPath(path: leftBlade, color: rgba(255.0, 24.0, 56.0, 0.48 * outA))
-
-            let rightBlade = DashPath()
-            rightBlade.moveTo(sp.width, sp.height * 0.14)
-            rightBlade.lineTo(sp.width - bladeW - skew, sp.height * 0.24)
-            rightBlade.lineTo(sp.width - bladeW, sp.height * 0.76)
-            rightBlade.lineTo(sp.width, sp.height * 0.86)
-            rightBlade.close()
-            canvas.fillPath(path: rightBlade, color: rgba(255.0, 24.0, 56.0, 0.48 * outA))
-        }
-    }
-}
-
-// MARK: - Under-Text Nitro Layer
-
-private func drawLzsNitroUnderlay(
-    canvas: DashCanvas,
-    sp: DashScreenProfile,
-    m: DashScaleMetrics,
-    dialCx: Double,
-    dialCy: Double,
-    dialR: Double,
-    mix: Double,
-    phase: Double,
-    primary: DashColor,
-    secondary: DashColor
-) {
-    let edgeW = sp.width * 0.24
-    let edgeColorsL: [DashColor] = [
-        withAlpha(primary, 0.44 * mix),
-        withAlpha(secondary, 0.20 * mix),
-        withAlpha(primary, 0.06 * mix),
-        withAlpha(primary, 0.0)
-    ]
-    let edgeLocs: [Double] = [0.0, 0.28, 0.62, 1.0]
-    canvas.fillLinearGradient(
-        rect: DashRect(x: 0.0, y: 0.0, width: edgeW, height: sp.height),
-        x1: 0.0, y1: sp.height * 0.5, x2: edgeW, y2: sp.height * 0.5,
-        colors: edgeColorsL, locations: edgeLocs
-    )
-    canvas.fillLinearGradient(
-        rect: DashRect(x: sp.width - edgeW, y: 0.0, width: edgeW, height: sp.height),
-        x1: sp.width, y1: sp.height * 0.5, x2: sp.width - edgeW, y2: sp.height * 0.5,
-        colors: edgeColorsL, locations: edgeLocs
-    )
-}
-
-// MARK: - Bold Dual-Rail Wing Guides + Full-Width Shift Laser Slashes
-
-private func drawLzsWingGuides(
+private func drawZgSportCinema(
     canvas: DashCanvas,
     work: DashRect,
+    sp: DashScreenProfile,
     m: DashScaleMetrics,
+    ctx: DashThemeContext,
     dialCx: Double,
     dialCy: Double,
     dialR: Double,
-    awakeEase: Double,
     navEase: Double,
-    gearMode: Int,
-    gearColor: DashColor,
-    gearHighlight: DashColor,
-    isShiftAnim: Bool,
-    shiftElapsed: Double,
-    nitroMix: Double,
-    nitroPrimary: DashColor
-) {
-    let isSport = gearMode == 3
-    let railColor = nitroMix > 0.05 ? mixColor(gearColor, nitroPrimary, nitroMix * 0.75) : gearColor
-    let lineH = mLine(m, isSport ? 2.6 : 2.0)
-    let topY = dialCy - dialR * 0.42
-    let botY = dialCy + dialR * 0.54
-
-    let hasBolt = isShiftAnim && shiftElapsed >= 0.06 && shiftElapsed <= 0.84
-    let boltT = hasBolt ? smoothstep(dClamp((shiftElapsed - 0.06) / 0.72, 0.0, 1.0)) : 0.0
-    let boltAlpha = hasBolt ? (1.0 - boltT) * dMin(1.0, boltT * 6.0) : 0.0
-
-    let leftAlpha = awakeEase * (1.0 - navEase) * (isSport ? 0.76 : 0.58)
-    if leftAlpha > 0.01 {
-        let lxEnd = dialCx - dialR * 1.09
-        let lxStart = work.minX + mWx(m, 18.0)
-        if lxEnd > lxStart + 24.0 {
-            let span = lxEnd - lxStart
-            canvas.fillLinearGradient(
-                rect: DashRect(x: lxStart, y: topY, width: span, height: lineH),
-                x1: lxStart, y1: topY, x2: lxEnd, y2: topY,
-                colors: [withAlpha(railColor, 0.05), withAlpha(railColor, leftAlpha * 0.88), withAlpha(gearHighlight, leftAlpha)],
-                locations: [0.0, 0.62, 1.0]
-            )
-            canvas.fillLinearGradient(
-                rect: DashRect(x: lxStart, y: botY, width: span, height: lineH),
-                x1: lxStart, y1: botY, x2: lxEnd, y2: botY,
-                colors: [withAlpha(railColor, 0.05), withAlpha(railColor, leftAlpha * 0.72), withAlpha(gearHighlight, leftAlpha)],
-                locations: [0.0, 0.62, 1.0]
-            )
-            if boltAlpha > 0.02 {
-                let bx = lxEnd - span * boltT
-                let bw = dMin(span * 0.55, mWx(m, isSport ? 118.0 : 86.0))
-                canvas.drawLine(
-                    x1: dMax(lxStart, bx - bw), y1: topY, x2: dMin(lxEnd, bx), y2: topY,
-                    color: withAlpha(gearHighlight, boltAlpha),
-                    width: mLine(m, isSport ? 5.2 : 3.8), cap: DashLineCap.round
-                )
-                canvas.drawLine(
-                    x1: dMax(lxStart, bx - bw), y1: botY, x2: dMin(lxEnd, bx), y2: botY,
-                    color: withAlpha(gearHighlight, boltAlpha * 0.94),
-                    width: mLine(m, isSport ? 4.8 : 3.4), cap: DashLineCap.round
-                )
-            }
-        }
-    }
-
-    let rightAlpha = awakeEase * (isSport ? 0.78 : 0.60)
-    let rxStart = dialCx + dialR * 1.09
-    let rxEnd = work.maxX - mWx(m, 18.0)
-    if rxEnd > rxStart + 24.0 {
-        let span = rxEnd - rxStart
-        canvas.fillLinearGradient(
-            rect: DashRect(x: rxStart, y: topY, width: span, height: lineH),
-            x1: rxStart, y1: topY, x2: rxEnd, y2: topY,
-            colors: [withAlpha(gearHighlight, rightAlpha), withAlpha(railColor, rightAlpha * 0.88), withAlpha(railColor, 0.05)],
-            locations: [0.0, 0.38, 1.0]
-        )
-        canvas.fillLinearGradient(
-            rect: DashRect(x: rxStart, y: botY, width: span, height: lineH),
-            x1: rxStart, y1: botY, x2: rxEnd, y2: botY,
-            colors: [withAlpha(gearHighlight, rightAlpha), withAlpha(railColor, rightAlpha * 0.72), withAlpha(railColor, 0.05)],
-            locations: [0.0, 0.38, 1.0]
-        )
-        if boltAlpha > 0.02 {
-            let bx = rxStart + span * boltT
-            let bw = dMin(span * 0.55, mWx(m, isSport ? 118.0 : 86.0))
-            canvas.drawLine(
-                x1: dMax(rxStart, bx - bw), y1: topY, x2: dMin(rxEnd, bx), y2: topY,
-                color: withAlpha(gearHighlight, boltAlpha),
-                width: mLine(m, isSport ? 5.2 : 3.8), cap: DashLineCap.round
-            )
-            canvas.drawLine(
-                x1: dMax(rxStart, bx - bw), y1: botY, x2: dMin(rxEnd, bx), y2: botY,
-                color: withAlpha(gearHighlight, boltAlpha * 0.94),
-                width: mLine(m, isSport ? 4.8 : 3.4), cap: DashLineCap.round
-            )
-        }
-    }
-}
-
-// MARK: - Central Lexus LFA Sliding Mechanical Bezel, Full-Scale Calibration Sweep & 6 O'Clock Keystone
-
-private func drawLzsCentralDial(
-    canvas: DashCanvas,
-    m: DashScaleMetrics,
-    ctx: DashThemeContext,
-    cx: Double,
-    cy: Double,
-    r: Double,
     hasPower: Bool,
     smoothWatts: Double,
     smoothG: Double,
     peakPowerW: Double,
     needleDeg: Double,
-    gearMode: Int,
-    gearPrimary: DashColor,
-    gearSecondary: DashColor,
-    gearHighlight: DashColor,
-    accent: DashColor,
-    redlineRatio: Double,
-    awakeEase: Double,
-    isShiftAnim: Bool,
-    isSportShiftAnim: Bool,
-    shiftElapsed: Double,
-    shiftPulse: Double,
-    nitroMix: Double,
-    nitroPrimary: DashColor,
-    idleBreath: Double
+    livePowerColor: DashColor,
+    elapsed: Double,
+    tpmsReserveH: Double
 ) {
-    let s = ctx.s
-    let isSportMode = gearMode == 3
-
-    // 1. Outer Mechanical Sliding Ears (Dramatic outward slam -> clamp-in on EVERY shift!)
-    let earKick = isShiftAnim
-        ? (isSportMode ? 0.14 : 0.09) * (1.0 - smoothstep(dClamp(shiftElapsed / 0.36, 0.0, 1.0)))
-        : 0.0
-    let earR = r * (1.068 + earKick)
-    let earColor = nitroMix > 0.05 ? mixColor(gearPrimary, nitroPrimary, nitroMix * 0.75) : gearPrimary
-    canvas.drawArc(
-        cx: cx, cy: cy, radius: earR,
-        startDeg: 150.0, endDeg: 210.0,
-        color: withAlpha(earColor, dMin(1.0, 0.72 + 0.28 * shiftPulse)),
-        lineWidth: mLine(m, isSportMode ? 4.2 : 3.2),
-        cap: DashLineCap.round
-    )
-    canvas.drawArc(
-        cx: cx, cy: cy, radius: earR,
-        startDeg: 330.0, endDeg: 390.0,
-        color: withAlpha(earColor, dMin(1.0, 0.72 + 0.28 * shiftPulse)),
-        lineWidth: mLine(m, isSportMode ? 4.2 : 3.2),
-        cap: DashLineCap.round
-    )
-
-    // Counter-Rotating Outer Halo Whip Arc on Mode Switch (0.02s .. 0.72s)
-    if isShiftAnim && shiftElapsed >= 0.02 && shiftElapsed <= 0.74 {
-        let wt = smoothstep(dClamp((shiftElapsed - 0.02) / 0.68, 0.0, 1.0))
-        let wa = (1.0 - wt) * dMin(1.0, wt * 5.0)
-        let whipEnd = 360.0 - wt * 360.0
-        canvas.drawArc(
-            cx: cx, cy: cy, radius: r * 1.035,
-            startDeg: whipEnd - 95.0, endDeg: whipEnd,
-            color: withAlpha(gearHighlight, 0.92 * wa),
-            lineWidth: mLine(m, isSportMode ? 4.6 : 3.4),
-            cap: DashLineCap.round
-        )
-    }
-
-    // 2. Mode-Tinted Deep Metallic Dial Well
-    canvas.fillCircle(cx: cx, cy: cy, radius: r * 0.98, color: rgba(6.0, 8.0, 12.0, 0.96))
-    let wellCenter: DashColor
-    if gearMode == 1 {
-        wellCenter = rgba(8.0, 38.0, 34.0, 0.95)
-    } else if gearMode == 2 {
-        wellCenter = rgba(42.0, 27.0, 7.0, 0.95)
-    } else if gearMode == 3 {
-        wellCenter = rgba(58.0, 8.0, 18.0, 0.96)
-    } else {
-        wellCenter = rgba(18.0, 23.0, 33.0, 0.95)
-    }
-    canvas.drawRadialGradient(
-        cx: cx, cy: cy, radius: r * 0.96,
-        colors: [wellCenter, rgba(8.0, 10.0, 15.0, 0.98), rgba(4.0, 5.0, 8.0, 1.0)],
-        locations: [0.0, 0.68, 1.0]
-    )
-
-    // 3. Mode-Anodized Brushed Titanium Bezel Ring
-    let bezelW = dMax(5.0, r * 0.050)
-    let bezelBase = mixColor(rgba(130.0, 142.0, 160.0), gearPrimary, isSportMode ? 0.34 : 0.24)
-    let bezelSpec = mixColor(rgba(238.0, 244.0, 252.0), gearHighlight, 0.42)
-    canvas.drawArc(
-        cx: cx, cy: cy, radius: r + bezelW * 0.55,
-        startDeg: 0.0, endDeg: 360.0,
-        color: rgba(4.0, 5.0, 8.0, 0.95),
-        lineWidth: mLine(m, 3.0), cap: DashLineCap.butt
-    )
-    canvas.drawArc(
-        cx: cx, cy: cy, radius: r,
-        startDeg: 0.0, endDeg: 360.0,
-        color: bezelBase,
-        lineWidth: bezelW, cap: DashLineCap.butt
-    )
-    canvas.drawArc(
-        cx: cx, cy: cy, radius: r,
-        startDeg: 196.0, endDeg: 292.0,
-        color: withAlpha(bezelSpec, 0.90),
-        lineWidth: bezelW * 0.72, cap: DashLineCap.round
-    )
-    canvas.drawArc(
-        cx: cx, cy: cy, radius: r,
-        startDeg: 24.0, endDeg: 112.0,
-        color: withAlpha(bezelSpec, 0.62),
-        lineWidth: bezelW * 0.66, cap: DashLineCap.round
-    )
-    canvas.drawArc(
-        cx: cx, cy: cy, radius: r - bezelW * 0.52,
-        startDeg: 0.0, endDeg: 360.0,
-        color: withAlpha(gearPrimary, isSportMode ? (0.88 + 0.12 * idleBreath) : (0.68 + 0.28 * shiftPulse)),
-        lineWidth: mLine(m, isSportMode ? 3.4 : 2.6),
-        cap: DashLineCap.butt
-    )
-
-    // 4. Scale Track & Mode-Colored Luminous Sweep Arc
-    let trackR = r * 0.855
-    let trackW = dMax(8.5, r * 0.090)
-    let trackStartDeg = hasPower ? lzsRegenMinDeg : 135.0
-    let trackEndDeg = hasPower ? lzsMaxOutDeg : 405.0
-
-    canvas.drawArc(
-        cx: cx, cy: cy, radius: trackR,
-        startDeg: trackStartDeg, endDeg: trackEndDeg,
-        color: rgba(24.0, 30.0, 42.0, 0.82),
-        lineWidth: trackW, cap: DashLineCap.butt
-    )
-    // Regen outer rim
-    canvas.drawArc(
-        cx: cx, cy: cy, radius: trackR + trackW * 0.46,
-        startDeg: trackStartDeg, endDeg: lzsZeroDeg,
-        color: rgba(30.0, 232.0, 212.0, 0.85),
-        lineWidth: mLine(m, 2.6), cap: DashLineCap.butt
-    )
-    // Redline outer rim
-    let redStartDeg = hasPower ? lzsWattsToDeg(4400.0) : 326.25
-    canvas.drawArc(
-        cx: cx, cy: cy, radius: trackR + trackW * 0.46,
-        startDeg: redStartDeg, endDeg: trackEndDeg,
-        color: isSportMode ? rgba(255.0, 20.0, 54.0, 1.0) : rgba(255.0, 56.0, 68.0, 0.90),
-        lineWidth: mLine(m, isSportMode ? 3.8 : 2.8), cap: DashLineCap.butt
-    )
-
-    // Active Power / G Sweep Arc
-    if needleDeg > lzsZeroDeg + 0.8 {
-        let span = needleDeg - lzsZeroDeg
-        let steps = iClamp(roundInt(span / 5.0), 4, 48)
-        let stepDeg = span / toDouble(steps)
-        for i in 0..<steps {
-            let a0 = lzsZeroDeg + toDouble(i) * stepDeg
-            let a1 = a0 + stepDeg + 0.4
-            let midDeg = (a0 + a1) * 0.5
-            let segColor = hasPower ? lzsPowerColor(lzsDegToKW(midDeg) * 1000.0, gearMode) : gearPrimary
-            let tailFactor = 0.48 + 0.52 * (toDouble(i + 1) / toDouble(steps))
-            canvas.drawArc(
-                cx: cx, cy: cy, radius: trackR - trackW * 0.06,
-                startDeg: a0, endDeg: a1,
-                color: withAlpha(segColor, 0.54 * tailFactor),
-                lineWidth: trackW * 0.94, cap: DashLineCap.butt
+    if elapsed < 0.32 {
+        // Act 1 (0.00s .. 0.32s): Previous STREET dial collapses inward -> metallic "ZEEHO"
+        let p = smoothstep(dClamp(elapsed / 0.28, 0.0, 1.0))
+        let shrink = dLerp(1.0, 0.26, p * p)
+        let oldA = dClamp(1.0 - p * 1.25, 0.0, 1.0)
+        if oldA > 0.02 {
+            drawZgCleanWings(
+                canvas: canvas, work: work, m: m, ctx: ctx,
+                dialCx: dialCx, dialCy: dialCy, dialR: dialR,
+                mode: 2, modeAccent: zgModeAccent(2), livePowerColor: zgModePowerColor(smoothWatts, 2),
+                hasPower: hasPower, smoothWatts: smoothWatts, smoothG: smoothG,
+                navEase: navEase, alpha: oldA, slideIn: 1.0 - p, tpmsReserveH: tpmsReserveH
             )
-            canvas.drawArc(
-                cx: cx, cy: cy, radius: trackR + trackW * 0.28,
-                startDeg: a0, endDeg: a1,
-                color: withAlpha(lightenColor(segColor, 0.28), 0.96 * tailFactor),
-                lineWidth: mLine(m, 3.4), cap: DashLineCap.butt
+            drawZgEcoStreetCircularDial(
+                canvas: canvas, m: m, ctx: ctx,
+                cx: dialCx, cy: dialCy, r: dialR * shrink,
+                mode: 2, modeAccent: zgModeAccent(2),
+                hasPower: hasPower, smoothWatts: smoothWatts, smoothG: smoothG,
+                peakPowerW: peakPowerW, needleDeg: needleDeg,
+                livePowerColor: zgModePowerColor(smoothWatts, 2), alpha: oldA
             )
         }
-    } else if needleDeg < lzsZeroDeg - 0.8 {
-        let span = lzsZeroDeg - needleDeg
-        let steps = iClamp(roundInt(span / 4.5), 3, 14)
-        let stepDeg = span / toDouble(steps)
-        for i in 0..<steps {
-            let a1 = lzsZeroDeg - toDouble(i) * stepDeg
-            let a0 = a1 - stepDeg - 0.4
-            let tailFactor = 0.45 + 0.55 * (toDouble(i + 1) / toDouble(steps))
-            let regenCol = rgba(32.0, 232.0, 212.0)
-            canvas.drawArc(
-                cx: cx, cy: cy, radius: trackR - trackW * 0.06,
-                startDeg: a0, endDeg: a1,
-                color: withAlpha(regenCol, 0.48 * tailFactor),
-                lineWidth: trackW * 0.92, cap: DashLineCap.butt
-            )
-            canvas.drawArc(
-                cx: cx, cy: cy, radius: trackR + trackW * 0.28,
-                startDeg: a0, endDeg: a1,
-                color: withAlpha(lightenColor(regenCol, 0.28), 0.94 * tailFactor),
-                lineWidth: mLine(m, 3.2), cap: DashLineCap.butt
-            )
-        }
-    }
 
-    // FULL 270-DEGREE TACH CALIBRATION PLASMA SWEEP ON EVERY MODE SWITCH (0.03s .. 0.78s)!
-    if isShiftAnim && shiftElapsed >= 0.03 && shiftElapsed <= 0.80 {
-        let st = smoothstep(dClamp((shiftElapsed - 0.03) / 0.64, 0.0, 1.0))
-        let fade = shiftElapsed > 0.56 ? dClamp(1.0 - (shiftElapsed - 0.56) / 0.24, 0.0, 1.0) : 1.0
-        let headDeg = lzsRegenMinDeg + 270.0 * st
-        let trailSpan = isSportMode ? 96.0 : 68.0
-        let trailDeg = dMax(lzsRegenMinDeg, headDeg - trailSpan)
-        canvas.drawArc(
-            cx: cx, cy: cy, radius: trackR,
-            startDeg: trailDeg, endDeg: headDeg,
-            color: withAlpha(gearPrimary, (isSportMode ? 0.82 : 0.64) * fade),
-            lineWidth: trackW * (isSportMode ? 1.38 : 1.18), cap: DashLineCap.round
-        )
-        canvas.drawArc(
-            cx: cx, cy: cy, radius: trackR + trackW * 0.14,
-            startDeg: dMax(lzsRegenMinDeg, headDeg - 32.0), endDeg: headDeg,
-            color: rgba(255.0, 250.0, 252.0, 0.96 * fade),
-            lineWidth: mLine(m, isSportMode ? 4.4 : 3.4), cap: DashLineCap.round
-        )
-    }
-
-    // 5. Mode-Colored Scale Ticks & Numbers
-    let outerTickR = trackR + trackW * 0.48
-    let minorInnerR = trackR - trackW * 0.16
-    let majorInnerR = trackR - trackW * 0.56
-    let labelR = r * 0.695
-    let labelPt = dClamp(r * 0.096, 11.5, 20.0)
-
-    if hasPower {
-        for ri in 0..<3 {
-            let stepIdx = ri + 1
-            let rd = lzsWattsToDeg(-toDouble(stepIdx) * 500.0)
-            let isEnd = stepIdx == 3
+        // 16 sharp converging mechanical hairline vectors (zero fog!)
+        let lAlpha = dSin(dClamp(elapsed / 0.32, 0.0, 1.0) * 3.14159265)
+        for i in 0..<16 {
+            let deg = toDouble(i) * 22.5
+            let r0 = dLerp(dialR * 2.4, dialR * 0.22, p)
+            let r1 = dMax(0.0, r0 - dialR * 0.55)
             canvas.drawLine(
-                x1: lzsAngleX(cx, isEnd ? majorInnerR : minorInnerR, rd),
-                y1: lzsAngleY(cy, isEnd ? majorInnerR : minorInnerR, rd),
-                x2: lzsAngleX(cx, outerTickR, rd),
-                y2: lzsAngleY(cy, outerTickR, rd),
-                color: rgba(46.0, 238.0, 218.0, isEnd ? 0.95 : 0.65),
-                width: mLine(m, isEnd ? 2.4 : 1.5), cap: DashLineCap.butt
+                x1: zgAngleX(dialCx, r0, deg), y1: zgAngleY(dialCy, r0, deg),
+                x2: zgAngleX(dialCx, r1, deg), y2: zgAngleY(dialCy, r1, deg),
+                color: rgba(255.0, 176.0, 24.0, 0.58 * lAlpha),
+                width: mLine(m, 1.5), cap: DashLineCap.butt
             )
         }
-        canvas.drawText(
-            text: "-1.5",
-            x: lzsAngleX(cx, labelR * 1.03, lzsRegenMinDeg + 4.0),
-            y: lzsAngleY(cy, labelR * 1.03, lzsRegenMinDeg + 4.0) + labelPt * 0.34,
-            size: labelPt * 0.82, weight: DashFontWeight.bold,
-            color: rgba(56.0, 240.0, 222.0), align: DashTextAlign.center, monoDigits: true
+
+        if elapsed > 0.12 {
+            let zt = smoothstep(dClamp((elapsed - 0.12) / 0.18, 0.0, 1.0))
+            drawZgZeehoSportWordmark(canvas: canvas, m: m, cx: dialCx, cy: dialCy, scale: dLerp(1.85, 1.50, zt), sportReveal: 0.0, alpha: zt)
+        }
+    } else if elapsed < 0.78 {
+        // Act 2 (0.32s .. 0.78s): Crimson horizontal laser cut -> ZEEHO morphs into ZEEHO SPORT
+        let p = dClamp((elapsed - 0.32) / 0.46, 0.0, 1.0)
+        if p < 0.46 {
+            let lt = p / 0.46
+            let lw = sp.width * smoothstep(lt)
+            canvas.drawLine(
+                x1: dialCx - lw * 0.5, y1: dialCy, x2: dialCx + lw * 0.5, y2: dialCy,
+                color: rgba(255.0, 30.0, 60.0, (1.0 - lt) * 0.96),
+                width: mLine(m, 3.2), cap: DashLineCap.butt
+            )
+            canvas.drawLine(
+                x1: dialCx - lw * 0.35, y1: dialCy, x2: dialCx + lw * 0.35, y2: dialCy,
+                color: rgba(255.0, 255.0, 255.0, (1.0 - lt) * 0.92),
+                width: mLine(m, 1.2), cap: DashLineCap.butt
+            )
+        }
+
+        let sportReveal = smoothstep(dClamp(p / 0.52, 0.0, 1.0))
+        drawZgZeehoSportWordmark(canvas: canvas, m: m, cx: dialCx, cy: dialCy, scale: 1.50, sportReveal: sportReveal, alpha: 1.0)
+
+        if p > 0.40 {
+            let wt = (p - 0.40) / 0.60
+            canvas.drawArc(
+                cx: dialCx, cy: dialCy, radius: dialR * (0.24 + wt * 2.15),
+                startDeg: 0.0, endDeg: 360.0,
+                color: rgba(255.0, 30.0, 60.0, (1.0 - wt) * 0.85),
+                lineWidth: mLine(m, 2.4), cap: DashLineCap.butt
+            )
+        }
+    } else {
+        // Act 3 (0.78s .. 1.20s): 4-Piece Split-Armor Circular Sport Dial rotates & locks open!
+        let p = smoothstep(dClamp((elapsed - 0.78) / 0.40, 0.0, 1.0))
+        drawZgCleanWings(
+            canvas: canvas, work: work, m: m, ctx: ctx,
+            dialCx: dialCx, dialCy: dialCy, dialR: dialR,
+            mode: 3, modeAccent: zgModeAccent(3), livePowerColor: livePowerColor,
+            hasPower: hasPower, smoothWatts: smoothWatts, smoothG: smoothG,
+            navEase: navEase, alpha: p, slideIn: p, tpmsReserveH: tpmsReserveH
         )
-        for step in 0..<37 {
-            let kwVal = toDouble(step) * 0.2
-            let deg = lzsWattsToDeg(kwVal * 1000.0)
-            let isMajor = step % 5 == 0
-            let isLongTick = isMajor || step == 36
-            let isMid = step % 5 == 2
-            let inRed = kwVal >= 4.4
-            let tickCol: DashColor
-            if step == 0 {
-                tickCol = withAlpha(gearHighlight, 0.98)
-            } else if inRed || (isSportMode && kwVal >= 3.0) {
-                tickCol = withAlpha(isSportMode ? gearPrimary : rgba(255.0, 72.0, 84.0), isLongTick ? 0.98 : 0.62)
-            } else {
-                tickCol = withAlpha(mixColor(rgba(226.0, 236.0, 248.0), gearHighlight, 0.45), isMajor ? 0.96 : (isMid ? 0.48 : 0.28))
-            }
-            let rIn = isLongTick ? majorInnerR : minorInnerR
-            canvas.drawLine(
-                x1: lzsAngleX(cx, rIn, deg), y1: lzsAngleY(cy, rIn, deg),
-                x2: lzsAngleX(cx, outerTickR, deg), y2: lzsAngleY(cy, outerTickR, deg),
-                color: tickCol, width: mLine(m, isLongTick ? 2.6 : 1.4), cap: DashLineCap.butt
+        drawZgSportCircularArmorDial(
+            canvas: canvas, m: m, ctx: ctx,
+            cx: dialCx, cy: dialCy, r: dialR,
+            hasPower: hasPower, smoothWatts: smoothWatts, smoothG: smoothG,
+            peakPowerW: peakPowerW, needleDeg: needleDeg,
+            livePowerColor: livePowerColor, unfoldT: p
+        )
+        if p < 0.72 {
+            let gt = smoothstep(p / 0.72)
+            drawZgZeehoSportWordmark(
+                canvas: canvas, m: m,
+                cx: dialCx, cy: dLerp(dialCy, dialCy + dialR * 0.80, gt),
+                scale: dLerp(1.50, 0.72, gt), sportReveal: 1.0, alpha: 1.0 - gt
             )
-            if isMajor {
-                let numInt = step / 5
-                let isAccentNum = isSportMode ? (numInt >= 3) : (numInt >= 5)
-                let numCol = isAccentNum ? gearPrimary : (numInt == 0 ? gearHighlight : mixColor(lzsPalette.textPrimary, gearHighlight, 0.28))
-                let numGlow: DashColor? = isAccentNum ? withAlpha(gearPrimary, 0.55) : nil
-                canvas.drawText(
-                    text: "\(numInt)",
-                    x: lzsAngleX(cx, labelR, deg),
-                    y: lzsAngleY(cy, labelR, deg) + labelPt * 0.35,
-                    size: labelPt, weight: DashFontWeight.heavy,
-                    color: numCol, align: DashTextAlign.center, monoDigits: true, glowColor: numGlow
-                )
-            }
-        }
-    } else {
-        for gi in 0..<21 {
-            let deg = lzsZeroDeg + toDouble(gi) * 11.25
-            let isMajor = gi % 4 == 0
-            let gVal = toDouble(gi) * 0.05
-            let inRed = gVal >= 0.65
-            let tickCol = inRed ? rgba(255.0, 62.0, 76.0, isMajor ? 0.96 : 0.55) : withAlpha(gearHighlight, isMajor ? 0.92 : 0.32)
-            canvas.drawLine(
-                x1: lzsAngleX(cx, isMajor ? majorInnerR : minorInnerR, deg),
-                y1: lzsAngleY(cy, isMajor ? majorInnerR : minorInnerR, deg),
-                x2: lzsAngleX(cx, outerTickR, deg),
-                y2: lzsAngleY(cy, outerTickR, deg),
-                color: tickCol, width: mLine(m, isMajor ? 2.5 : 1.4), cap: DashLineCap.butt
-            )
-            if isMajor {
-                let lbl = gi == 0 ? "0" : fmt1(gVal)
-                canvas.drawText(
-                    text: lbl,
-                    x: lzsAngleX(cx, labelR, deg),
-                    y: lzsAngleY(cy, labelR, deg) + labelPt * 0.35,
-                    size: labelPt * 0.86, weight: DashFontWeight.bold,
-                    color: inRed ? rgba(255.0, 84.0, 92.0) : lzsPalette.textPrimary,
-                    align: DashTextAlign.center, monoDigits: true
-                )
-            }
         }
     }
-
-    // 6. Peak-Hold Marker & Blade Needle
-    if hasPower && peakPowerW > 220.0 {
-        let peakDeg = lzsWattsToDeg(peakPowerW)
-        drawLzsPeakMarker(canvas: canvas, cx: cx, cy: cy, outerR: outerTickR + mPx(m, 2.0), deg: peakDeg, size: dMax(6.0, r * 0.036), color: lzsPowerColor(peakPowerW, gearMode))
-    }
-    drawLzsBladeNeedle(canvas: canvas, m: m, cx: cx, cy: cy, outerR: trackR + trackW * 0.95, innerR: trackR - trackW * 1.15, deg: needleDeg, accent: accent)
-
-    // 7. Inner Precision Ring + DISTINCT MODE-COLORED INNER DIAL BACKLIGHT!
-    let innerR = r * 0.565
-    let innerFillA: Double
-    if isSportMode {
-        innerFillA = 0.40 + 0.10 * idleBreath + (isSportShiftAnim ? 0.24 * (1.0 - dClamp(shiftElapsed / 0.8, 0.0, 1.0)) : 0.0)
-    } else if gearMode == 2 {
-        innerFillA = 0.22 + 0.05 * idleBreath + 0.14 * shiftPulse
-    } else if gearMode == 1 {
-        innerFillA = 0.18 + 0.04 * idleBreath + 0.14 * shiftPulse
-    } else {
-        innerFillA = 0.08 + 0.16 * redlineRatio
-    }
-    canvas.drawRadialGradient(
-        cx: cx, cy: cy, radius: innerR,
-        colors: [
-            withAlpha(gearPrimary, innerFillA * 0.52),
-            withAlpha(gearSecondary, innerFillA * 0.34),
-            withAlpha(gearPrimary, innerFillA)
-        ],
-        locations: [0.0, 0.64, 1.0]
-    )
-
-    let innerRingCol = nitroMix > 0.05
-        ? withAlpha(nitroPrimary, 0.84)
-        : withAlpha(gearPrimary, isSportMode ? (0.92 + 0.08 * idleBreath) : (0.76 + 0.22 * shiftPulse))
-    canvas.drawArc(
-        cx: cx, cy: cy, radius: innerR,
-        startDeg: 0.0, endDeg: 360.0,
-        color: innerRingCol,
-        lineWidth: mLine(m, isSportMode ? 3.0 : 2.2),
-        cap: DashLineCap.butt
-    )
-    canvas.drawArc(
-        cx: cx, cy: cy, radius: innerR - mPx(m, 4.5),
-        startDeg: 210.0, endDeg: 330.0,
-        color: withAlpha(gearHighlight, isSportMode ? 0.78 : 0.48),
-        lineWidth: mLine(m, 1.8), cap: DashLineCap.round
-    )
-
-    // 8. Center Speed Readout + Top Mode Crest ("ECO · kW" / "STREET · kW" / "ZEEHO SPORT")
-    let powerLabelSize = dClamp(r * 0.084, 11.0, 16.5)
-    let powerLabelY = cy - innerR * 0.70
-    let kmhSize = dClamp(r * 0.10, 12.0, 21.0)
-    let kmhY = cy + innerR * 0.84
-    let speedText = dashboardSpeedText(s)
-    let digitCount = strLen(speedText)
-    let baseSpeedPt = digitCount >= 3 ? r * 0.53 : r * 0.80
-    let speedPt = dClamp(baseSpeedPt, mSp(m, 64.0), mSp(m, 165.0))
-    let speedCenterY = ((powerLabelY + powerLabelSize * 0.355) + (kmhY - kmhSize * 0.355) - speedPt * 0.015) * 0.5
-    let speedGlow: DashColor? = nitroMix > 0.05
-        ? withAlpha(nitroPrimary, 0.48 * nitroMix)
-        : withAlpha(gearPrimary, isSportMode ? 0.52 : (gearMode == 2 ? 0.26 : 0.22))
-
-    let topDialLabel: String
-    if gearMode == 3 {
-        topDialLabel = "ZEEHO SPORT"
-    } else if gearMode == 2 {
-        topDialLabel = "STREET · kW"
-    } else if gearMode == 1 {
-        topDialLabel = "ECO · kW"
-    } else if gearMode == -1 {
-        topDialLabel = "REVERSE"
-    } else {
-        topDialLabel = hasPower ? "POWER · kW" : "ACCEL · G"
-    }
-    canvas.drawText(
-        text: topDialLabel,
-        x: cx, y: powerLabelY,
-        size: powerLabelSize, weight: DashFontWeight.heavy,
-        color: gearHighlight, align: DashTextAlign.center,
-        kern: isSportMode ? 1.5 : 1.1,
-        glowColor: withAlpha(gearPrimary, isSportMode ? 0.75 : 0.42)
-    )
-
-    canvas.drawText(
-        text: speedText,
-        x: cx, y: speedCenterY,
-        size: speedPt, weight: DashFontWeight.heavy,
-        color: lzsPalette.textPrimary, align: DashTextAlign.center,
-        monoDigits: true, glowColor: speedGlow
-    )
-
-    canvas.drawText(
-        text: "km/h",
-        x: cx, y: kmhY,
-        size: kmhSize, weight: DashFontWeight.bold,
-        color: gearHighlight, align: DashTextAlign.center
-    )
-
-    // 9. 6 O'Clock Sculpted Mode Keystone ("ECO" / "STREET" / "ZEEHO Sport")
-    drawLzsSixOClockKeystone(
-        canvas: canvas, m: m,
-        cx: cx, cy: cy + r * 0.77, r: r,
-        gearMode: gearMode, gearPrimary: gearPrimary, gearHighlight: gearHighlight,
-        isShiftAnim: isShiftAnim, isSportShiftAnim: isSportShiftAnim,
-        shiftElapsed: shiftElapsed, shiftPulse: shiftPulse, idleBreath: idleBreath
-    )
 }
 
-// MARK: - 6 O'Clock Sculpted Mode Keystone (Eco / Street / ZEEHO Sport) with Overshoot Unfold & Dual Specular Glint
+// MARK: - ALL-CAPS Frameless "ZEEHO" -> "ZEEHO SPORT" Wordmark (Zero Box!)
 
-private func drawLzsSixOClockKeystone(
+private func drawZgZeehoSportWordmark(
     canvas: DashCanvas,
     m: DashScaleMetrics,
     cx: Double,
     cy: Double,
-    r: Double,
-    gearMode: Int,
-    gearPrimary: DashColor,
-    gearHighlight: DashColor,
-    isShiftAnim: Bool,
-    isSportShiftAnim: Bool,
-    shiftElapsed: Double,
-    shiftPulse: Double,
-    idleBreath: Double
+    scale: Double,
+    sportReveal: Double,
+    alpha: Double
 ) {
-    let isSportMode = gearMode == 3
-    let badgeH = dClamp(r * (isSportMode ? 0.162 : 0.150), 25.0, 36.0)
-    let targetW: Double
-    if isSportMode {
-        targetW = dClamp(r * 0.84, 148.0, 192.0)
-    } else if gearMode == 2 {
-        targetW = dClamp(r * 0.62, 108.0, 140.0)
-    } else {
-        targetW = dClamp(r * 0.54, 94.0, 124.0)
-    }
+    if alpha <= 0.01 { return }
+    let sr = smoothstep(dClamp(sportReveal, 0.0, 1.0))
+    let pt = mSp(m, 24.0) * scale
+    let shiftLeft = dLerp(0.0, -mWx(m, 56.0) * scale, sr)
 
-    // Overshoot bounce unfold on mode switch (25% -> 108% -> 100%)
-    var unfold = 1.0
-    if isShiftAnim && shiftElapsed < 0.50 {
-        let ut = smoothstep(dClamp((shiftElapsed - 0.04) / 0.36, 0.0, 1.0))
-        let bounce = dSin(ut * 3.14159265) * (isSportMode ? 0.12 : 0.07)
-        unfold = dLerp(0.26, 1.0, ut) + bounce
-    }
-    let w = targetW * unfold
-    let halfW = w * 0.5
-    let halfH = badgeH * 0.5
-    let skew = badgeH * 0.26
-
-    let body = DashPath()
-    body.moveTo(cx - halfW + skew, cy - halfH)
-    body.lineTo(cx + halfW + skew * 0.45, cy - halfH)
-    body.lineTo(cx + halfW - skew, cy + halfH)
-    body.lineTo(cx - halfW - skew * 0.45, cy + halfH)
-    body.close()
-
-    let fillCol: DashColor
-    if gearMode == 3 {
-        fillCol = rgba(32.0, 7.0, 14.0, 0.96)
-    } else if gearMode == 2 {
-        fillCol = rgba(28.0, 18.0, 5.0, 0.95)
-    } else if gearMode == 1 {
-        fillCol = rgba(5.0, 24.0, 22.0, 0.95)
-    } else {
-        fillCol = rgba(12.0, 16.0, 24.0, 0.92)
-    }
-    canvas.fillPath(path: body, color: fillCol)
-    canvas.strokePath(
-        path: body,
-        color: withAlpha(gearPrimary, dMin(1.0, 0.86 + 0.14 * idleBreath)),
-        lineWidth: mLine(m, isSportMode ? 2.4 : 1.9),
-        cap: DashLineCap.round, join: DashLineJoin.miter
-    )
-
-    // Left Solid Mode-Colored Angled Number Block ("1" / "2" / "3" / "R" / "N")
-    let blockW = badgeH * 0.96
-    let crest = DashPath()
-    crest.moveTo(cx - halfW + skew, cy - halfH)
-    crest.lineTo(cx - halfW + skew + blockW, cy - halfH)
-    crest.lineTo(cx - halfW + blockW - skew * 0.45, cy + halfH)
-    crest.lineTo(cx - halfW - skew * 0.45, cy + halfH)
-    crest.close()
-    canvas.fillPath(path: crest, color: withAlpha(gearPrimary, 0.96))
-
-    let numLabel: String
-    let modeLabel: String
-    if gearMode == 3 {
-        numLabel = "3"
-        modeLabel = "ZEEHO Sport"
-    } else if gearMode == 2 {
-        numLabel = "2"
-        modeLabel = "STREET"
-    } else if gearMode == 1 {
-        numLabel = "1"
-        modeLabel = "ECO"
-    } else if gearMode == -1 {
-        numLabel = "R"
-        modeLabel = "REV"
-    } else {
-        numLabel = "N"
-        modeLabel = "READY"
-    }
-
-    let numTextCol = (gearMode == 1 || gearMode == 2) ? rgba(8.0, 12.0, 16.0) : rgba(255.0, 255.0, 255.0)
-    canvas.drawText(
-        text: numLabel,
-        x: cx - halfW + blockW * 0.5 + skew * 0.22,
-        y: cy + mPx(m, 0.5),
-        size: badgeH * 0.58, weight: DashFontWeight.heavy,
-        color: numTextCol, align: DashTextAlign.center, monoDigits: true
-    )
-
-    let textAlpha = isShiftAnim ? smoothstep(dClamp((shiftElapsed - 0.10) / 0.22, 0.0, 1.0)) : 1.0
-    canvas.drawText(
-        text: modeLabel,
-        x: cx + blockW * 0.46,
-        y: cy + mPx(m, 0.5),
-        size: badgeH * (isSportMode ? 0.46 : 0.50),
-        weight: DashFontWeight.heavy,
-        color: withAlpha(isSportMode ? rgba(255.0, 252.0, 254.0) : gearHighlight, textAlpha),
+    canvas.drawGradientText(
+        text: "ZEEHO",
+        x: cx + shiftLeft,
+        y: cy,
+        size: pt,
+        colors: [
+            rgba(255.0, 255.0, 255.0, alpha),
+            rgba(230.0, 237.0, 248.0, alpha),
+            rgba(152.0, 164.0, 184.0, alpha)
+        ],
+        glowColor: rgba(0.0, 0.0, 0.0, 0.0),
+        skew: 0.16,
         align: DashTextAlign.center,
-        skew: -0.14,
-        kern: isSportMode ? 0.6 : 1.2,
-        glowColor: withAlpha(gearPrimary, (isSportMode ? 0.65 : 0.35) * textAlpha)
+        kern: 2.6 * scale,
+        horizontal: false
     )
 
-    // Dual White-Hot Specular Glints Sweeping Across Badge on Switch (0.24s .. 0.98s)
-    if isShiftAnim && shiftElapsed >= 0.24 && shiftElapsed <= 0.98 {
-        let gt = smoothstep(dClamp((shiftElapsed - 0.24) / 0.56, 0.0, 1.0))
-        let gx = (cx - halfW) + w * gt
-        let gFade = (1.0 - gt) * dMin(1.0, gt * 4.5)
-        canvas.drawLine(
-            x1: gx - skew * 0.85, y1: cy + halfH - 2.0,
-            x2: gx + skew * 1.15, y2: cy - halfH + 2.0,
-            color: rgba(255.0, 255.0, 255.0, 0.92 * gFade),
-            width: mLine(m, isSportShiftAnim ? 5.2 : 3.8), cap: DashLineCap.round
+    if sr > 0.02 {
+        let sx = dLerp(mWx(m, 108.0) * scale, mWx(m, 58.0) * scale, sr)
+        let sa = alpha * sr
+        canvas.drawGradientText(
+            text: "SPORT",
+            x: cx + sx,
+            y: cy,
+            size: pt,
+            colors: [
+                rgba(255.0, 88.0, 108.0, sa),
+                rgba(255.0, 30.0, 60.0, sa),
+                rgba(212.0, 12.0, 42.0, sa)
+            ],
+            glowColor: rgba(0.0, 0.0, 0.0, 0.0),
+            skew: 0.16,
+            align: DashTextAlign.center,
+            kern: 2.6 * scale,
+            horizontal: false
+        )
+        let ulW = mWx(m, 206.0) * scale * sr
+        canvas.fillRect(
+            rect: DashRect(x: cx - ulW * 0.5, y: cy + pt * 0.62, width: ulW, height: mLine(m, 1.8)),
+            color: rgba(255.0, 30.0, 60.0, sa)
         )
     }
 }
 
-private func drawLzsPeakMarker(
-    canvas: DashCanvas,
-    cx: Double, cy: Double, outerR: Double, deg: Double, size: Double, color: DashColor
-) {
-    let tipR = outerR - size * 0.35
-    let baseR = outerR + size * 0.85
-    let spreadDeg = 2.6
-    let p = DashPath()
-    p.moveTo(lzsAngleX(cx, tipR, deg), lzsAngleY(cy, tipR, deg))
-    p.lineTo(lzsAngleX(cx, baseR, deg - spreadDeg), lzsAngleY(cy, baseR, deg - spreadDeg))
-    p.lineTo(lzsAngleX(cx, baseR, deg + spreadDeg), lzsAngleY(cy, baseR, deg + spreadDeg))
-    p.close()
-    canvas.fillPath(path: p, color: lightenColor(color, 0.25))
-    canvas.strokePath(path: p, color: rgba(255.0, 255.0, 255.0, 0.78), lineWidth: 1.4, cap: DashLineCap.round, join: DashLineJoin.miter)
-}
+// MARK: - Shared Pitch-Black Wings (NO Gear Near Power!)
 
-private func drawLzsBladeNeedle(
-    canvas: DashCanvas,
-    m: DashScaleMetrics,
-    cx: Double, cy: Double, outerR: Double, innerR: Double, deg: Double, accent: DashColor
-) {
-    let rad = deg * lzsDegToRad
-    let perpX = -dSin(rad)
-    let perpY = dCos(rad)
-    let tipX = lzsAngleX(cx, outerR, deg)
-    let tipY = lzsAngleY(cy, outerR, deg)
-    let tailX = lzsAngleX(cx, innerR, deg)
-    let tailY = lzsAngleY(cy, innerR, deg)
-    let halfBase = dMax(5.0, (outerR - innerR) * 0.22)
-    let halfTip = dMax(1.6, halfBase * 0.30)
-
-    let outline = DashPath()
-    outline.moveTo(tipX + perpX * halfTip * 1.6, tipY + perpY * halfTip * 1.6)
-    outline.lineTo(tailX + perpX * halfBase * 1.45, tailY + perpY * halfBase * 1.45)
-    outline.lineTo(tailX - perpX * halfBase * 1.45, tailY - perpY * halfBase * 1.45)
-    outline.lineTo(tipX - perpX * halfTip * 1.6, tipY - perpY * halfTip * 1.6)
-    outline.close()
-    canvas.fillPath(path: outline, color: rgba(2.0, 4.0, 8.0, 0.65))
-
-    canvas.drawLine(
-        x1: tailX, y1: tailY, x2: tipX, y2: tipY,
-        color: withAlpha(accent, 0.64),
-        width: halfBase * 3.6, cap: DashLineCap.round
-    )
-
-    let blade = DashPath()
-    blade.moveTo(tipX + perpX * halfTip, tipY + perpY * halfTip)
-    blade.lineTo(tailX + perpX * halfBase, tailY + perpY * halfBase)
-    blade.lineTo(tailX - perpX * halfBase, tailY - perpY * halfBase)
-    blade.lineTo(tipX - perpX * halfTip, tipY - perpY * halfTip)
-    blade.close()
-    canvas.fillPath(path: blade, color: rgba(252.0, 253.0, 255.0))
-
-    canvas.drawLine(
-        x1: tailX, y1: tailY, x2: tipX, y2: tipY,
-        color: lightenColor(accent, 0.60),
-        width: mLine(m, 3.0), cap: DashLineCap.round
-    )
-    canvas.fillCircle(cx: tipX, cy: tipY, radius: halfTip * 1.8, color: withAlpha(lightenColor(accent, 0.50), 0.94))
-    canvas.fillCircle(cx: tipX, cy: tipY, radius: halfTip * 0.85, color: rgba(255.0, 255.0, 255.0, 0.98))
-}
-
-// MARK: - Left Telemetry Wing
-
-private func drawLzsLeftWing(
+private func drawZgCleanWings(
     canvas: DashCanvas,
     work: DashRect,
     m: DashScaleMetrics,
@@ -1342,185 +485,189 @@ private func drawLzsLeftWing(
     dialCx: Double,
     dialCy: Double,
     dialR: Double,
-    alpha: Double,
-    phase: Double,
-    gearMode: Int,
-    gearColor: DashColor,
-    gearHighlight: DashColor,
-    tpmsReserveH: Double
-) {
-    let s = ctx.s
-    let aSrc = alpha * smoothstep(dClamp((phase - 0.10) / 0.35, 0.0, 1.0))
-    let aMain = alpha * smoothstep(dClamp((phase - 0.25) / 0.35, 0.0, 1.0))
-    let aFoot = alpha * smoothstep(dClamp((phase - 0.42) / 0.35, 0.0, 1.0))
-    let slideDx = (1.0 - alpha) * mWx(m, 34.0)
-    let xLeft = work.minX + mWx(m, 26.0) + slideDx
-    let maxRight = dialCx - dialR * 1.14
-    let colW = dMax(mWx(m, 140.0), maxRight - xLeft)
-
-    let src = sourceIndicator(s: s, darkStyle: true)
-    let srcLabel: String
-    if s.telemetrySource == TelemetrySource.externalController && s.batterySourceKind == BatterySourceKind.smartBMS {
-        srcLabel = "CTRL · BMS"
-    } else if s.telemetrySource == TelemetrySource.externalController {
-        srcLabel = "CTRL LIVE"
-    } else if s.batterySourceKind == BatterySourceKind.smartBMS {
-        srcLabel = "BMS LIVE"
-    } else {
-        srcLabel = src.label
-    }
-    let topY = work.minY + mHy(m, 26.0)
-    canvas.fillCircle(cx: xLeft + mPx(m, 5.0), cy: topY - mPx(m, 4.0), radius: mPx(m, 4.5), color: withAlpha(gearColor, 0.95 * aSrc))
-    canvas.drawText(
-        text: srcLabel,
-        x: xLeft + mPx(m, 16.0), y: topY,
-        size: mSp(m, 13.5), weight: DashFontWeight.bold,
-        color: withAlpha(gearHighlight, 0.92 * aSrc),
-        align: DashTextAlign.left, kern: 0.8
-    )
-
-    let blockMidY = dialCy - mHy(m, 8.0)
-    if ctx.battery.hasData {
-        let pct = ctx.battery.percent ?? 0
-        let pctColor: DashColor
-        if pct <= 15 {
-            pctColor = lzsPalette.accentDanger
-        } else if pct <= 30 {
-            pctColor = lzsPalette.accentSecondary
-        } else {
-            pctColor = lzsPalette.accentPrimary
-        }
-
-        canvas.drawText(
-            text: "BATTERY",
-            x: xLeft, y: blockMidY - mHy(m, 56.0),
-            size: mSp(m, 13.0), weight: DashFontWeight.bold,
-            color: withAlpha(mixColor(lzsPalette.textMuted, gearHighlight, 0.40), 0.95 * aMain),
-            align: DashTextAlign.left, kern: 1.2
-        )
-        canvas.drawText(
-            text: ctx.battery.percentText,
-            x: xLeft, y: blockMidY - mHy(m, 12.0),
-            size: mSp(m, 46.0), weight: DashFontWeight.heavy,
-            color: withAlpha(pctColor, aMain),
-            align: DashTextAlign.left, monoDigits: true
-        )
-
-        let barW = dMin(colW, mWx(m, 186.0))
-        let barH = mHy(m, 13.0)
-        let barY = blockMidY + mHy(m, 14.0)
-        let gap = mWx(m, 4.0)
-        let segW = (barW - gap * 9.0) / 10.0
-        let skewPx = mWx(m, 3.2)
-        let litCount = iClamp(roundInt(toDouble(pct) / 10.0), 0, 10)
-
-        for i in 0..<10 {
-            let sx = xLeft + toDouble(i) * (segW + gap)
-            let isLit = i < litCount
-            let segCol: DashColor
-            if !isLit {
-                segCol = rgba(42.0, 50.0, 64.0, 0.62 * aMain)
-            } else if i < 2 {
-                segCol = withAlpha(lzsPalette.accentDanger, aMain)
-            } else if i < 4 {
-                segCol = withAlpha(lzsPalette.accentSecondary, aMain)
-            } else {
-                segCol = withAlpha(lzsPalette.accentPrimary, aMain)
-            }
-            let p = DashPath()
-            p.moveTo(sx + skewPx, barY)
-            p.lineTo(sx + segW + skewPx, barY)
-            p.lineTo(sx + segW, barY + barH)
-            p.lineTo(sx, barY + barH)
-            p.close()
-            canvas.fillPath(path: p, color: segCol)
-            if isLit {
-                canvas.drawLine(
-                    x1: sx + skewPx + 1.0, y1: barY + 1.5,
-                    x2: sx + segW + skewPx - 1.0, y2: barY + 1.5,
-                    color: rgba(255.0, 255.0, 255.0, 0.34 * aMain),
-                    width: 1.5, cap: DashLineCap.butt
-                )
-            }
-        }
-
-        if let vt = ctx.battery.voltageText {
-            canvas.drawText(
-                text: vt,
-                x: xLeft, y: barY + barH + mHy(m, 38.0),
-                size: mSp(m, 32.0), weight: DashFontWeight.heavy,
-                color: withAlpha(mixColor(rgba(255.0, 200.0, 88.0), gearHighlight, gearMode == 3 ? 0.35 : 0.20), aMain),
-                align: DashTextAlign.left, monoDigits: true
-            )
-        } else if let rng = s.vehicleRangeKm {
-            canvas.drawText(
-                text: "EST \(fmt0(rng)) km",
-                x: xLeft, y: barY + barH + mHy(m, 36.0),
-                size: mSp(m, 24.0), weight: DashFontWeight.bold,
-                color: withAlpha(gearColor, aMain),
-                align: DashTextAlign.left, monoDigits: true
-            )
-        }
-    } else {
-        canvas.drawText(
-            text: "MAX SPEED",
-            x: xLeft, y: blockMidY - mHy(m, 44.0),
-            size: mSp(m, 13.0), weight: DashFontWeight.bold,
-            color: withAlpha(lzsPalette.textMuted, 0.95 * aMain),
-            align: DashTextAlign.left, kern: 1.2
-        )
-        canvas.drawText(
-            text: "\(fmt0(s.maxSpeedKmh)) km/h",
-            x: xLeft, y: blockMidY + mHy(m, 2.0),
-            size: mSp(m, 34.0), weight: DashFontWeight.heavy,
-            color: withAlpha(gearColor, aMain),
-            align: DashTextAlign.left, monoDigits: true
-        )
-    }
-
-    let footY = work.maxY - tpmsReserveH - mHy(m, 18.0)
-    let avgText: String
-    if let rng = s.vehicleRangeKm, ctx.battery.voltageText != nil {
-        avgText = "RNG \(fmt0(rng))km · AVG \(fmt1(s.avgSpeedKmh))"
-    } else {
-        avgText = "AVG  \(fmt1(s.avgSpeedKmh)) km/h"
-    }
-    canvas.drawText(
-        text: avgText,
-        x: xLeft, y: footY,
-        size: mSp(m, 17.5), weight: DashFontWeight.bold,
-        color: withAlpha(mixColor(lzsPalette.textSecondary, gearHighlight, 0.32), 0.94 * aFoot),
-        align: DashTextAlign.left, monoDigits: true
-    )
-}
-
-// MARK: - Right Telemetry Wing
-
-private func drawLzsRightWing(
-    canvas: DashCanvas,
-    work: DashRect,
-    m: DashScaleMetrics,
-    ctx: DashThemeContext,
-    dialCx: Double,
-    dialCy: Double,
-    dialR: Double,
-    awakeEase: Double,
-    phase: Double,
-    navEase: Double,
+    mode: Int,
+    modeAccent: DashColor,
+    livePowerColor: DashColor,
     hasPower: Bool,
     smoothWatts: Double,
     smoothG: Double,
-    accent: DashColor,
-    gearColor: DashColor,
-    gearHighlight: DashColor,
+    navEase: Double,
+    alpha: Double,
+    slideIn: Double,
     tpmsReserveH: Double
 ) {
+    if alpha <= 0.01 { return }
     let s = ctx.s
-    let aClock = awakeEase * smoothstep(dClamp((phase - 0.35) / 0.35, 0.0, 1.0))
-    let aPower = awakeEase * smoothstep(dClamp((phase - 0.48) / 0.35, 0.0, 1.0))
-    let aFootScale = smoothstep(dClamp((phase - 0.62) / 0.35, 0.0, 1.0))
-    let slideDx = (1.0 - awakeEase) * mWx(m, 34.0)
-    let xRight = work.maxX - mWx(m, 26.0) - slideDx
+    let isSport = mode == 3
+    let dx = (1.0 - slideIn) * mWx(m, 32.0)
+
+    // Precision architectural hairline rails (zero glow fog)
+    let topRy = dialCy - dialR * 0.43
+    let botRy = dialCy + dialR * 0.55
+    let railCol = isSport ? rgba(255.0, 30.0, 60.0, 0.45 * alpha) : rgba(180.0, 196.0, 216.0, 0.22 * alpha)
+
+    let leftWingAlpha = alpha * (1.0 - navEase)
+    if leftWingAlpha > 0.02 {
+        let lxStart = work.minX + mWx(m, 26.0)
+        let lxEnd = dialCx - dialR * 1.13
+        if lxEnd > lxStart + 20.0 {
+            canvas.drawLine(x1: lxStart, y1: topRy, x2: lxEnd, y2: topRy, color: railCol, width: mLine(m, 1.2), cap: DashLineCap.butt)
+            canvas.drawLine(x1: lxStart, y1: botRy, x2: lxEnd, y2: botRy, color: railCol, width: mLine(m, 1.2), cap: DashLineCap.butt)
+        }
+    }
+
+    let rxStart = dialCx + dialR * 1.13
+    let rxEnd = work.maxX - mWx(m, 26.0)
+    if rxEnd > rxStart + 20.0 {
+        canvas.drawLine(x1: rxStart, y1: topRy, x2: rxEnd, y2: topRy, color: railCol, width: mLine(m, 1.2), cap: DashLineCap.butt)
+        canvas.drawLine(x1: rxStart, y1: botRy, x2: rxEnd, y2: botRy, color: railCol, width: mLine(m, 1.2), cap: DashLineCap.butt)
+    }
+
+    // Sport-only sharp crimson mecha chevrons (< >) framing the circular dial
+    if isSport {
+        let chevCol = rgba(255.0, 30.0, 60.0, 0.90 * alpha)
+        let chevW = mLine(m, 2.2)
+        let chevH = dialR * 0.27
+        let chevDx = mWx(m, 14.0)
+        if leftWingAlpha > 0.02 {
+            let bxL = dialCx - dialR * 1.16
+            canvas.drawLine(x1: bxL - chevDx, y1: dialCy - chevH, x2: bxL, y2: dialCy, color: chevCol, width: chevW, cap: DashLineCap.butt)
+            canvas.drawLine(x1: bxL, y1: dialCy, x2: bxL - chevDx, y2: dialCy + chevH, color: chevCol, width: chevW, cap: DashLineCap.butt)
+        }
+        let bxR = dialCx + dialR * 1.16
+        canvas.drawLine(x1: bxR + chevDx, y1: dialCy - chevH, x2: bxR, y2: dialCy, color: chevCol, width: chevW, cap: DashLineCap.butt)
+        canvas.drawLine(x1: bxR, y1: dialCy, x2: bxR + chevDx, y2: dialCy + chevH, color: chevCol, width: chevW, cap: DashLineCap.butt)
+    }
+
+    // ---- LEFT WING ----
+    if leftWingAlpha > 0.02 {
+        let xLeft = work.minX + mWx(m, 28.0) - dx
+        let maxRight = dialCx - dialR * 1.14
+        let colW = dMax(mWx(m, 140.0), maxRight - xLeft)
+
+        let src = sourceIndicator(s: s, darkStyle: true)
+        let srcLabel: String
+        if s.telemetrySource == TelemetrySource.externalController && s.batterySourceKind == BatterySourceKind.smartBMS {
+            srcLabel = "CTRL · BMS"
+        } else if s.telemetrySource == TelemetrySource.externalController {
+            srcLabel = "CTRL LIVE"
+        } else if s.batterySourceKind == BatterySourceKind.smartBMS {
+            srcLabel = "BMS LIVE"
+        } else {
+            srcLabel = src.label
+        }
+        let topY = work.minY + mHy(m, 28.0)
+        canvas.fillRect(
+            rect: DashRect(x: xLeft, y: topY - mPx(m, 3.0), width: mPx(m, 6.0), height: mPx(m, 6.0)),
+            color: withAlpha(modeAccent, leftWingAlpha)
+        )
+        canvas.drawText(
+            text: srcLabel,
+            x: xLeft + mPx(m, 14.0), y: topY,
+            size: mSp(m, 12.5), weight: DashFontWeight.bold,
+            color: withAlpha(zgPalette.textSecondary, leftWingAlpha),
+            align: DashTextAlign.left, kern: 1.0
+        )
+
+        let blockMidY = dialCy - mHy(m, 6.0)
+        if ctx.battery.hasData {
+            let pct = ctx.battery.percent ?? 0
+            canvas.drawText(
+                text: "BATTERY",
+                x: xLeft, y: blockMidY - mHy(m, 56.0),
+                size: mSp(m, 12.0), weight: DashFontWeight.bold,
+                color: withAlpha(zgPalette.textMuted, leftWingAlpha),
+                align: DashTextAlign.left, kern: 1.4
+            )
+            canvas.drawGradientText(
+                text: ctx.battery.percentText,
+                x: xLeft, y: blockMidY - mHy(m, 14.0),
+                size: mSp(m, 44.0),
+                colors: [
+                    rgba(255.0, 255.0, 255.0, leftWingAlpha),
+                    rgba(230.0, 237.0, 247.0, leftWingAlpha),
+                    rgba(154.0, 167.0, 184.0, leftWingAlpha)
+                ],
+                glowColor: rgba(0.0, 0.0, 0.0, 0.0),
+                skew: isSport ? 0.12 : 0.0,
+                align: DashTextAlign.left,
+                kern: 0.0,
+                horizontal: false
+            )
+
+            let barW = dMin(colW, mWx(m, 186.0))
+            let barH = mHy(m, 11.0)
+            let barY = blockMidY + mHy(m, 14.0)
+            let gap = mWx(m, 4.0)
+            let segW = (barW - gap * 9.0) / 10.0
+            let skewPx = mWx(m, 3.0)
+            let litCount = iClamp(roundInt(toDouble(pct) / 10.0), 0, 10)
+            for i in 0..<10 {
+                let sx = xLeft + toDouble(i) * (segW + gap)
+                let isLit = i < litCount
+                let segCol: DashColor
+                if !isLit {
+                    segCol = rgba(30.0, 36.0, 46.0, leftWingAlpha)
+                } else if i < 2 {
+                    segCol = withAlpha(zgPalette.accentDanger, leftWingAlpha)
+                } else if isSport {
+                    segCol = rgba(226.0, 232.0, 242.0, leftWingAlpha)
+                } else {
+                    segCol = withAlpha(modeAccent, leftWingAlpha)
+                }
+                let p = DashPath()
+                p.moveTo(sx + skewPx, barY)
+                p.lineTo(sx + segW + skewPx, barY)
+                p.lineTo(sx + segW, barY + barH)
+                p.lineTo(sx, barY + barH)
+                p.close()
+                canvas.fillPath(path: p, color: segCol)
+            }
+
+            if let vt = ctx.battery.voltageText {
+                canvas.drawText(
+                    text: vt,
+                    x: xLeft, y: barY + barH + mHy(m, 34.0),
+                    size: mSp(m, 29.0), weight: DashFontWeight.bold,
+                    color: withAlpha(isSport ? rgba(230.0, 237.0, 247.0) : rgba(242.0, 193.0, 90.0), leftWingAlpha),
+                    align: DashTextAlign.left, monoDigits: true
+                )
+            }
+        } else {
+            canvas.drawText(
+                text: "MAX SPEED",
+                x: xLeft, y: blockMidY - mHy(m, 44.0),
+                size: mSp(m, 12.0), weight: DashFontWeight.bold,
+                color: withAlpha(zgPalette.textMuted, leftWingAlpha),
+                align: DashTextAlign.left, kern: 1.4
+            )
+            canvas.drawText(
+                text: "\(fmt0(s.maxSpeedKmh)) KM/H",
+                x: xLeft, y: blockMidY + mHy(m, 2.0),
+                size: mSp(m, 32.0), weight: DashFontWeight.heavy,
+                color: withAlpha(zgPalette.textPrimary, leftWingAlpha),
+                align: DashTextAlign.left, monoDigits: true
+            )
+        }
+
+        let footY = work.maxY - tpmsReserveH - mHy(m, 18.0)
+        let footText: String
+        if let rng = s.vehicleRangeKm, ctx.battery.voltageText != nil {
+            footText = "RNG \(fmt0(rng))KM  ·  AVG \(fmt1(s.avgSpeedKmh))"
+        } else {
+            footText = "AVG  \(fmt1(s.avgSpeedKmh)) KM/H"
+        }
+        canvas.drawText(
+            text: footText,
+            x: xLeft, y: footY,
+            size: mSp(m, 15.5), weight: DashFontWeight.bold,
+            color: withAlpha(zgPalette.textSecondary, leftWingAlpha),
+            align: DashTextAlign.left, monoDigits: true
+        )
+    }
+
+    // ---- RIGHT WING ----
+    let xRight = work.maxX - mWx(m, 28.0) + dx
     let minLeft = dialCx + dialR * 1.12
     let colW = dMax(mWx(m, 118.0), xRight - minLeft)
 
@@ -1528,22 +675,21 @@ private func drawLzsRightWing(
     canvas.drawText(
         text: snapshotClockText(s),
         x: xRight, y: topY,
-        size: mSp(m, 27.0), weight: DashFontWeight.heavy,
-        color: withAlpha(lzsPalette.textPrimary, 0.96 * aClock),
-        align: DashTextAlign.right, monoDigits: true
+        size: mSp(m, 26.0), weight: DashFontWeight.heavy,
+        color: withAlpha(zgPalette.textPrimary, alpha),
+        align: DashTextAlign.right, monoDigits: true, kern: 1.0
     )
     canvas.drawText(
-        text: "TRIP \(fmt1(s.displayedTripDistanceKm)) km",
+        text: "TRIP \(fmt1(s.displayedTripDistanceKm)) KM",
         x: xRight, y: topY + mHy(m, 26.0),
-        size: mSp(m, 14.5), weight: DashFontWeight.bold,
-        color: withAlpha(gearHighlight, 0.92 * aClock),
-        align: DashTextAlign.right, monoDigits: true
+        size: mSp(m, 13.5), weight: DashFontWeight.bold,
+        color: withAlpha(zgPalette.textMuted, alpha),
+        align: DashTextAlign.right, monoDigits: true, kern: 0.8
     )
 
     let isCompactNav = navEase > 0.35
-    let pwrPt = dLerp(mSp(m, 40.0), mSp(m, 31.0), navEase)
-    let unitPt = pwrPt * 0.54
-    let curPt = dLerp(mSp(m, 31.0), mSp(m, 25.0), navEase)
+    let pwrPt = dLerp(mSp(m, 38.0), mSp(m, 30.0), navEase)
+    let curPt = dLerp(mSp(m, 27.0), mSp(m, 22.0), navEase)
 
     var hasCurrent = false
     var currentAmps = 0.0
@@ -1556,90 +702,482 @@ private func drawLzsRightWing(
         }
     }
 
-    let midY = dialCy - mHy(m, 4.0)
-    let headerText: String
-    if !hasPower {
-        headerText = "LONG-G"
-    } else if smoothWatts < -40.0 {
-        headerText = "REGEN"
-    } else {
-        headerText = "OUTPUT"
-    }
-
-    let pwrNumY = hasCurrent ? (midY - mHy(m, 14.0)) : (midY + mHy(m, 12.0))
+    let midY = dialCy - mHy(m, 6.0)
+    let headerText = !hasPower ? "LONG-G" : (smoothWatts < -40.0 ? "REGEN" : "OUTPUT")
+    let pwrNumY = hasCurrent ? (midY - mHy(m, 14.0)) : (midY + mHy(m, 10.0))
     canvas.drawText(
         text: headerText,
-        x: xRight, y: pwrNumY - pwrPt * 1.05,
-        size: mSp(m, 13.0), weight: DashFontWeight.bold,
-        color: withAlpha(mixColor(lzsPalette.textMuted, gearHighlight, 0.45), 0.95 * aPower),
-        align: DashTextAlign.right, kern: 1.2
+        x: xRight, y: pwrNumY - mHy(m, 40.0),
+        size: mSp(m, 12.0), weight: DashFontWeight.bold,
+        color: withAlpha(zgPalette.textMuted, alpha),
+        align: DashTextAlign.right, kern: 1.5
     )
 
-    let mainNumText = hasPower ? "\(roundInt(smoothWatts))" : fmtSigned2(smoothG)
-    let mainUnitText = hasPower ? "W" : "G"
-    let unitOffset = mWx(m, isCompactNav ? 24.0 : 30.0)
-    let brightMainCol = lightenColor(accent, 0.22)
-    canvas.drawText(
-        text: mainUnitText,
+    let mainText = hasPower ? "\(roundInt(smoothWatts)) W" : "\(fmtSigned2(smoothG)) G"
+    canvas.drawGradientText(
+        text: mainText,
         x: xRight, y: pwrNumY,
-        size: unitPt, weight: DashFontWeight.bold,
-        color: withAlpha(accent, 0.88 * aPower),
-        align: DashTextAlign.right
-    )
-    canvas.drawText(
-        text: mainNumText,
-        x: xRight - unitOffset, y: pwrNumY,
-        size: pwrPt, weight: DashFontWeight.heavy,
-        color: withAlpha(brightMainCol, aPower),
-        align: DashTextAlign.right, monoDigits: true,
-        glowColor: withAlpha(accent, 0.36 * aPower)
+        size: pwrPt,
+        colors: [
+            rgba(255.0, 255.0, 255.0, alpha),
+            withAlpha(livePowerColor, alpha),
+            withAlpha(mixColor(livePowerColor, rgba(180.0, 180.0, 180.0), 0.18), alpha)
+        ],
+        glowColor: rgba(0.0, 0.0, 0.0, 0.0),
+        skew: isSport ? 0.12 : 0.0,
+        align: DashTextAlign.right,
+        kern: 0.0,
+        horizontal: false
     )
 
     if hasCurrent {
-        let divY = midY + mHy(m, 6.0)
-        let divW = dMin(colW, mWx(m, 176.0))
-        canvas.fillLinearGradient(
-            rect: DashRect(x: xRight - divW, y: divY, width: divW, height: mLine(m, 1.8)),
-            x1: xRight - divW, y1: divY, x2: xRight, y2: divY,
-            colors: [withAlpha(accent, 0.0), withAlpha(gearHighlight, 0.72 * aPower), withAlpha(accent, 0.28 * aPower)],
-            locations: [0.0, 0.65, 1.0]
-        )
-
-        let curCol = mixColor(lzsPalette.textSecondary, accent, 0.58)
-        let curY = divY + mHy(m, 38.0)
-        canvas.drawText(
-            text: "A",
-            x: xRight, y: curY,
-            size: curPt * 0.60, weight: DashFontWeight.bold,
-            color: withAlpha(curCol, 0.85 * aPower),
-            align: DashTextAlign.right
+        let divY = midY + mHy(m, 12.0)
+        let divW = dMin(colW, mWx(m, 166.0))
+        canvas.fillRect(
+            rect: DashRect(x: xRight - divW, y: divY, width: divW, height: mLine(m, 1.5)),
+            color: withAlpha(livePowerColor, 0.65 * alpha)
         )
         canvas.drawText(
-            text: fmt1(currentAmps),
-            x: xRight - mWx(m, isCompactNav ? 20.0 : 25.0), y: curY,
+            text: "\(fmt1(currentAmps)) A",
+            x: xRight, y: divY + mHy(m, 34.0),
             size: curPt, weight: DashFontWeight.bold,
-            color: withAlpha(curCol, 0.96 * aPower),
+            color: withAlpha(zgPalette.textSecondary, alpha),
             align: DashTextAlign.right, monoDigits: true
         )
     }
 
-    let footAlpha = awakeEase * aFootScale * (1.0 - navEase * 0.85)
+    let footAlpha = alpha * (1.0 - navEase * 0.85)
     if footAlpha > 0.04 {
         let footY = work.maxY - tpmsReserveH - mHy(m, 18.0)
         let footText = hasPower
-            ? "PK \(roundInt(s.peakPowerWatts))W · MAX \(roundInt(s.maxSpeedKmh))"
-            : "AVG \(fmt1(s.avgSpeedKmh)) · MAX \(roundInt(s.maxSpeedKmh))"
+            ? "PK \(roundInt(s.peakPowerWatts))W  ·  MAX \(roundInt(s.maxSpeedKmh))"
+            : "AVG \(fmt1(s.avgSpeedKmh))  ·  MAX \(roundInt(s.maxSpeedKmh))"
         canvas.drawText(
             text: footText,
             x: xRight, y: footY,
-            size: mSp(m, 17.0), weight: DashFontWeight.bold,
-            color: withAlpha(mixColor(lzsPalette.textSecondary, gearHighlight, 0.30), 0.92 * footAlpha),
+            size: mSp(m, 15.5), weight: DashFontWeight.bold,
+            color: withAlpha(zgPalette.textSecondary, footAlpha),
             align: DashTextAlign.right, monoDigits: true
         )
     }
 }
 
-// MARK: - Dedicated Nitro Entry
+// MARK: - Shared Exact Centered Speed Block + Regen Scale Helper
+
+private func drawZgCenteredSpeedBlock(
+    canvas: DashCanvas,
+    m: DashScaleMetrics,
+    s: TelemetrySnapshot,
+    cx: Double,
+    cy: Double,
+    r: Double,
+    innerR: Double,
+    hasPower: Bool,
+    skew: Double,
+    kmhColor: DashColor,
+    alpha: Double
+) {
+    // Symmetric vertical anchors: POWER · kW at cy - 0.70*innerR, KM/H at cy + 0.70*innerR -> exact midpoint = cy!
+    let labelOff = innerR * 0.70
+    let powerY = cy - labelOff
+    let kmhY = cy + labelOff
+    let speedText = dashboardSpeedText(s)
+    let digitCount = strLen(speedText)
+    let speedPt = dClamp(digitCount >= 3 ? r * 0.50 : r * 0.68, mSp(m, 64.0), mSp(m, 142.0))
+
+    canvas.drawText(
+        text: hasPower ? "POWER · kW" : "ACCEL · G",
+        x: cx, y: powerY,
+        size: dClamp(r * 0.064, 10.5, 14.0),
+        weight: DashFontWeight.bold,
+        color: rgba(139.0, 153.0, 173.0, alpha),
+        align: DashTextAlign.center, kern: 1.4
+    )
+
+    canvas.drawGradientText(
+        text: speedText,
+        x: cx, y: cy,
+        size: speedPt,
+        colors: [
+            rgba(255.0, 255.0, 255.0, alpha),
+            rgba(238.0, 243.0, 250.0, alpha),
+            rgba(166.0, 179.0, 198.0, alpha)
+        ],
+        glowColor: rgba(0.0, 0.0, 0.0, 0.0),
+        skew: skew,
+        align: DashTextAlign.center,
+        kern: 0.0,
+        horizontal: false
+    )
+
+    canvas.drawText(
+        text: "KM/H",
+        x: cx, y: kmhY,
+        size: dClamp(r * 0.078, 12.0, 17.5),
+        weight: DashFontWeight.bold,
+        color: withAlpha(kmhColor, alpha),
+        align: DashTextAlign.center, kern: 1.8
+    )
+}
+
+private func drawZgRegenScaleAndArc(
+    canvas: DashCanvas,
+    m: DashScaleMetrics,
+    cx: Double,
+    cy: Double,
+    r: Double,
+    trackR: Double,
+    trackW: Double,
+    needleDeg: Double,
+    alpha: Double
+) {
+    // Outer Emerald Green regen rim (135..180 deg)
+    canvas.drawArc(
+        cx: cx, cy: cy, radius: trackR + trackW * 0.46,
+        startDeg: zgRegenMinDeg, endDeg: zgZeroDeg,
+        color: rgba(28.0, 232.0, 158.0, 0.85 * alpha),
+        lineWidth: mLine(m, 2.4), cap: DashLineCap.butt
+    )
+
+    // Live regen sweep arc when regenerating (< 179.2 deg)
+    if needleDeg < zgZeroDeg - 0.8 {
+        let span = zgZeroDeg - needleDeg
+        let steps = iClamp(roundInt(span / 4.5), 3, 14)
+        let stepDeg = span / toDouble(steps)
+        for i in 0..<steps {
+            let a1 = zgZeroDeg - toDouble(i) * stepDeg
+            let a0 = a1 - stepDeg - 0.4
+            let tail = 0.48 + 0.52 * (toDouble(i + 1) / toDouble(steps))
+            canvas.drawArc(
+                cx: cx, cy: cy, radius: trackR - trackW * 0.04,
+                startDeg: a0, endDeg: a1,
+                color: rgba(28.0, 232.0, 158.0, 0.44 * tail * alpha),
+                lineWidth: trackW * 0.92, cap: DashLineCap.butt
+            )
+            canvas.drawArc(
+                cx: cx, cy: cy, radius: trackR + trackW * 0.30,
+                startDeg: a0, endDeg: a1,
+                color: rgba(86.0, 252.0, 196.0, 0.96 * tail * alpha),
+                lineWidth: mLine(m, 3.2), cap: DashLineCap.butt
+            )
+        }
+    }
+
+    // Regen ticks (-0.5, -1.0, -1.5 kW) + "-1.5" label
+    let outerTickR = trackR + trackW * 0.48
+    let minorInnerR = trackR - trackW * 0.18
+    let majorInnerR = trackR - trackW * 0.56
+    let labelR = r * 0.695
+    let labelPt = dClamp(r * 0.088, 11.0, 18.0)
+
+    for ri in 0..<3 {
+        let stepIdx = ri + 1
+        let rd = zgWattsToDeg(-toDouble(stepIdx) * 500.0)
+        let isEnd = stepIdx == 3
+        canvas.drawLine(
+            x1: zgAngleX(cx, isEnd ? majorInnerR : minorInnerR, rd),
+            y1: zgAngleY(cy, isEnd ? majorInnerR : minorInnerR, rd),
+            x2: zgAngleX(cx, outerTickR, rd),
+            y2: zgAngleY(cy, outerTickR, rd),
+            color: rgba(46.0, 238.0, 168.0, (isEnd ? 0.96 : 0.68) * alpha),
+            width: mLine(m, isEnd ? 2.4 : 1.4), cap: DashLineCap.butt
+        )
+    }
+    canvas.drawText(
+        text: "-1.5",
+        x: zgAngleX(cx, labelR * 1.03, zgRegenMinDeg + 4.5),
+        y: zgAngleY(cy, labelR * 1.03, zgRegenMinDeg + 4.5) + labelPt * 0.08,
+        size: labelPt * 0.84, weight: DashFontWeight.bold,
+        color: rgba(48.0, 238.0, 168.0, alpha),
+        align: DashTextAlign.center, monoDigits: true
+    )
+}
+
+// MARK: - Circular LFA Dial: ECO & STREET
+
+private func drawZgEcoStreetCircularDial(
+    canvas: DashCanvas,
+    m: DashScaleMetrics,
+    ctx: DashThemeContext,
+    cx: Double,
+    cy: Double,
+    r: Double,
+    mode: Int,
+    modeAccent: DashColor,
+    hasPower: Bool,
+    smoothWatts: Double,
+    smoothG: Double,
+    peakPowerW: Double,
+    needleDeg: Double,
+    livePowerColor: DashColor,
+    alpha: Double
+) {
+    if alpha <= 0.01 { return }
+    let s = ctx.s
+    let isEco = mode == 1
+    let innerR = r * 0.565
+
+    // Pure obsidian dial well
+    canvas.fillCircle(cx: cx, cy: cy, radius: r * 0.98, color: rgba(9.0, 11.0, 15.0, 0.98 * alpha))
+
+    // Outer LFA sliding track ears
+    let earCol = isEco ? rgba(61.0, 82.0, 84.0, alpha) : rgba(107.0, 90.0, 60.0, alpha)
+    canvas.drawArc(cx: cx, cy: cy, radius: r * 1.06, startDeg: 158.0, endDeg: 202.0, color: earCol, lineWidth: mLine(m, 2.6), cap: DashLineCap.round)
+    canvas.drawArc(cx: cx, cy: cy, radius: r * 1.06, startDeg: 338.0, endDeg: 382.0, color: earCol, lineWidth: mLine(m, 2.6), cap: DashLineCap.round)
+
+    // Machined brushed-titanium closed 360 bezel
+    let bezelW = dMax(4.5, r * 0.044)
+    let bezelBody = isEco ? rgba(76.0, 88.0, 100.0, alpha) : rgba(122.0, 116.0, 104.0, alpha)
+    let bezelSpec = isEco ? rgba(184.0, 204.0, 214.0, alpha) : rgba(230.0, 220.0, 200.0, alpha)
+    canvas.drawArc(cx: cx, cy: cy, radius: r, startDeg: 0.0, endDeg: 360.0, color: bezelBody, lineWidth: bezelW, cap: DashLineCap.butt)
+    canvas.drawArc(cx: cx, cy: cy, radius: r, startDeg: 200.0, endDeg: 286.0, color: bezelSpec, lineWidth: bezelW * 0.62, cap: DashLineCap.round)
+    canvas.drawArc(cx: cx, cy: cy, radius: r, startDeg: 28.0, endDeg: 104.0, color: withAlpha(bezelSpec, 0.68 * alpha), lineWidth: bezelW * 0.56, cap: DashLineCap.round)
+    canvas.drawArc(cx: cx, cy: cy, radius: r - bezelW * 0.62, startDeg: 0.0, endDeg: 360.0, color: withAlpha(modeAccent, alpha), lineWidth: mLine(m, 1.6), cap: DashLineCap.butt)
+
+    // Recessed scale track
+    let trackR = r * 0.855
+    let trackW = dMax(8.0, r * 0.082)
+    canvas.drawArc(cx: cx, cy: cy, radius: trackR, startDeg: zgRegenMinDeg, endDeg: zgMaxOutDeg, color: rgba(23.0, 28.0, 36.0, alpha), lineWidth: trackW, cap: DashLineCap.butt)
+
+    // Redline outer rim
+    let redStartDeg = hasPower ? zgWattsToDeg(4800.0) : 326.25
+    canvas.drawArc(cx: cx, cy: cy, radius: trackR + trackW * 0.46, startDeg: redStartDeg, endDeg: zgMaxOutDeg, color: rgba(255.0, 38.0, 62.0, 0.92 * alpha), lineWidth: mLine(m, 2.6), cap: DashLineCap.butt)
+
+    // Full Regen Scale (-1.5 .. 0 kW) & Live Regen Arc
+    if hasPower {
+        drawZgRegenScaleAndArc(canvas: canvas, m: m, cx: cx, cy: cy, r: r, trackR: trackR, trackW: trackW, needleDeg: needleDeg, alpha: alpha)
+    }
+
+    // 5-Tier Progressive Positive Power Sweep Arc
+    if needleDeg > zgZeroDeg + 0.8 {
+        let span = needleDeg - zgZeroDeg
+        let steps = iClamp(roundInt(span / 4.5), 4, 52)
+        let stepDeg = span / toDouble(steps)
+        for i in 0..<steps {
+            let a0 = zgZeroDeg + toDouble(i) * stepDeg
+            let a1 = a0 + stepDeg + 0.35
+            let midDeg = (a0 + a1) * 0.5
+            let segCol = hasPower ? zgModePowerColor(zgDegToKW(midDeg) * 1000.0, mode) : modeAccent
+            canvas.drawArc(cx: cx, cy: cy, radius: trackR - trackW * 0.04, startDeg: a0, endDeg: a1, color: withAlpha(segCol, 0.38 * alpha), lineWidth: trackW * 0.92, cap: DashLineCap.butt)
+            canvas.drawArc(cx: cx, cy: cy, radius: trackR + trackW * 0.32, startDeg: a0, endDeg: a1, color: withAlpha(segCol, 0.96 * alpha), lineWidth: mLine(m, 3.2), cap: DashLineCap.butt)
+        }
+    }
+
+    // Precision Positive Ticks & Major Numerals 0..6
+    let outerTickR = trackR + trackW * 0.48
+    let minorInnerR = trackR - trackW * 0.18
+    let majorInnerR = trackR - trackW * 0.56
+    let labelR = r * 0.695
+    let labelPt = dClamp(r * 0.088, 11.0, 18.0)
+
+    if hasPower {
+        for step in 0..<37 {
+            let kwVal = toDouble(step) * 0.2
+            let deg = zgWattsToDeg(kwVal * 1000.0)
+            let isMajor = step % 5 == 0
+            let isLong = isMajor || step == 36
+            let tickCol = kwVal >= 4.8
+                ? rgba(255.0, 42.0, 68.0, (isLong ? 0.96 : 0.55) * alpha)
+                : rgba(220.0, 228.0, 240.0, (isLong ? 0.92 : 0.28) * alpha)
+            canvas.drawLine(
+                x1: zgAngleX(cx, isLong ? majorInnerR : minorInnerR, deg),
+                y1: zgAngleY(cy, isLong ? majorInnerR : minorInnerR, deg),
+                x2: zgAngleX(cx, outerTickR, deg),
+                y2: zgAngleY(cy, outerTickR, deg),
+                color: tickCol, width: mLine(m, isLong ? 2.2 : 1.1), cap: DashLineCap.butt
+            )
+            if isMajor {
+                let n = step / 5
+                canvas.drawText(
+                    text: "\(n)",
+                    x: zgAngleX(cx, labelR, deg), y: zgAngleY(cy, labelR, deg),
+                    size: labelPt, weight: DashFontWeight.bold,
+                    color: n >= 5 ? rgba(255.0, 51.0, 75.0, alpha) : rgba(230.0, 238.0, 248.0, alpha),
+                    align: DashTextAlign.center, monoDigits: true
+                )
+            }
+        }
+    }
+
+    // Peak marker & short outer-edge blade needle
+    if hasPower && peakPowerW > 220.0 {
+        let pDeg = zgWattsToDeg(peakPowerW)
+        drawZgPeakMarker(canvas: canvas, cx: cx, cy: cy, outerR: outerTickR + mPx(m, 2.0), deg: pDeg, size: dMax(5.5, r * 0.032), color: zgModePowerColor(peakPowerW, mode))
+    }
+    canvas.drawLine(
+        x1: zgAngleX(cx, trackR - trackW * 0.85, needleDeg), y1: zgAngleY(cy, trackR - trackW * 0.85, needleDeg),
+        x2: zgAngleX(cx, trackR + trackW * 0.78, needleDeg), y2: zgAngleY(cy, trackR + trackW * 0.78, needleDeg),
+        color: withAlpha(livePowerColor, 0.92 * alpha), width: mLine(m, 5.2), cap: DashLineCap.round
+    )
+    canvas.drawLine(
+        x1: zgAngleX(cx, trackR - trackW * 0.80, needleDeg), y1: zgAngleY(cy, trackR - trackW * 0.80, needleDeg),
+        x2: zgAngleX(cx, trackR + trackW * 0.78, needleDeg), y2: zgAngleY(cy, trackR + trackW * 0.78, needleDeg),
+        color: rgba(255.0, 255.0, 255.0, alpha), width: mLine(m, 2.4), cap: DashLineCap.round
+    )
+
+    // Inner precision hairline ring
+    canvas.drawArc(cx: cx, cy: cy, radius: innerR, startDeg: 0.0, endDeg: 360.0, color: withAlpha(modeAccent, 0.58 * alpha), lineWidth: mLine(m, 1.6), cap: DashLineCap.butt)
+
+    // Exact centered speed readout between POWER · kW and KM/H
+    drawZgCenteredSpeedBlock(
+        canvas: canvas, m: m, s: s, cx: cx, cy: cy, r: r, innerR: innerR,
+        hasPower: hasPower, skew: isEco ? 0.0 : 0.10, kmhColor: modeAccent, alpha: alpha
+    )
+
+    // 6 O'Clock ALL-CAPS Frameless Mode Label (NO box, NO number)
+    let modeText: String
+    if mode == 1 {
+        modeText = "ECO"
+    } else if mode == 2 {
+        modeText = "STREET"
+    } else if mode == -1 {
+        modeText = "REVERSE"
+    } else {
+        modeText = "NEUTRAL"
+    }
+    canvas.drawText(
+        text: modeText,
+        x: cx, y: cy + r * 0.80,
+        size: dClamp(r * 0.10, 15.0, 22.0),
+        weight: DashFontWeight.heavy,
+        color: withAlpha(modeAccent, alpha),
+        align: DashTextAlign.center,
+        skew: isEco ? 0.0 : 0.12,
+        kern: 3.6
+    )
+}
+
+// MARK: - Circular ZEEHO SPORT Dial (4-Piece Split Mecha Armor + 36-Block Multi-Color LEDs + Full Regen + Katana Needle)
+
+private func drawZgSportCircularArmorDial(
+    canvas: DashCanvas,
+    m: DashScaleMetrics,
+    ctx: DashThemeContext,
+    cx: Double,
+    cy: Double,
+    r: Double,
+    hasPower: Bool,
+    smoothWatts: Double,
+    smoothG: Double,
+    peakPowerW: Double,
+    needleDeg: Double,
+    livePowerColor: DashColor,
+    unfoldT: Double
+) {
+    if unfoldT <= 0.01 { return }
+    let s = ctx.s
+    let alpha = dClamp(unfoldT * 1.5, 0.0, 1.0)
+    let innerR = r * 0.56
+    let rotOffset = (1.0 - unfoldT) * 22.0
+
+    // Pure carbon-obsidian dial well (zero fog)
+    canvas.fillCircle(cx: cx, cy: cy, radius: r * 0.98, color: rgba(8.0, 9.0, 12.0, 0.98 * alpha))
+    canvas.drawArc(cx: cx, cy: cy, radius: r * 0.76, startDeg: 0.0, endDeg: 360.0, color: rgba(255.0, 255.0, 255.0, 0.045 * alpha), lineWidth: 1.0, cap: DashLineCap.butt)
+    canvas.drawArc(cx: cx, cy: cy, radius: r * 0.64, startDeg: 0.0, endDeg: 360.0, color: rgba(255.0, 255.0, 255.0, 0.045 * alpha), lineWidth: 1.0, cap: DashLineCap.butt)
+
+    // 1. 4-Piece Split Mecha-Armor Outer Titanium Ring
+    let bezelW = dMax(5.0, r * 0.048)
+    let segStarts: [Double] = [136.0, 208.0, 274.0, 342.0]
+    let segEnds: [Double]   = [198.0, 266.0, 332.0, 404.0]
+    for i in 0..<4 {
+        let s0 = segStarts[i] + rotOffset
+        let s1 = segEnds[i] + rotOffset
+        canvas.drawArc(cx: cx, cy: cy, radius: r + 1.0, startDeg: s0, endDeg: s1, color: rgba(139.0, 149.0, 166.0, alpha), lineWidth: bezelW, cap: DashLineCap.butt)
+        canvas.drawArc(cx: cx, cy: cy, radius: r + bezelW * 0.45, startDeg: s0 + 2.0, endDeg: s1 - 2.0, color: rgba(238.0, 243.0, 250.0, alpha), lineWidth: mLine(m, 2.0), cap: DashLineCap.butt)
+    }
+
+    // Exposed Anodized F-Sport Crimson Inner Retaining Ring
+    canvas.drawArc(cx: cx, cy: cy, radius: r - bezelW * 0.65, startDeg: 134.0, endDeg: 406.0, color: rgba(255.0, 30.0, 60.0, alpha), lineWidth: mLine(m, 2.8), cap: DashLineCap.butt)
+
+    // 2. Full Regen Scale (-1.5 .. 0 kW) + Live Regen Arc (Restored for Sport!)
+    let trackR = r * 0.855
+    let trackW = dMax(8.5, r * 0.084)
+    canvas.drawArc(cx: cx, cy: cy, radius: trackR, startDeg: zgRegenMinDeg, endDeg: zgZeroDeg, color: rgba(24.0, 34.0, 38.0, alpha), lineWidth: trackW * 0.75, cap: DashLineCap.butt)
+    if hasPower {
+        drawZgRegenScaleAndArc(canvas: canvas, m: m, cx: cx, cy: cy, r: r, trackR: trackR, trackW: trackW, needleDeg: needleDeg, alpha: alpha)
+    }
+
+    // 3. 36-Block Multi-Tier Progressive LED Power Ring (0 .. 7.2 kW)
+    let totalBlocks = 36
+    let liveLit = hasPower ? iClamp(roundInt(dClamp(smoothWatts / 7200.0, 0.0, 1.0) * toDouble(totalBlocks)), 0, totalBlocks) : 0
+    let activeBlocks = unfoldT < 0.96 ? iClamp(roundInt(unfoldT * toDouble(totalBlocks)), 0, totalBlocks) : liveLit
+
+    for i in 0..<totalBlocks {
+        let a0 = zgZeroDeg + (toDouble(i) / toDouble(totalBlocks)) * 225.0
+        let a1 = zgZeroDeg + ((toDouble(i) + 0.72) / toDouble(totalBlocks)) * 225.0
+        let blockKw = ((toDouble(i) + 0.5) / toDouble(totalBlocks)) * 7.2
+        let blockCol = zgModePowerColor(blockKw * 1000.0, 3)
+        let isLit = i < activeBlocks
+        let drawCol = isLit
+            ? withAlpha(blockCol, 0.98 * alpha)
+            : (blockKw >= 4.4 ? rgba(255.0, 30.0, 60.0, 0.22 * alpha) : rgba(26.0, 31.0, 41.0, alpha))
+        canvas.drawArc(cx: cx, cy: cy, radius: trackR, startDeg: a0, endDeg: a1, color: drawCol, lineWidth: isLit ? trackW * 0.96 : trackW * 0.80, cap: DashLineCap.butt)
+    }
+
+    // Scale Numbers 0..6
+    let labelR = r * 0.695
+    let labelPt = dClamp(r * 0.088, 11.0, 18.0)
+    if hasPower {
+        for n in 0..<7 {
+            let deg = zgWattsToDeg(toDouble(n) * 1000.0)
+            canvas.drawText(
+                text: "\(n)",
+                x: zgAngleX(cx, labelR, deg), y: zgAngleY(cy, labelR, deg),
+                size: labelPt, weight: DashFontWeight.heavy,
+                color: n >= 4 ? rgba(255.0, 30.0, 60.0, alpha) : rgba(230.0, 238.0, 248.0, alpha),
+                align: DashTextAlign.center, monoDigits: true
+            )
+        }
+    }
+
+    // Peak marker & Long Skeleton Redline Katana Needle
+    let outerTickR = trackR + trackW * 0.48
+    if hasPower && peakPowerW > 220.0 {
+        let pDeg = zgWattsToDeg(peakPowerW)
+        drawZgPeakMarker(canvas: canvas, cx: cx, cy: cy, outerR: outerTickR + mPx(m, 2.0), deg: pDeg, size: dMax(6.0, r * 0.034), color: zgModePowerColor(peakPowerW, 3))
+    }
+    let activeDeg = unfoldT < 0.96 ? dLerp(zgRegenMinDeg, needleDeg, unfoldT) : needleDeg
+    canvas.drawLine(
+        x1: zgAngleX(cx, innerR + mPx(m, 4.0), activeDeg), y1: zgAngleY(cy, innerR + mPx(m, 4.0), activeDeg),
+        x2: zgAngleX(cx, trackR + trackW * 0.88, activeDeg), y2: zgAngleY(cy, trackR + trackW * 0.88, activeDeg),
+        color: withAlpha(livePowerColor, 0.96 * alpha), width: mLine(m, 5.4), cap: DashLineCap.butt
+    )
+    canvas.drawLine(
+        x1: zgAngleX(cx, innerR + mPx(m, 10.0), activeDeg), y1: zgAngleY(cy, innerR + mPx(m, 10.0), activeDeg),
+        x2: zgAngleX(cx, trackR + trackW * 0.92, activeDeg), y2: zgAngleY(cy, trackR + trackW * 0.92, activeDeg),
+        color: rgba(255.0, 255.0, 255.0, alpha), width: mLine(m, 2.0), cap: DashLineCap.butt
+    )
+
+    // Twin Concentric Crimson-Titanium Inner Ring
+    canvas.drawArc(cx: cx, cy: cy, radius: innerR, startDeg: 0.0, endDeg: 360.0, color: rgba(255.0, 30.0, 60.0, alpha), lineWidth: mLine(m, 2.4), cap: DashLineCap.butt)
+    canvas.drawArc(cx: cx, cy: cy, radius: innerR - mPx(m, 5.0), startDeg: 200.0, endDeg: 340.0, color: rgba(255.0, 255.0, 255.0, 0.24 * alpha), lineWidth: mLine(m, 1.0), cap: DashLineCap.butt)
+
+    // Exact centered italic speed readout between POWER · kW and KM/H
+    drawZgCenteredSpeedBlock(
+        canvas: canvas, m: m, s: s, cx: cx, cy: cy, r: r, innerR: innerR,
+        hasPower: hasPower, skew: 0.16, kmhColor: rgba(255.0, 30.0, 60.0), alpha: alpha
+    )
+
+    // Frameless ALL-CAPS "ZEEHO SPORT" at 6 O'Clock
+    drawZgZeehoSportWordmark(canvas: canvas, m: m, cx: cx, cy: cy + r * 0.80, scale: 0.72, sportReveal: 1.0, alpha: alpha)
+}
+
+private func drawZgPeakMarker(
+    canvas: DashCanvas,
+    cx: Double, cy: Double, outerR: Double, deg: Double, size: Double, color: DashColor
+) {
+    let tipR = outerR - size * 0.35
+    let baseR = outerR + size * 0.85
+    let spread = 2.6
+    let p = DashPath()
+    p.moveTo(zgAngleX(cx, tipR, deg), zgAngleY(cy, tipR, deg))
+    p.lineTo(zgAngleX(cx, baseR, deg - spread), zgAngleY(cy, baseR, deg - spread))
+    p.lineTo(zgAngleX(cx, baseR, deg + spread), zgAngleY(cy, baseR, deg + spread))
+    p.close()
+    canvas.fillPath(path: p, color: lightenColor(color, 0.22))
+}
+
+// MARK: - Dedicated Custom Non-Pillar Nitro Entry (100% Overrides Ninebot Left/Right Light Pillars!)
 
 public func drawLfaZeehoSportNitro(
     canvas: DashCanvas,
@@ -1651,18 +1189,8 @@ public func drawLfaZeehoSportNitro(
     let sp = ctx.screen
     let m = ctx.metrics
     let s = ctx.s
-    let primary = lzsNitroPrimaryColor(ctx.scheme, ctx.fx.effectTime)
-    let secondary = lzsNitroSecondaryColor(ctx.scheme, ctx.fx.effectTime)
-
-    let flash = dClamp(ctx.fx.ignitionFlash, 0.0, 1.0)
-    if flash > 0.02 {
-        canvas.drawRadialGlow(
-            cx: sp.width * 0.5, cy: sp.height * 0.5,
-            radius: dMax(sp.width, sp.height) * 0.65,
-            innerColor: withAlpha(lightenColor(primary, 0.55), 0.26 * flash),
-            outerColor: withAlpha(primary, 0.0)
-        )
-    }
+    let col = zgNitroColor(ctx.scheme, ctx.fx.effectTime)
+    let hi = lightenColor(col, 0.65)
 
     let navEase = smoothstep(ctx.reactiveFX.navMix)
     let workW = sp.width - sp.leftInset - sp.rightInset
@@ -1674,37 +1202,66 @@ public func drawLfaZeehoSportNitro(
     let dialCx = dLerp(sp.leftInset + workW * 0.5, sp.leftInset + workW * 0.605, navEase)
     let dialCy = sp.topInset + (workH - tpmsReserveH) * 0.50 + mHy(m, 4.0)
 
-    let pulse = 0.65 + 0.35 * dSin(ctx.fx.effectTime * 14.0)
-    canvas.drawArc(
-        cx: dialCx, cy: dialCy, radius: dialR * 1.022,
-        startDeg: 0.0, endDeg: 360.0,
-        color: withAlpha(primary, 0.48 * mix * pulse),
-        lineWidth: mLine(m, 2.8), cap: DashLineCap.butt
-    )
+    canvas.save()
+    canvas.clipOutKeepouts()
 
-    let tankFrac = dClamp(s.nitro.levelPercent / 100.0, 0.0, 1.0)
-    let tankR = dialR * 0.875
-    canvas.drawArc(
-        cx: dialCx, cy: dialCy, radius: tankR,
-        startDeg: 58.0, endDeg: 122.0,
-        color: rgba(42.0, 48.0, 62.0, 0.78 * mix),
-        lineWidth: mLine(m, 5.2), cap: DashLineCap.round
-    )
-    if tankFrac > 0.01 {
-        let halfSpan = 32.0 * tankFrac
-        let a0 = 90.0 - halfSpan
-        let a1 = 90.0 + halfSpan
+    // 1. Dual Counter-Rotating Supersonic Mach Rings tightly orbiting the circular bezel (ZERO edge pillars!)
+    let rot1 = dRem(ctx.fx.effectTime * 210.0, 360.0)
+    let rot2 = 360.0 - dRem(ctx.fx.effectTime * 155.0, 360.0)
+    for i in 0..<4 {
+        let a = rot1 + toDouble(i) * 90.0
         canvas.drawArc(
-            cx: dialCx, cy: dialCy, radius: tankR,
-            startDeg: a0, endDeg: a1,
-            color: withAlpha(secondary, 0.48 * mix),
-            lineWidth: mLine(m, 8.6), cap: DashLineCap.round
-        )
-        canvas.drawArc(
-            cx: dialCx, cy: dialCy, radius: tankR,
-            startDeg: a0, endDeg: a1,
-            color: withAlpha(lightenColor(primary, 0.42), 0.96 * mix),
-            lineWidth: mLine(m, 4.6), cap: DashLineCap.round
+            cx: dialCx, cy: dialCy, radius: dialR * 1.09,
+            startDeg: a, endDeg: a + 38.0,
+            color: withAlpha(col, 0.92 * mix),
+            lineWidth: mLine(m, 2.6), cap: DashLineCap.butt
         )
     }
+    for i in 0..<6 {
+        let a = rot2 + toDouble(i) * 60.0
+        canvas.drawArc(
+            cx: dialCx, cy: dialCy, radius: dialR * 1.14,
+            startDeg: a, endDeg: a + 18.0,
+            color: withAlpha(hi, 0.85 * mix),
+            lineWidth: mLine(m, 1.4), cap: DashLineCap.butt
+        )
+    }
+
+    // 2. Razor Horizontal Wind-Tunnel Slipstream Filaments (Never crosses center speed!)
+    let spanW = sp.width + 260.0
+    for i in 0..<14 {
+        let y = sp.topInset + 36.0 + dRem(toDouble(i) * 33.0, dMax(60.0, workH - 72.0))
+        let spd = 760.0 + toDouble(i % 4) * 260.0
+        let xHead = dRem(ctx.fx.effectTime * spd + toDouble(i) * 197.0, spanW) - 130.0
+        let len = 54.0 + toDouble(i % 3) * 38.0
+        let hitsCenter = dAbs(y - dialCy) < dialR * 0.56 && xHead > dialCx - dialR * 0.72 && (xHead - len) < dialCx + dialR * 0.72
+        if !hitsCenter {
+            let lineCol = i % 3 == 0 ? rgba(255.0, 255.0, 255.0, 0.52 * mix) : withAlpha(col, 0.56 * mix)
+            canvas.drawLine(
+                x1: xHead - len, y1: y, x2: xHead, y2: y,
+                color: lineCol, width: mLine(m, 1.4), cap: DashLineCap.butt
+            )
+        }
+    }
+
+    // 3. Precision Curved NOS Pressure Tank Arc inside 6 o'clock bezel mouth
+    let tankFrac = dClamp(s.nitro.levelPercent / 100.0, 0.0, 1.0)
+    let tankR = dialR * 0.945
+    canvas.drawArc(
+        cx: dialCx, cy: dialCy, radius: tankR,
+        startDeg: 60.0, endDeg: 120.0,
+        color: rgba(27.0, 34.0, 44.0, 0.85 * mix),
+        lineWidth: mLine(m, 4.5), cap: DashLineCap.round
+    )
+    if tankFrac > 0.01 {
+        let halfSpan = 30.0 * tankFrac
+        canvas.drawArc(
+            cx: dialCx, cy: dialCy, radius: tankR,
+            startDeg: 90.0 - halfSpan, endDeg: 90.0 + halfSpan,
+            color: withAlpha(hi, 0.96 * mix),
+            lineWidth: mLine(m, 4.5), cap: DashLineCap.round
+        )
+    }
+
+    canvas.restore()
 }

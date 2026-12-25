@@ -93,6 +93,7 @@ class LfaZeehoSportThemeTest {
         val pkg = HotThemePackageParser.parse(files)
         val manifest = pkg.manifest
         assertEquals("lfa_zeeho_sport", manifest.id)
+        assertEquals("ZEEHO GEAR", manifest.name)
         assertTrue(manifest.resolvedCapabilities.usesGear)
 
         val prog = FluxCompiler.compile(pkg.swiftSource, manifest.entry, manifest.nitroEntry)
@@ -116,7 +117,7 @@ class LfaZeehoSportThemeTest {
             timestampMs = 1_730_000_000_000L
         )
 
-        // Gear 1 -> ECO (Emerald-Mint)
+        // Gear 1 -> ECO + full -1.5 regen scale + uppercase KM/H
         val c1 = CapturingTestCanvas()
         assertNull(
             FluxRuntime.renderTheme(
@@ -126,9 +127,11 @@ class LfaZeehoSportThemeTest {
         )
         assertEquals(0, c1.saveDepth)
         assertTrue(c1.texts.any { it == "ECO" })
-        assertTrue(c1.texts.any { it.contains("RNG 68km") })
+        assertTrue(c1.texts.any { it == "KM/H" })
+        assertTrue(c1.texts.any { it == "-1.5" })
+        assertTrue(c1.texts.any { it.contains("RNG 68KM") })
 
-        // Gear 2 -> STREET (Blazing Amber-Gold)
+        // Gear 2 -> STREET
         val c2 = CapturingTestCanvas()
         assertNull(
             FluxRuntime.renderTheme(
@@ -139,27 +142,31 @@ class LfaZeehoSportThemeTest {
         assertEquals(0, c2.saveDepth)
         assertTrue(c2.texts.any { it == "STREET" })
 
-        // Shift into Gear 3 -> ZEEHO Sport full-screen cinematic takeover (t = 0.25s)
+        // Shift into Gear 3 -> ZEEHO SPORT cinema (Act 2 at t = 0.50s)
         val c3Anim = CapturingTestCanvas()
         assertNull(
             FluxRuntime.renderTheme(
                 inst, manifest.id, c3Anim, powerFX, reactiveFX,
-                baseSnap.copy(vehicleGear = VehicleGearReading.fromExternalControllerRaw(3), timestampMs = 1_730_000_000_500L)
+                baseSnap.copy(vehicleGear = VehicleGearReading.fromExternalControllerRaw(3), timestampMs = 1_730_000_000_750L)
             )
         )
         assertEquals(0, c3Anim.saveDepth)
-        assertTrue(c3Anim.texts.any { it == "ZEEHO Sport" })
+        assertTrue(c3Anim.texts.any { it == "ZEEHO" })
+        assertTrue(c3Anim.texts.any { it == "SPORT" })
 
-        // Gear 4 raw must clamp to Gear 3 (no 4+)
+        // Settled Gear 3 (and Gear 4 raw clamp) -> Split-Armor Circular ZEEHO SPORT + regen scale
         val c4Clamp = CapturingTestCanvas()
         assertNull(
             FluxRuntime.renderTheme(
                 inst, manifest.id, c4Clamp, powerFX, reactiveFX,
-                baseSnap.copy(vehicleGear = VehicleGearReading.fromExternalControllerRaw(4), timestampMs = 1_730_000_001_800L)
+                baseSnap.copy(vehicleGear = VehicleGearReading.fromExternalControllerRaw(4), timestampMs = 1_730_000_002_200L)
             )
         )
         assertEquals(0, c4Clamp.saveDepth)
-        assertTrue(c4Clamp.texts.any { it == "ZEEHO Sport" })
+        assertTrue(c4Clamp.texts.any { it == "ZEEHO" })
+        assertTrue(c4Clamp.texts.any { it == "SPORT" })
+        assertTrue(c4Clamp.texts.any { it == "-1.5" })
+        assertTrue(c4Clamp.texts.any { it == "KM/H" })
 
         // Powertrain redline overlay draws zero ops when null and draws warning pill when active
         val cSilent = CapturingTestCanvas()
