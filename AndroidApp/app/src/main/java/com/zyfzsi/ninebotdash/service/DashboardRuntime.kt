@@ -800,6 +800,14 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         }
 
     private fun loadInitialUiState(): DashboardUiState {
+        if (!prefs.getBoolean("nd_prune_non_gear_bundled_v1", false)) {
+            for (legacyId in AndroidHotThemeStore.LEGACY_NON_GEAR_BUNDLED_IDS) {
+                if (hotThemeStore.isInstalled(legacyId)) {
+                    hotThemeStore.uninstall(legacyId)
+                }
+            }
+            prefs.edit().putBoolean("nd_prune_non_gear_bundled_v1", true).apply()
+        }
         val gitAccelCfg = loadStoredGitAccelerationConfig()
         val installedHot = hotThemeStore.installedThemes()
         val savedThemeRaw = prefs.getString("nd_theme", null)

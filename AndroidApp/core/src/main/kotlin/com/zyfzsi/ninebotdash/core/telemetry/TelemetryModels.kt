@@ -553,8 +553,9 @@ class DemoRideSimulator {
             speed
         }
         val demoGearRaw = when {
-            speed >= 48.0 -> 3
-            speed >= 26.0 -> 2
+            speed >= 52.0 -> 4
+            speed >= 34.0 -> 3
+            speed >= 18.0 -> 2
             else -> 1
         }
         val demoGear = VehicleGearReading(

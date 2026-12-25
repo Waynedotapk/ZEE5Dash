@@ -125,7 +125,7 @@ class LfaZeehoSportThemeTest {
                 baseSnap.copy(
                     speedKmh = 0.0,
                     vehiclePowerWatts = 0.0,
-                    vehicleGear = VehicleGearReading.fromExternalControllerRaw(2),
+                    vehicleGear = VehicleGearReading.fromExternalControllerRaw(3),
                     timestampMs = 1_730_000_000_000L
                 )
             )
@@ -134,7 +134,7 @@ class LfaZeehoSportThemeTest {
         assertTrue(cParked.texts.any { it == "STREET" })
         assertTrue(cParked.texts.none { it == "BATTERY" || it == "OUTPUT" })
 
-        // Gear 1 -> ECO + full -1.5 regen scale + uppercase KM/H + wings awakened while riding
+        // Gear 1 -> ASSISTANT
         val c1 = CapturingTestCanvas()
         assertNull(
             FluxRuntime.renderTheme(
@@ -143,12 +143,12 @@ class LfaZeehoSportThemeTest {
             )
         )
         assertEquals(0, c1.saveDepth)
-        assertTrue(c1.texts.any { it == "ECO" })
+        assertTrue(c1.texts.any { it == "ASSISTANT" })
         assertTrue(c1.texts.any { it == "KM/H" })
         assertTrue(c1.texts.any { it == "-1.5" })
         assertTrue(c1.texts.any { it.contains("RNG 68KM") })
 
-        // Gear 2 -> STREET
+        // Gear 2 -> ECO
         val c2 = CapturingTestCanvas()
         assertNull(
             FluxRuntime.renderTheme(
@@ -157,33 +157,44 @@ class LfaZeehoSportThemeTest {
             )
         )
         assertEquals(0, c2.saveDepth)
-        assertTrue(c2.texts.any { it == "STREET" })
+        assertTrue(c2.texts.any { it == "ECO" })
 
-        // Shift into Gear 3 -> ZEEHO SPORT cinema (Act 2 at t = 0.50s)
-        val c3Anim = CapturingTestCanvas()
+        // Gear 3 -> STREET
+        val c3 = CapturingTestCanvas()
         assertNull(
             FluxRuntime.renderTheme(
-                inst, manifest.id, c3Anim, powerFX, reactiveFX,
-                baseSnap.copy(vehicleGear = VehicleGearReading.fromExternalControllerRaw(3), timestampMs = 1_730_000_000_750L)
+                inst, manifest.id, c3, powerFX, reactiveFX,
+                baseSnap.copy(vehicleGear = VehicleGearReading.fromExternalControllerRaw(3), timestampMs = 1_730_000_000_500L)
             )
         )
-        assertEquals(0, c3Anim.saveDepth)
-        assertTrue(c3Anim.texts.any { it == "ZEEHO" })
-        assertTrue(c3Anim.texts.any { it == "SPORT" })
+        assertEquals(0, c3.saveDepth)
+        assertTrue(c3.texts.any { it == "STREET" })
 
-        // Settled Gear 3 (and Gear 4 raw clamp) -> Split-Armor Circular ZEEHO SPORT + regen scale
-        val c4Clamp = CapturingTestCanvas()
+        // Shift into Gear 4 -> ZEEHO SPORT cinema (Act 2 at t = 0.50s)
+        val c4Anim = CapturingTestCanvas()
         assertNull(
             FluxRuntime.renderTheme(
-                inst, manifest.id, c4Clamp, powerFX, reactiveFX,
-                baseSnap.copy(vehicleGear = VehicleGearReading.fromExternalControllerRaw(4), timestampMs = 1_730_000_002_200L)
+                inst, manifest.id, c4Anim, powerFX, reactiveFX,
+                baseSnap.copy(vehicleGear = VehicleGearReading.fromExternalControllerRaw(4), timestampMs = 1_730_000_001_000L)
             )
         )
-        assertEquals(0, c4Clamp.saveDepth)
-        assertTrue(c4Clamp.texts.any { it == "ZEEHO" })
-        assertTrue(c4Clamp.texts.any { it == "SPORT" })
-        assertTrue(c4Clamp.texts.any { it == "-1.5" })
-        assertTrue(c4Clamp.texts.any { it == "KM/H" })
+        assertEquals(0, c4Anim.saveDepth)
+        assertTrue(c4Anim.texts.any { it == "ZEEHO" })
+        assertTrue(c4Anim.texts.any { it == "SPORT" })
+
+        // Settled Gear 4 -> Split-Armor Circular ZEEHO SPORT + regen scale + KM/H
+        val c4Settled = CapturingTestCanvas()
+        assertNull(
+            FluxRuntime.renderTheme(
+                inst, manifest.id, c4Settled, powerFX, reactiveFX,
+                baseSnap.copy(vehicleGear = VehicleGearReading.fromExternalControllerRaw(4), timestampMs = 1_730_000_002_600L)
+            )
+        )
+        assertEquals(0, c4Settled.saveDepth)
+        assertTrue(c4Settled.texts.any { it == "ZEEHO" })
+        assertTrue(c4Settled.texts.any { it == "SPORT" })
+        assertTrue(c4Settled.texts.any { it == "-1.5" })
+        assertTrue(c4Settled.texts.any { it == "KM/H" })
 
         // Powertrain redline overlay draws zero ops when null and draws warning pill when active
         val cSilent = CapturingTestCanvas()

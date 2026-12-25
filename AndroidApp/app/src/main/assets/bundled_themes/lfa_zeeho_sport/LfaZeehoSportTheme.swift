@@ -50,31 +50,34 @@ private let zgPalette = DashThemePalette(
     accentRegen: rgba(28.0, 232.0, 158.0)
 )
 
-// MARK: - 3-Mode Resolution (ECO / STREET / ZEEHO SPORT — No Gear 4+)
+// MARK: - 4-Mode Resolution (1 = ASSISTANT / 2 = ECO / 3 = STREET / 4 = ZEEHO SPORT)
 
 private func zgResolveMode(_ ctx: DashThemeContext) -> Int {
     if !ctx.effectiveGear.hasData {
-        return 2 // Default clean STREET presentation when no gear sensor connected
+        return 3 // Default clean STREET presentation when no gear sensor connected
     }
     if let raw = ctx.effectiveGear.rawValue {
         if raw < 0 { return -1 }
         if raw == 0 { return 0 }
         if raw == 1 { return 1 }
         if raw == 2 { return 2 }
-        return 3
+        if raw == 3 { return 3 }
+        return 4
     }
     let lbl = ctx.effectiveGear.label
     if lbl == "R" { return -1 }
     if lbl == "1" { return 1 }
     if lbl == "2" { return 2 }
-    if lbl == "3" || lbl == "S" || lbl == "S+" { return 3 }
+    if lbl == "3" { return 3 }
+    if lbl == "4" || lbl == "S" || lbl == "S+" { return 4 }
     return 0
 }
 
 private func zgModeAccent(_ mode: Int) -> DashColor {
-    if mode == 1 { return rgba(24.0, 230.0, 184.0) }   // ECO: Ice-Jade
-    if mode == 2 { return rgba(255.0, 176.0, 24.0) }   // STREET: Solar Amber
-    if mode == 3 { return rgba(255.0, 30.0, 60.0) }    // ZEEHO SPORT: F-Sport Crimson
+    if mode == 1 { return rgba(124.0, 196.0, 250.0) }  // 1 = ASSISTANT: Calm Titanium-Ice Blue
+    if mode == 2 { return rgba(24.0, 230.0, 184.0) }   // 2 = ECO: Ice-Jade
+    if mode == 3 { return rgba(255.0, 176.0, 24.0) }   // 3 = STREET: Solar Amber
+    if mode == 4 { return rgba(255.0, 30.0, 60.0) }    // 4 = ZEEHO SPORT: F-Sport Crimson
     if mode == -1 { return rgba(255.0, 112.0, 24.0) }  // REVERSE: Warning Orange
     return rgba(164.0, 178.0, 198.0)                   // NEUTRAL: Brushed Titanium
 }
@@ -88,6 +91,14 @@ private func zgModePowerColor(_ watts: Double, _ mode: Int) -> DashColor {
     }
     let kw = dMax(0.0, watts / 1000.0)
     if mode == 1 {
+        // ASSISTANT: Brushed Silver -> Pale Ice Blue -> Sky Blue -> Soft Amber -> Redline
+        if kw <= 1.2 { return mixColor(rgba(182.0, 206.0, 228.0), rgba(112.0, 196.0, 252.0), kw / 1.2) }
+        if kw <= 2.5 { return mixColor(rgba(112.0, 196.0, 252.0), rgba(56.0, 152.0, 255.0), (kw - 1.2) / 1.3) }
+        if kw <= 3.8 { return mixColor(rgba(56.0, 152.0, 255.0), rgba(255.0, 186.0, 56.0), (kw - 2.5) / 1.3) }
+        if kw <= 5.0 { return mixColor(rgba(255.0, 186.0, 56.0), rgba(255.0, 92.0, 38.0), (kw - 3.8) / 1.2) }
+        return mixColor(rgba(255.0, 92.0, 38.0), rgba(255.0, 30.0, 60.0), dClamp((kw - 5.0) / 2.2, 0.0, 1.0))
+    }
+    if mode == 2 {
         // ECO: Glacier Mint -> Electric Cyan -> Deep Cobalt -> Caution Amber -> Crimson Redline
         if kw <= 1.2 { return mixColor(rgba(24.0, 232.0, 184.0), rgba(0.0, 214.0, 245.0), kw / 1.2) }
         if kw <= 2.5 { return mixColor(rgba(0.0, 214.0, 245.0), rgba(46.0, 140.0, 255.0), (kw - 1.2) / 1.3) }
@@ -95,7 +106,7 @@ private func zgModePowerColor(_ watts: Double, _ mode: Int) -> DashColor {
         if kw <= 5.0 { return mixColor(rgba(255.0, 182.0, 36.0), rgba(255.0, 86.0, 36.0), (kw - 3.8) / 1.2) }
         return mixColor(rgba(255.0, 86.0, 36.0), rgba(255.0, 28.0, 56.0), dClamp((kw - 5.0) / 2.2, 0.0, 1.0))
     }
-    if mode == 3 {
+    if mode == 4 {
         // ZEEHO SPORT: Titanium-White -> Track Yellow -> Racing Orange -> F-Sport Crimson -> White-Hot Redline
         if kw <= 1.2 { return mixColor(rgba(214.0, 226.0, 242.0), rgba(255.0, 224.0, 54.0), kw / 1.2) }
         if kw <= 2.5 { return mixColor(rgba(255.0, 224.0, 54.0), rgba(255.0, 114.0, 24.0), (kw - 1.2) / 1.3) }
@@ -179,7 +190,7 @@ public func drawLfaZeehoSportTheme(
     let work = stage.workRect
 
     let mode = zgResolveMode(ctx)
-    let isSport = mode == 3
+    let isSport = mode == 4
     let modeAccent = zgModeAccent(mode)
 
     let shiftElapsed = ctx.fx.gearShiftElapsedSec
@@ -351,7 +362,7 @@ private func drawZgSportCinema(
             drawZgCleanWings(
                 canvas: canvas, work: work, m: m, ctx: ctx,
                 dialCx: dialCx, dialCy: dialCy, dialR: dialR,
-                mode: 2, modeAccent: zgModeAccent(2), livePowerColor: zgModePowerColor(smoothWatts, 2),
+                mode: 3, modeAccent: zgModeAccent(3), livePowerColor: zgModePowerColor(smoothWatts, 3),
                 hasPower: hasPower, smoothWatts: smoothWatts, smoothG: smoothG,
                 navEase: navEase,
                 leftAlpha: oldA * awakeLeft,
@@ -362,10 +373,10 @@ private func drawZgSportCinema(
             drawZgEcoStreetCircularDial(
                 canvas: canvas, m: m, ctx: ctx,
                 cx: dialCx, cy: dialCy, r: dialR * shrink,
-                mode: 2, modeAccent: zgModeAccent(2),
+                mode: 3, modeAccent: zgModeAccent(3),
                 hasPower: hasPower, smoothWatts: smoothWatts, smoothG: smoothG,
                 peakPowerW: peakPowerW, needleDeg: needleDeg,
-                livePowerColor: zgModePowerColor(smoothWatts, 2), alpha: oldA
+                livePowerColor: zgModePowerColor(smoothWatts, 3), alpha: oldA
             )
         }
 
@@ -423,7 +434,7 @@ private func drawZgSportCinema(
         drawZgCleanWings(
             canvas: canvas, work: work, m: m, ctx: ctx,
             dialCx: dialCx, dialCy: dialCy, dialR: dialR,
-            mode: 3, modeAccent: zgModeAccent(3), livePowerColor: livePowerColor,
+            mode: 4, modeAccent: zgModeAccent(4), livePowerColor: livePowerColor,
             hasPower: hasPower, smoothWatts: smoothWatts, smoothG: smoothG,
             navEase: navEase,
             leftAlpha: p * awakeLeft,
@@ -533,7 +544,7 @@ private func drawZgCleanWings(
 ) {
     if leftAlpha <= 0.02 && guidesAlpha <= 0.02 && rightAlpha <= 0.02 { return }
     let s = ctx.s
-    let isSport = mode == 3
+    let isSport = mode == 4
     let leftDx = (1.0 - leftAlpha) * mWx(m, 34.0)
     let rightDx = (1.0 - rightAlpha) * mWx(m, 34.0)
 
@@ -952,21 +963,21 @@ private func drawZgEcoStreetCircularDial(
 ) {
     if alpha <= 0.01 { return }
     let s = ctx.s
-    let isEco = mode == 1
+    let isCoolMode = mode == 1 || mode == 2
     let innerR = r * 0.565
 
     // Pure obsidian dial well
     canvas.fillCircle(cx: cx, cy: cy, radius: r * 0.98, color: rgba(9.0, 11.0, 15.0, 0.98 * alpha))
 
     // Outer LFA sliding track ears
-    let earCol = isEco ? rgba(61.0, 82.0, 84.0, alpha) : rgba(107.0, 90.0, 60.0, alpha)
+    let earCol = isCoolMode ? rgba(61.0, 82.0, 84.0, alpha) : rgba(107.0, 90.0, 60.0, alpha)
     canvas.drawArc(cx: cx, cy: cy, radius: r * 1.06, startDeg: 158.0, endDeg: 202.0, color: earCol, lineWidth: mLine(m, 2.6), cap: DashLineCap.round)
     canvas.drawArc(cx: cx, cy: cy, radius: r * 1.06, startDeg: 338.0, endDeg: 382.0, color: earCol, lineWidth: mLine(m, 2.6), cap: DashLineCap.round)
 
     // Machined brushed-titanium closed 360 bezel
     let bezelW = dMax(4.5, r * 0.044)
-    let bezelBody = isEco ? rgba(76.0, 88.0, 100.0, alpha) : rgba(122.0, 116.0, 104.0, alpha)
-    let bezelSpec = isEco ? rgba(184.0, 204.0, 214.0, alpha) : rgba(230.0, 220.0, 200.0, alpha)
+    let bezelBody = isCoolMode ? rgba(76.0, 88.0, 100.0, alpha) : rgba(122.0, 116.0, 104.0, alpha)
+    let bezelSpec = isCoolMode ? rgba(184.0, 204.0, 214.0, alpha) : rgba(230.0, 220.0, 200.0, alpha)
     canvas.drawArc(cx: cx, cy: cy, radius: r, startDeg: 0.0, endDeg: 360.0, color: bezelBody, lineWidth: bezelW, cap: DashLineCap.butt)
     canvas.drawArc(cx: cx, cy: cy, radius: r, startDeg: 200.0, endDeg: 286.0, color: bezelSpec, lineWidth: bezelW * 0.62, cap: DashLineCap.round)
     canvas.drawArc(cx: cx, cy: cy, radius: r, startDeg: 28.0, endDeg: 104.0, color: withAlpha(bezelSpec, 0.68 * alpha), lineWidth: bezelW * 0.56, cap: DashLineCap.round)
@@ -1059,29 +1070,32 @@ private func drawZgEcoStreetCircularDial(
     // Exact centered speed readout between POWER · kW and KM/H
     drawZgCenteredSpeedBlock(
         canvas: canvas, m: m, s: s, cx: cx, cy: cy, r: r, innerR: innerR,
-        hasPower: hasPower, skew: isEco ? 0.0 : 0.10, kmhColor: modeAccent, alpha: alpha
+        hasPower: hasPower, skew: isCoolMode ? 0.0 : 0.10, kmhColor: modeAccent, alpha: alpha
     )
 
     // 6 O'Clock ALL-CAPS Frameless Mode Label (NO box, NO number)
     let modeText: String
     if mode == 1 {
-        modeText = "ECO"
+        modeText = "ASSISTANT"
     } else if mode == 2 {
+        modeText = "ECO"
+    } else if mode == 3 {
         modeText = "STREET"
     } else if mode == -1 {
         modeText = "REVERSE"
     } else {
         modeText = "NEUTRAL"
     }
+    let modeSize = mode == 1 ? dClamp(r * 0.086, 13.0, 18.5) : dClamp(r * 0.10, 15.0, 22.0)
     canvas.drawText(
         text: modeText,
         x: cx, y: cy + r * 0.80,
-        size: dClamp(r * 0.10, 15.0, 22.0),
+        size: modeSize,
         weight: DashFontWeight.heavy,
         color: withAlpha(modeAccent, alpha),
         align: DashTextAlign.center,
-        skew: isEco ? 0.0 : 0.12,
-        kern: 3.6
+        skew: isCoolMode ? 0.0 : 0.12,
+        kern: mode == 1 ? 2.4 : 3.6
     )
 }
 
@@ -1144,7 +1158,7 @@ private func drawZgSportCircularArmorDial(
         let a0 = zgZeroDeg + (toDouble(i) / toDouble(totalBlocks)) * 225.0
         let a1 = zgZeroDeg + ((toDouble(i) + 0.72) / toDouble(totalBlocks)) * 225.0
         let blockKw = ((toDouble(i) + 0.5) / toDouble(totalBlocks)) * 7.2
-        let blockCol = zgModePowerColor(blockKw * 1000.0, 3)
+        let blockCol = zgModePowerColor(blockKw * 1000.0, 4)
         let isLit = i < activeBlocks
         let drawCol = isLit
             ? withAlpha(blockCol, 0.98 * alpha)
@@ -1172,7 +1186,7 @@ private func drawZgSportCircularArmorDial(
     let outerTickR = trackR + trackW * 0.48
     if hasPower && peakPowerW > 220.0 {
         let pDeg = zgWattsToDeg(peakPowerW)
-        drawZgPeakMarker(canvas: canvas, cx: cx, cy: cy, outerR: outerTickR + mPx(m, 2.0), deg: pDeg, size: dMax(6.0, r * 0.034), color: zgModePowerColor(peakPowerW, 3))
+        drawZgPeakMarker(canvas: canvas, cx: cx, cy: cy, outerR: outerTickR + mPx(m, 2.0), deg: pDeg, size: dMax(6.0, r * 0.034), color: zgModePowerColor(peakPowerW, 4))
     }
     let activeDeg = unfoldT < 0.96 ? dLerp(zgRegenMinDeg, needleDeg, unfoldT) : needleDeg
     canvas.drawLine(

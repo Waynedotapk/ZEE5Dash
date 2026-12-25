@@ -343,7 +343,7 @@ class AndroidDashboardRenderer(
             shouldSkipBaseThemeForNitro(theme, nitroFX)
         }
         if (!nitroFullyOpaque) {
-            val needsZeehoViewport = screenProfile.id == DashScreenProfile.ZEEHO_SIX_TWO_INCH.id
+            val needsZeehoViewport = screenProfile.id == DashScreenProfile.ZEEHO_SIX_TWO_INCH.id && !theme.capabilities.isReactiveLayout
             val needsLegacyViewport = !needsZeehoViewport && !theme.capabilities.isReactiveLayout && (logicalW != WIDTH || logicalH != HEIGHT)
             if (needsZeehoViewport) {
                 // Render themes in their native 16:9 reference coordinate space (848x480 with 48px top bar
@@ -504,7 +504,7 @@ class AndroidDashboardRenderer(
         }
         val instance = store.executable(installId)
         if (!nitroFullyOpaque) {
-            val needsZeehoViewport = screenProfile.id == DashScreenProfile.ZEEHO_SIX_TWO_INCH.id
+            val needsZeehoViewport = screenProfile.id == DashScreenProfile.ZEEHO_SIX_TWO_INCH.id && !desc.capabilities.isReactiveLayout
             val needsLegacyViewport = !needsZeehoViewport && !desc.capabilities.isReactiveLayout && (logicalW != WIDTH || logicalH != HEIGHT)
             if (needsZeehoViewport) {
                 val srcW = WIDTH.toDouble()

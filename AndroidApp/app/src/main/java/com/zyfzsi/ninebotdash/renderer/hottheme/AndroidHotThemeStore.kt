@@ -29,39 +29,24 @@ class AndroidHotThemeStore(private val baseDir: File) {
             val repoUrl: String
         )
 
-        const val DEFAULT_AE5I_THEME_ID = "hot.waynedotapk.retro_twin_dial"
+        const val DEFAULT_AE5I_THEME_ID = "hot.waynedotapk.lfa_zeeho_sport"
 
-        /** Built-in themes kept visible in ZEEHODash UI (upstream files remain intact). */
-        val CURATED_BUILTIN_THEMES: Set<DashboardTheme> = setOf(
-            DashboardTheme.STUDIO_4580012345, // Ferrari Giallo
-            DashboardTheme.PAPAYA_720         // McLaren 720S
+        /** Only gear-reactive themes are bundled in ZEE5Dash; upstream built-ins stay hidden unless imported. */
+        val CURATED_BUILTIN_THEMES: Set<DashboardTheme> = emptySet()
+
+        /** Legacy non-gear bundled theme IDs pruned once on upgrade from v1.7.4 or earlier. */
+        val LEGACY_NON_GEAR_BUNDLED_IDS: Set<String> = setOf(
+            "hot.waynedotapk.retro_twin_dial",
+            "hot.waynedotapk.lfa_cluster",
+            "hot.waynedotapk.motec_rally",
+            "hot.waynedotapk.vfd_digidash"
         )
 
         val BUNDLED_AE5I_THEMES: List<BundledThemeAsset> = listOf(
             BundledThemeAsset(
-                slug = "retro_twin_dial",
-                installId = "hot.waynedotapk.retro_twin_dial",
-                repoUrl = "https://github.com/Waynedotapk/ninebot-theme-retro-twin-dial"
-            ),
-            BundledThemeAsset(
-                slug = "lfa_cluster",
-                installId = "hot.waynedotapk.lfa_cluster",
-                repoUrl = "https://github.com/Waynedotapk/ninebot-theme-lfa-cluster"
-            ),
-            BundledThemeAsset(
                 slug = "lfa_zeeho_sport",
                 installId = "hot.waynedotapk.lfa_zeeho_sport",
                 repoUrl = "https://github.com/Waynedotapk/ninebot-theme-lfa-cluster"
-            ),
-            BundledThemeAsset(
-                slug = "motec_rally",
-                installId = "hot.waynedotapk.motec_rally",
-                repoUrl = "https://github.com/Waynedotapk/ninebot-theme-motec-rally"
-            ),
-            BundledThemeAsset(
-                slug = "vfd_digidash",
-                installId = "hot.waynedotapk.vfd_digidash",
-                repoUrl = "https://github.com/Waynedotapk/ninebot-theme-vfd-digidash"
             )
         )
     }
@@ -131,6 +116,7 @@ class AndroidHotThemeStore(private val baseDir: File) {
         is ThemeSelection.Builtin -> AnyThemeDescriptor.fromBuiltin(selection.theme)
         is ThemeSelection.Hot -> installedTheme(selection.installId)
             ?.let { AnyThemeDescriptor.fromHot(it) }
+            ?: installedTheme(DEFAULT_AE5I_THEME_ID)?.let { AnyThemeDescriptor.fromHot(it) }
             ?: AnyThemeDescriptor.fromBuiltin(DashboardTheme.PAPAYA_720)
     }
 
