@@ -2313,6 +2313,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
     }
 
     private fun setupMediaSessionMonitor() {
+        mediaSessionMonitor.onLog = { msg -> appendLog(msg, "MEDIA") }
         mediaSessionMonitor.onAlbumArtChanged = { bmp ->
             if (!_uiState.value.isDemoMode) {
                 renderer.setDynamicMediaAlbumArt(bmp)

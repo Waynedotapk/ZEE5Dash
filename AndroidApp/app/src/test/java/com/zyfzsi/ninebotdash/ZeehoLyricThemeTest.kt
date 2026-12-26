@@ -192,4 +192,28 @@ class ZeehoLyricThemeTest {
         assertNull(FluxRuntime.renderNitro(inst, manifest.id, cNitro, nCtx))
         assertEquals(0, cNitro.saveDepth)
     }
+
+    @Test
+    fun mediaLyricArbiterPreventsStaleMetadataFromOverwritingLiveTickerOrBroadcast() {
+        val arbiter = com.zyfzsi.ninebotdash.service.MediaLyricArbiter()
+        // Initial line 1 from MediaSession metadata
+        assertTrue(arbiter.onMetadata("第一句歌词", "", "周杰伦", "夜曲", 214_000L, "MediaSessionBind"))
+        assertEquals("第一句歌词", arbiter.displayedTitle)
+
+        // Line 2 arrives via ColorOS / Flyme Notification.tickerText
+        assertTrue(arbiter.onNotificationTicker("第二句歌词来了"))
+        assertEquals("第二句歌词来了", arbiter.displayedTitle)
+
+        // Polling the same frozen MediaMetadata line 1 MUST NOT overwrite line 2!
+        assertEquals(false, arbiter.onMetadata("第一句歌词", "", "周杰伦", "夜曲", 214_000L, "MediaSessionPoll"))
+        assertEquals("第二句歌词来了", arbiter.displayedTitle)
+
+        // Line 3 arrives via car Bluetooth broadcast
+        assertTrue(arbiter.onMusicBroadcast("第三句歌词继续"))
+        assertEquals("第三句歌词继续", arbiter.displayedTitle)
+
+        // Track changes -> clears stale ticker/broadcast and displays new song's title/line 1
+        assertTrue(arbiter.onMetadata("新歌第一句", "", "林俊杰", "江南", 268_000L, "MediaSessionPoll"))
+        assertEquals("新歌第一句", arbiter.displayedTitle)
+    }
 }
