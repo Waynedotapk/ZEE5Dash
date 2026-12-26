@@ -359,8 +359,9 @@ class AndroidDashCanvas(
         }
         configureTextPaint(textPaint, effectiveSize, weight, monoDigits, skew, kern)
         val measured = measureLineWidth(textPaint, text, kern)
-        val drawX = alignedX(x, measured, align)
         val capH = measureCapHeight(textPaint, effectiveSize)
+        val skewCenterComp = if (align == DashTextAlign.CENTER && skew != 0.0) (capH * skew * 0.5).toFloat() else 0f
+        val drawX = alignedX(x, measured, align) - skewCenterComp
         val baselineY = y.toFloat() + capH * 0.5f
 
         val shadowRadius = if (kern != 0.0) 10f else 12f
@@ -417,8 +418,9 @@ class AndroidDashCanvas(
         if (text.isEmpty()) return
         configureTextPaint(textPaint, size, DashFontWeight.HEAVY, monoDigits = true, skew = skew, kern = kern)
         val width = measureLineWidth(textPaint, text, kern)
-        val x0 = alignedX(x, width, align)
         val cap = measureCapHeight(textPaint, size)
+        val skewCenterComp = if (align == DashTextAlign.CENTER && skew != 0.0) (cap * skew * 0.5).toFloat() else 0f
+        val x0 = alignedX(x, width, align) - skewCenterComp
         val baseline = y.toFloat() + cap * 0.5f
 
         val fallback = colors.lastOrNull() ?: rgba(255.0, 255.0, 255.0)
