@@ -79,6 +79,8 @@ class AndroidDashboardRenderer(
     var activePowertrainAlert: ZeehoPowertrainAlert? = null
     @Volatile
     private var dynamicMapBackdrop: Bitmap? = null
+    @Volatile
+    private var dynamicMediaAlbumArt: Bitmap? = null
     private data class BoundWallpaper(
         val themeId: String,
         val bitmap: Bitmap,
@@ -145,6 +147,10 @@ class AndroidDashboardRenderer(
 
     fun setDynamicMapBackdrop(bitmap: Bitmap?) {
         dynamicMapBackdrop = bitmap
+    }
+
+    fun setDynamicMediaAlbumArt(bitmap: Bitmap?) {
+        dynamicMediaAlbumArt = bitmap
     }
 
     /**
@@ -234,6 +240,7 @@ class AndroidDashboardRenderer(
 
     private fun loadSprite(name: String): Bitmap? {
         if (name == "__nav_map_backdrop") return dynamicMapBackdrop
+        if (name == "__media_album_art") return dynamicMediaAlbumArt
         spriteCache[name]?.let { return it }
         if (missingSprites.contains(name)) return null
         if (name.startsWith("__hot__/")) {

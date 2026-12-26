@@ -10,6 +10,7 @@ import com.zyfzsi.ninebotdash.core.navigation.NavigationManeuver
 import com.zyfzsi.ninebotdash.core.navigation.NavigationMapPoint
 import com.zyfzsi.ninebotdash.core.navigation.NavigationStatus
 import com.zyfzsi.ninebotdash.core.navigation.NavigationTravelMode
+import com.zyfzsi.ninebotdash.core.telemetry.MediaReading
 import com.zyfzsi.ninebotdash.core.telemetry.NitroReading
 import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySnapshot
 import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySource
@@ -181,6 +182,8 @@ object FluxHostSchema {
         "lerpPoint" to (FluxHostFunc.LERP_POINT to listOf(p(null), p(null), p(null))),
         "lerpRect" to (FluxHostFunc.LERP_RECT to listOf(p(null), p(null), p(null))),
         "strLen" to (FluxHostFunc.STR_LEN to listOf(p(null))),
+        "strCharAt" to (FluxHostFunc.STR_CHAR_AT to listOf(p(null), p(null))),
+        "strWrapLine" to (FluxHostFunc.STR_WRAP_LINE to listOf(p(null), p(null), p(null))),
         "iMin" to (FluxHostFunc.I_MIN to listOf(p(null), p(null))),
         "iMax" to (FluxHostFunc.I_MAX to listOf(p(null), p(null))),
         "iClamp" to (FluxHostFunc.I_CLAMP to listOf(p(null), p(null), p(null))),
@@ -433,6 +436,14 @@ object FluxHostBindings {
         FluxHostFunc.LERP_POINT -> FluxValue.HostVal(lerpPoint(asPoint(args[off], line), asPoint(args[off + 1], line), args[off + 2].asDouble(line)))
         FluxHostFunc.LERP_RECT -> FluxValue.HostVal(lerpRect(asRect(args[off], line), asRect(args[off + 1], line), args[off + 2].asDouble(line)))
         FluxHostFunc.STR_LEN -> FluxValue.intOf(strLen(args[off].asString(line)))
+        FluxHostFunc.STR_CHAR_AT -> {
+            val s = args[off].asString(line)
+            val idx = args[off + 1].asInt(line)
+            FluxValue.StringVal(if (idx in 0 until s.length) s[idx].toString() else "")
+        }
+        FluxHostFunc.STR_WRAP_LINE -> FluxValue.StringVal(
+            wrapCjkLine(args[off].asString(line), args[off + 1].asInt(line), args[off + 2].asInt(line))
+        )
         FluxHostFunc.I_MIN -> FluxValue.intOf(iMin(args[off].asInt(line), args[off + 1].asInt(line)))
         FluxHostFunc.I_MAX -> FluxValue.intOf(iMax(args[off].asInt(line), args[off + 1].asInt(line)))
         FluxHostFunc.I_CLAMP -> FluxValue.intOf(iClamp(args[off].asInt(line), args[off + 1].asInt(line), args[off + 2].asInt(line)))
@@ -721,6 +732,7 @@ object FluxHostBindings {
             "lastStamp" -> obj.lastStamp; "dt" -> obj.dt
             "navMix" -> obj.navMix; "powerMix" -> obj.powerMix; "bleMix" -> obj.bleMix
             "batteryMix" -> obj.batteryMix; "tireMix" -> obj.tireMix; "gearMix" -> obj.gearMix; "nitroMix" -> obj.nitroMix
+            "mediaMix" -> obj.mediaMix; "mediaLyricElapsedSec" -> obj.mediaLyricElapsedSec
             "wallpaperRideMix" -> obj.wallpaperRideMix; "wallpaperRideTarget" -> obj.wallpaperRideTarget
             "gearShiftElapsedSec" -> obj.gearShiftElapsedSec; "gearShiftProgress" -> obj.gearShiftProgress; "gearShiftPulse" -> obj.gearShiftPulse
             "speedFrac" -> obj.speedFrac; "loadOutFrac" -> obj.loadOutFrac; "loadRegenFrac" -> obj.loadRegenFrac; "loadHoldFrac" -> obj.loadHoldFrac
@@ -823,6 +835,10 @@ object FluxHostBindings {
             "bleMix" -> FluxValue.DoubleVal(obj.bleMix); "batteryMix" -> FluxValue.DoubleVal(obj.batteryMix)
             "tireMix" -> FluxValue.DoubleVal(obj.tireMix); "gearMix" -> FluxValue.DoubleVal(obj.gearMix)
             "nitroMix" -> FluxValue.DoubleVal(obj.nitroMix)
+            "mediaMix" -> FluxValue.DoubleVal(obj.mediaMix)
+            "currentMediaTitle" -> FluxValue.StringVal(obj.currentMediaTitle)
+            "previousMediaTitle" -> FluxValue.StringVal(obj.previousMediaTitle)
+            "mediaLyricElapsedSec" -> FluxValue.DoubleVal(obj.mediaLyricElapsedSec)
             "wallpaperRideMix" -> FluxValue.DoubleVal(obj.wallpaperRideMix)
             "wallpaperRideTarget" -> FluxValue.DoubleVal(obj.wallpaperRideTarget)
             "activeGearLabel" -> FluxValue.StringVal(obj.activeGearLabel)
@@ -989,6 +1005,14 @@ object FluxHostBindings {
             "nitro" -> FluxValue.HostVal(obj.nitro)
             "vehicleGear" -> FluxValue.HostVal(obj.vehicleGear)
             "wallpaper" -> FluxValue.HostVal(obj.wallpaper)
+            "media" -> FluxValue.HostVal(obj.media)
+            "mediaPlaying" -> FluxValue.BoolVal(obj.media.isPlaying)
+            "mediaTitle" -> FluxValue.StringVal(obj.media.title)
+            "mediaArtist" -> FluxValue.StringVal(obj.media.artist)
+            "mediaAlbum" -> FluxValue.StringVal(obj.media.album)
+            "mediaProgress" -> FluxValue.DoubleVal(obj.media.progress)
+            "mediaDurationSec" -> FluxValue.DoubleVal(obj.media.durationSec)
+            "mediaHasArt" -> FluxValue.BoolVal(obj.media.hasAlbumArt)
             "displayedTripDistanceKm" -> FluxValue.DoubleVal(obj.displayedTripDistanceKm)
             "usesVehicleTripDistance" -> FluxValue.BoolVal(obj.usesVehicleTripDistance)
             "displayedTripDurationSec" -> FluxValue.DoubleVal(obj.displayedTripDurationSec)
@@ -1073,6 +1097,18 @@ object FluxHostBindings {
             "dynamicRidingVeil" -> FluxValue.BoolVal(obj.dynamicRidingVeil)
             "imageLuminance" -> FluxValue.DoubleVal(obj.imageLuminance)
             "revision" -> FluxValue.IntVal(obj.revision)
+            else -> unknownProp(name, line)
+        }
+        is MediaReading -> when (name) {
+            "isPlaying" -> FluxValue.BoolVal(obj.isPlaying)
+            "title" -> FluxValue.StringVal(obj.title)
+            "artist" -> FluxValue.StringVal(obj.artist)
+            "album" -> FluxValue.StringVal(obj.album)
+            "progress" -> FluxValue.DoubleVal(obj.progress)
+            "durationSec" -> FluxValue.DoubleVal(obj.durationSec)
+            "hasAlbumArt" -> FluxValue.BoolVal(obj.hasAlbumArt)
+            "artToken" -> FluxValue.IntVal(obj.artToken)
+            "hasData" -> FluxValue.BoolVal(obj.hasData)
             else -> unknownProp(name, line)
         }
         is NitroOverlayFXState -> when (name) {
@@ -1325,5 +1361,42 @@ object FluxHostBindings {
         NavigationManeuver.SHARP_RIGHT -> "sharpRight"; NavigationManeuver.U_TURN -> "uTurn"
         NavigationManeuver.ROUNDABOUT -> "roundabout"; NavigationManeuver.ARRIVE -> "arrive"
         NavigationManeuver.UNKNOWN -> "unknown"
+    }
+
+    /**
+     * CJK-aware 2-line wrapper for dashboard lyrics/titles:
+     * counts CJK/full-width chars as 2 half-width units and ASCII as 1 unit.
+     */
+    private fun wrapCjkLine(raw: String, maxUnits: Int, lineIndex: Int): String {
+        val text = raw.trim()
+        if (text.isEmpty() || maxUnits < 4 || lineIndex !in 0..1) return ""
+        val lines = ArrayList<String>(2)
+        val cur = StringBuilder()
+        var units = 0
+        var idx = 0
+        while (idx < text.length) {
+            val ch = text[idx]
+            val u = if (ch.code > 0x024F) 2 else 1
+            if (units + u > maxUnits && cur.isNotEmpty()) {
+                if (lines.isEmpty()) {
+                    lines.add(cur.toString().trimEnd())
+                    cur.clear()
+                    units = 0
+                    if (ch == ' ') {
+                        idx++
+                        continue
+                    }
+                } else {
+                    if (cur.isNotEmpty()) cur.deleteCharAt(cur.length - 1)
+                    cur.append('…')
+                    break
+                }
+            }
+            cur.append(ch)
+            units += u
+            idx++
+        }
+        if (cur.isNotEmpty()) lines.add(cur.toString().trim())
+        return if (lineIndex < lines.size) lines[lineIndex] else ""
     }
 }

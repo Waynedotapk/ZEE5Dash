@@ -112,7 +112,7 @@ class ScopedHotDashCanvas(
         anchorX: Double, anchorY: Double, rotationDeg: Double, scaleX: Double, scaleY: Double, alpha: Double, additive: Boolean
     ) {
         if (!recordDrawCall()) return
-        val scopedName = if (name == "__nav_map_backdrop" || installId.isEmpty()) name else "__hot__/$installId/$name"
+        val scopedName = if (name == "__nav_map_backdrop" || name == "__media_album_art" || installId.isEmpty()) name else "__hot__/$installId/$name"
         base.drawImage(scopedName, cx, cy, width, height, anchorX, anchorY, rotationDeg, scaleX, scaleY, alpha, additive)
     }
     override fun drawCustomWallpaper(rect: DashRect) { if (recordDrawCall()) base.drawCustomWallpaper(rect) }

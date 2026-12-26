@@ -5,6 +5,7 @@ package com.zyfzsi.ninebotdash
 
 import com.zyfzsi.ninebotdash.core.battery.BatterySourceKind
 import com.zyfzsi.ninebotdash.core.hottheme.HotThemePackageParser
+import com.zyfzsi.ninebotdash.core.telemetry.MediaReading
 import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySnapshot
 import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySource
 import com.zyfzsi.ninebotdash.core.telemetry.VehicleGearReading
@@ -195,6 +196,33 @@ class LfaZeehoSportThemeTest {
         assertTrue(c4Settled.texts.any { it == "SPORT" })
         assertTrue(c4Settled.texts.any { it == "-1.5" })
         assertTrue(c4Settled.texts.any { it == "KM/H" })
+
+        // Scheme B Music Mode while parked at 0 km/h: left music stage stays visible!
+        val cMusicParked = CapturingTestCanvas()
+        assertNull(
+            FluxRuntime.renderTheme(
+                inst, manifest.id, cMusicParked, PowerFXState(), ReactiveThemeState(),
+                baseSnap.copy(
+                    speedKmh = 0.0,
+                    vehiclePowerWatts = 0.0,
+                    vehicleGear = VehicleGearReading.fromExternalControllerRaw(3),
+                    media = MediaReading(
+                        isPlaying = true,
+                        title = "风吹过空旷的公路尽头",
+                        artist = "ZEEHO Original",
+                        album = "Night Run",
+                        progress = 0.5,
+                        durationSec = 214.0,
+                        hasAlbumArt = true,
+                        artToken = 1
+                    ),
+                    timestampMs = 1_730_000_003_000L
+                )
+            )
+        )
+        assertEquals(0, cMusicParked.saveDepth)
+        assertTrue(cMusicParked.texts.any { it == "NOW PLAYING" })
+        assertTrue(cMusicParked.texts.any { it.contains("风吹过") })
 
         // Powertrain redline overlay draws zero ops when null and draws warning pill when active
         val cSilent = CapturingTestCanvas()

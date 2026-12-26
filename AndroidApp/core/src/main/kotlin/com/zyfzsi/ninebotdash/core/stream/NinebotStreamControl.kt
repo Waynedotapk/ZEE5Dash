@@ -219,7 +219,8 @@ class DashboardFrameGate(idleKeepaliveInterval: Double = 0.5) {
         val nitroActive: Boolean,
         val nitroBucket: Int,
         val gearKey: String,
-        val wallpaperKey: String
+        val wallpaperKey: String,
+        val mediaKey: String
     )
 
     private var lastSentState: VisualState? = null
@@ -232,6 +233,8 @@ class DashboardFrameGate(idleKeepaliveInterval: Double = 0.5) {
     private var lastGearTransitionUptime: Double = Double.NEGATIVE_INFINITY
     private var lastWallpaperRidingActive: Boolean? = null
     private var lastWallpaperVeilTransitionUptime: Double = Double.NEGATIVE_INFINITY
+    private var lastMediaChangeKey: String? = null
+    private var lastMediaTransitionUptime: Double = Double.NEGATIVE_INFINITY
 
     fun reset() {
         lastSentState = null
@@ -244,6 +247,8 @@ class DashboardFrameGate(idleKeepaliveInterval: Double = 0.5) {
         lastGearTransitionUptime = Double.NEGATIVE_INFINITY
         lastWallpaperRidingActive = null
         lastWallpaperVeilTransitionUptime = Double.NEGATIVE_INFINITY
+        lastMediaChangeKey = null
+        lastMediaTransitionUptime = Double.NEGATIVE_INFINITY
     }
 
     fun shouldSend(
@@ -340,6 +345,16 @@ class DashboardFrameGate(idleKeepaliveInterval: Double = 0.5) {
         } else {
             lastWallpaperRidingActive = null
         }
+        val mediaChangeKey = "${if (snapshot.media.isPlaying) 1 else 0}|${snapshot.media.title}|${snapshot.media.artist}|${snapshot.media.artToken}"
+        val prevMedia = lastMediaChangeKey
+        if (prevMedia != null && prevMedia != mediaChangeKey) {
+            lastMediaTransitionUptime = uptime
+        }
+        lastMediaChangeKey = mediaChangeKey
+        val mediaTransitionActive = (uptime - lastMediaTransitionUptime) < 1.8
+        val mediaProgressBucket = if (snapshot.media.isPlaying) (snapshot.media.progress * 200.0).roundToInt() else -1
+        val currentMediaKey = "$mediaChangeKey|$mediaProgressBucket"
+
         val wallpaperVeilTransitionActive = wallpaperActive &&
             snapshot.wallpaper.dynamicRidingVeil &&
             (uptime - lastWallpaperVeilTransitionUptime) < 2.6
@@ -382,7 +397,8 @@ class DashboardFrameGate(idleKeepaliveInterval: Double = 0.5) {
             nitroActive = nitroActiveNow,
             nitroBucket = if (snapshot.nitro.isEnabled) snapshot.nitro.levelPercent.roundToInt() else -1,
             gearKey = currentGearKey,
-            wallpaperKey = currentWallpaperKey
+            wallpaperKey = currentWallpaperKey,
+            mediaKey = currentMediaKey
         )
         // Rain banner fade-in / hold / fade-out must not be throttled to 2 FPS at a standstill.
         val weatherBannerActive = snapshot.weather.bannerActive(snapshot.timestampMs / 1000.0)
@@ -394,6 +410,7 @@ class DashboardFrameGate(idleKeepaliveInterval: Double = 0.5) {
             nitroFXActive ||
             navTransitionActive ||
             gearTransitionActive ||
+            mediaTransitionActive ||
             wallpaperVeilTransitionActive ||
             redlineActive ||
             maxPowerStrobe ||

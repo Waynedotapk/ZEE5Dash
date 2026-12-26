@@ -50,8 +50,8 @@ android {
         applicationId = "com.zeehodash.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 38
-        versionName = "1.7.5-zee5"
+        versionCode = 39
+        versionName = "1.8.0-zee5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

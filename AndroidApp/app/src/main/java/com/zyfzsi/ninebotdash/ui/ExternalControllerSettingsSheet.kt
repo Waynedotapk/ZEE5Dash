@@ -92,10 +92,16 @@ fun ExternalControllerSettingsSheet(
 ) {
     val cfg = state.externalControllerConfig
 
+    val isSuniuSimpleSpeed = cfg.kind == ExternalControllerKind.SUNIU
     var deviceNameDraft by remember { mutableStateOf(cfg.deviceNameHint) }
     var lingboPasswordDraft by remember { mutableStateOf(cfg.lingboBondPassword) }
     var yanxinPasswordDraft by remember { mutableStateOf(cfg.yanxinPassword) }
-    var wheelCircDraft by remember { mutableStateOf(String.format(Locale.US, "%.2f", cfg.wheelCircumferenceMeters)) }
+    var wheelCircDraft by remember {
+        mutableStateOf(
+            if (isSuniuSimpleSpeed) (cfg.wheelCircumferenceMeters * 1000.0).roundToInt().toString()
+            else String.format(Locale.US, "%.2f", cfg.wheelCircumferenceMeters)
+        )
+    }
     var polePairsDraft by remember { mutableStateOf(cfg.motorPolePairs.toString()) }
     var gearRatioDraft by remember { mutableStateOf(String.format(Locale.US, "%.2f", cfg.gearRatio)) }
     var calibrationPercent by remember { mutableFloatStateOf((cfg.speedCalibrationFactor * 100.0).roundToInt().toFloat()) }
@@ -119,7 +125,11 @@ fun ExternalControllerSettingsSheet(
         deviceNameDraft = cfg.deviceNameHint
         lingboPasswordDraft = cfg.lingboBondPassword
         yanxinPasswordDraft = cfg.yanxinPassword
-        wheelCircDraft = String.format(Locale.US, "%.2f", cfg.wheelCircumferenceMeters)
+        wheelCircDraft = if (cfg.kind == ExternalControllerKind.SUNIU) {
+            (cfg.wheelCircumferenceMeters * 1000.0).roundToInt().toString()
+        } else {
+            String.format(Locale.US, "%.2f", cfg.wheelCircumferenceMeters)
+        }
         polePairsDraft = cfg.motorPolePairs.toString()
         gearRatioDraft = String.format(Locale.US, "%.2f", cfg.gearRatio)
         calibrationPercent = (cfg.speedCalibrationFactor * 100.0).roundToInt().toFloat()
@@ -563,7 +573,12 @@ fun ExternalControllerSettingsSheet(
 
                 // 4. Auto parameter sync & speed calibration
                 DashCard {
-                    Text("参数自动同步与车速校准", color = DashColors.Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(
+                        if (isSuniuSimpleSpeed) "轮胎周长设置" else "参数自动同步与车速校准",
+                        color = DashColors.Cyan,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
                     Spacer(Modifier.height(6.dp))
 
                     if (cfg.kind.supportsAutoReadParams) {
@@ -618,19 +633,37 @@ fun ExternalControllerSettingsSheet(
                             Surface(
                                 modifier = Modifier.weight(1f),
                                 onClick = {
+                                    val presetMm = (preset.circumferenceMeters * 1000.0).roundToInt()
                                     onUpdateConfig(
-                                        cfg.copy(
-                                            wheelCircumferenceMeters = preset.circumferenceMeters,
-                                            manualOverrideWheelCircumference = true
+                                        if (isSuniuSimpleSpeed) {
+                                            cfg.copy(
+                                                wheelCircumferenceMeters = preset.circumferenceMeters,
+                                                gearRatio = 1.0,
+                                                speedCalibrationFactor = 1.0,
+                                                manualOverrideWheelCircumference = true
+                                            )
+                                        } else {
+                                            cfg.copy(
+                                                wheelCircumferenceMeters = preset.circumferenceMeters,
+                                                manualOverrideWheelCircumference = true
+                                            )
+                                        }
+                                    )
+                                    wheelCircDraft = if (isSuniuSimpleSpeed) {
+                                        presetMm.toString()
+                                    } else {
+                                        String.format(Locale.US, "%.2f", preset.circumferenceMeters)
+                                    }
+                                    feedbackText = if (isSuniuSimpleSpeed) {
+                                        "已设为 ${preset.displayName}（周长 $presetMm mm）"
+                                    } else {
+                                        String.format(
+                                            Locale.US,
+                                            "已设为 %s（周长 %.2f 米）",
+                                            preset.displayName,
+                                            preset.circumferenceMeters
                                         )
-                                    )
-                                    wheelCircDraft = String.format(Locale.US, "%.2f", preset.circumferenceMeters)
-                                    feedbackText = String.format(
-                                        Locale.US,
-                                        "已设为 %s（周长 %.2f 米）",
-                                        preset.displayName,
-                                        preset.circumferenceMeters
-                                    )
+                                    }
                                     feedbackError = false
                                 },
                                 color = if (isSel) DashColors.CyanMuted else Color(0x0AFFFFFF),
@@ -650,44 +683,61 @@ fun ExternalControllerSettingsSheet(
                     }
 
                     Spacer(Modifier.height(10.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (isSuniuSimpleSpeed) {
                         OutlinedTextField(
                             value = wheelCircDraft,
-                            onValueChange = { wheelCircDraft = it },
-                            label = { Text("轮胎周长(米)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            onValueChange = { wheelCircDraft = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("轮胎周长 (mm)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        if (cfg.kind.usesPolePairsForSpeed) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "车速由控制器电机转速 × 轮胎周长直接换算（直驱轮毂，传动比固定 1.0）",
+                            color = DashColors.TextSecondary,
+                            fontSize = 11.sp
+                        )
+                    } else {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
-                                value = polePairsDraft,
-                                onValueChange = { polePairsDraft = it.filter { ch -> ch.isDigit() } },
-                                label = { Text("电机极对数") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                value = wheelCircDraft,
+                                onValueChange = { wheelCircDraft = it },
+                                label = { Text("轮胎周长(米)") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (cfg.kind.usesPolePairsForSpeed) {
+                                OutlinedTextField(
+                                    value = polePairsDraft,
+                                    onValueChange = { polePairsDraft = it.filter { ch -> ch.isDigit() } },
+                                    label = { Text("电机极对数") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            OutlinedTextField(
+                                value = gearRatioDraft,
+                                onValueChange = { gearRatioDraft = it },
+                                label = { Text("传动比") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        OutlinedTextField(
-                            value = gearRatioDraft,
-                            onValueChange = { gearRatioDraft = it },
-                            label = { Text("传动比") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (cfg.kind.usesPolePairsForSpeed) {
+                                "直驱轮毂电机传动比保持 1.0，中置电机按实际减速比填写"
+                            } else {
+                                "当前控制器直接输出电机转速，无需设置极对数；直驱轮毂电机传动比保持 1.0"
+                            },
+                            color = DashColors.TextSecondary,
+                            fontSize = 11.sp
                         )
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (cfg.kind.usesPolePairsForSpeed) {
-                            "直驱轮毂电机传动比保持 1.0，中置电机按实际减速比填写"
-                        } else {
-                            "当前控制器直接输出电机转速，无需设置极对数；直驱轮毂电机传动比保持 1.0"
-                        },
-                        color = DashColors.TextSecondary,
-                        fontSize = 11.sp
-                    )
                     } else {
                         Text(
                             "车速由蓝石控制器提供，保持 100% 可与蓝石小程序一致。轮径与传动比使用控制器中的设置。",
@@ -696,30 +746,34 @@ fun ExternalControllerSettingsSheet(
                         )
                     }
 
-                    Spacer(Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Text("车速微调比例", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                        Text(
-                            "${calibrationPercent.roundToInt()}%",
-                            color = DashColors.Cyan,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 13.5.sp
+                    if (!isSuniuSimpleSpeed) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Text("车速微调比例", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            Text(
+                                "${calibrationPercent.roundToInt()}%",
+                                color = DashColors.Cyan,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 13.5.sp
+                            )
+                        }
+                        Slider(
+                            value = calibrationPercent,
+                            onValueChange = { calibrationPercent = it },
+                            onValueChangeFinished = {
+                                onUpdateConfig(cfg.copy(speedCalibrationFactor = calibrationPercent.roundToInt() / 100.0))
+                            },
+                            valueRange = 70f..130f,
+                            steps = 59,
+                            colors = SliderDefaults.colors(
+                                thumbColor = DashColors.Cyan,
+                                activeTrackColor = DashColors.Cyan
+                            )
                         )
+                    } else {
+                        Spacer(Modifier.height(10.dp))
                     }
-                    Slider(
-                        value = calibrationPercent,
-                        onValueChange = { calibrationPercent = it },
-                        onValueChangeFinished = {
-                            onUpdateConfig(cfg.copy(speedCalibrationFactor = calibrationPercent.roundToInt() / 100.0))
-                        },
-                        valueRange = 70f..130f,
-                        steps = 59,
-                        colors = SliderDefaults.colors(
-                            thumbColor = DashColors.Cyan,
-                            activeTrackColor = DashColors.Cyan
-                        )
-                    )
 
                     if (feedbackText != null) {
                         Text(
@@ -732,50 +786,77 @@ fun ExternalControllerSettingsSheet(
 
                     Button(
                         onClick = {
-                            val circ = wheelCircDraft.trim().toDoubleOrNull()
-                            val poles = if (cfg.kind.usesPolePairsForSpeed) polePairsDraft.trim().toIntOrNull() else cfg.motorPolePairs
-                            val ratio = gearRatioDraft.trim().toDoubleOrNull()
-                            when {
-                                circ == null || circ !in 0.50..3.00 -> {
-                                    feedbackText = "请输入 0.50 ~ 3.00 米之间的有效轮胎周长"
+                            if (isSuniuSimpleSpeed) {
+                                val mm = wheelCircDraft.trim().toIntOrNull()
+                                if (mm == null || mm !in 500..3000) {
+                                    feedbackText = "请输入 500 ~ 3000 mm 之间的有效轮胎周长"
                                     feedbackError = true
-                                }
-                                cfg.kind.usesPolePairsForSpeed && (poles == null || poles !in 1..64) -> {
-                                    feedbackText = "请输入 1 ~ 64 之间的有效电机极对数"
-                                    feedbackError = true
-                                }
-                                ratio == null || ratio !in 0.2..20.0 -> {
-                                    feedbackText = "请输入 0.2 ~ 20.0 之间的有效传动比"
-                                    feedbackError = true
-                                }
-                                else -> {
-                                    val finalPoles = poles ?: cfg.motorPolePairs
-                                    val next = cfg.copy(
-                                        wheelCircumferenceMeters = circ,
-                                        motorPolePairs = finalPoles,
-                                        gearRatio = ratio,
-                                        speedCalibrationFactor = calibrationPercent.roundToInt() / 100.0,
-                                        manualOverrideWheelCircumference = cfg.manualOverrideWheelCircumference || abs(cfg.wheelCircumferenceMeters - circ) >= 0.005,
-                                        manualOverridePolePairs = cfg.manualOverridePolePairs || cfg.motorPolePairs != finalPoles,
-                                        manualOverrideGearRatio = cfg.manualOverrideGearRatio || abs(cfg.gearRatio - ratio) >= 0.01
+                                } else {
+                                    val circMeters = mm / 1000.0
+                                    val resetExtra = abs(cfg.gearRatio - 1.0) >= 0.01 || abs(cfg.speedCalibrationFactor - 1.0) >= 0.005
+                                    onUpdateConfig(
+                                        cfg.copy(
+                                            wheelCircumferenceMeters = circMeters,
+                                            gearRatio = 1.0,
+                                            speedCalibrationFactor = 1.0,
+                                            manualOverrideWheelCircumference = true
+                                        )
                                     )
-                                    onUpdateConfig(next)
-                                    feedbackText = "车速换算参数已保存并生效"
+                                    feedbackText = if (resetExtra) {
+                                        "轮胎周长已保存为 $mm mm（已重置传动比 1.0 与校准 100%）"
+                                    } else {
+                                        "轮胎周长已保存为 $mm mm"
+                                    }
                                     feedbackError = false
+                                }
+                            } else {
+                                val circ = wheelCircDraft.trim().toDoubleOrNull()
+                                val poles = if (cfg.kind.usesPolePairsForSpeed) polePairsDraft.trim().toIntOrNull() else cfg.motorPolePairs
+                                val ratio = gearRatioDraft.trim().toDoubleOrNull()
+                                when {
+                                    circ == null || circ !in 0.50..3.00 -> {
+                                        feedbackText = "请输入 0.50 ~ 3.00 米之间的有效轮胎周长"
+                                        feedbackError = true
+                                    }
+                                    cfg.kind.usesPolePairsForSpeed && (poles == null || poles !in 1..64) -> {
+                                        feedbackText = "请输入 1 ~ 64 之间的有效电机极对数"
+                                        feedbackError = true
+                                    }
+                                    ratio == null || ratio !in 0.2..20.0 -> {
+                                        feedbackText = "请输入 0.2 ~ 20.0 之间的有效传动比"
+                                        feedbackError = true
+                                    }
+                                    else -> {
+                                        val finalPoles = poles ?: cfg.motorPolePairs
+                                        val next = cfg.copy(
+                                            wheelCircumferenceMeters = circ,
+                                            motorPolePairs = finalPoles,
+                                            gearRatio = ratio,
+                                            speedCalibrationFactor = calibrationPercent.roundToInt() / 100.0,
+                                            manualOverrideWheelCircumference = cfg.manualOverrideWheelCircumference || abs(cfg.wheelCircumferenceMeters - circ) >= 0.005,
+                                            manualOverridePolePairs = cfg.manualOverridePolePairs || cfg.motorPolePairs != finalPoles,
+                                            manualOverrideGearRatio = cfg.manualOverrideGearRatio || abs(cfg.gearRatio - ratio) >= 0.01
+                                        )
+                                        onUpdateConfig(next)
+                                        feedbackText = "车速换算参数已保存并生效"
+                                        feedbackError = false
+                                    }
                                 }
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = DashColors.Cyan, contentColor = Color.Black)
                     ) {
-                        Text("保存车速换算参数", fontWeight = FontWeight.Bold)
+                        Text(if (isSuniuSimpleSpeed) "保存轮胎周长" else "保存车速换算参数", fontWeight = FontWeight.Bold)
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "首次骑行若车速与手机测速有偏差，可按比例微调一次即可精准对齐。",
-                        color = DashColors.TextSecondary,
-                        fontSize = 11.5.sp
-                    )
+                    if (!isSuniuSimpleSpeed) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "首次骑行若车速与手机测速有偏差，可按比例微调一次即可精准对齐。",
+                            color = DashColors.TextSecondary,
+                            fontSize = 11.5.sp
+                        )
+                    }
                 }
 
                 // 5. Usage guide & safety notes

@@ -91,6 +91,10 @@ class ZeehoIgnitionWakeMonitor(
     val isStandbyScanActive: Boolean
         get() = activeScanCallback != null
 
+    @Volatile
+    var lastHeadUnitBleSeenMs: Long = 0L
+        private set
+
     private val btStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == BluetoothAdapter.ACTION_STATE_CHANGED) {
@@ -180,7 +184,9 @@ class ZeehoIgnitionWakeMonitor(
     fun onStreamConnected() {
         mainHandler.post {
             mainHandler.removeCallbacks(bootRetryRunnable)
-            stateMachine.onStreamConnected(SystemClock.elapsedRealtime())
+            val now = SystemClock.elapsedRealtime()
+            lastHeadUnitBleSeenMs = now
+            stateMachine.onStreamConnected(now)
             releaseHandoffWakeLock()
         }
     }
@@ -381,6 +387,7 @@ class ZeehoIgnitionWakeMonitor(
                 macMatcher = NinebotP2pManager::macMatchesVehicleBle
             )
         ) {
+            lastHeadUnitBleSeenMs = SystemClock.elapsedRealtime()
             handleIgnitionSignal("车机仪表 ${advName ?: cfg.savedP2pName ?: "ZEEHO"} 亮屏广播")
         }
     }

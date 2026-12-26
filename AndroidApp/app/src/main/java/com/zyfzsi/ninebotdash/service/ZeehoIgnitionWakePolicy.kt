@@ -18,7 +18,7 @@ object ZeehoIgnitionWakePolicy {
     const val ZEEHO_TBOX_INDUCTIVE_SERVICE_UUID = "0000B354-D6D8-C7EC-BDF0-EAB1BFC6BCBC"
 
     const val POWER_OFF_SILENCE_MS = 25_000L
-    const val STREAM_DISCONNECT_AUTO_SLEEP_MS = 50_000L
+    const val STREAM_DISCONNECT_AUTO_SLEEP_MS = 25_000L
     const val BOOT_RETRY_WINDOW_MS = 22_000L
     const val MAX_BOOT_RETRIES = 2
     const val BMS_DISCHARGE_WAKE_WATTS = 80.0
@@ -180,16 +180,14 @@ class ZeehoIgnitionWakeStateMachine {
         } else {
             p2pDisconnectedSinceMs = null
         }
-        if (isControllerConnected) {
-            lastSignalSeenMs = nowMs
-            return TickAction.NONE
-        }
+        // NOTE: External controller BLE (e.g. Suniu) can remain permanently powered after key-off.
+        // Never let `isControllerConnected` block head-unit power-off detection or ride archiving.
         val signalSilent = lastSignalSeenMs <= 0L ||
             (nowMs - lastSignalSeenMs) >= ZeehoIgnitionWakePolicy.POWER_OFF_SILENCE_MS
         if (!signalSilent) {
             return TickAction.NONE
         }
-        if (isStreaming && autoWakeEnabled) {
+        if (isStreaming) {
             val discDuration = nowMs - (p2pDisconnectedSinceMs ?: nowMs)
             if (discDuration >= ZeehoIgnitionWakePolicy.STREAM_DISCONNECT_AUTO_SLEEP_MS) {
                 resetLatch()

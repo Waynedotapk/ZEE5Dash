@@ -47,6 +47,11 @@ class AndroidHotThemeStore(private val baseDir: File) {
                 slug = "lfa_zeeho_sport",
                 installId = "hot.waynedotapk.lfa_zeeho_sport",
                 repoUrl = "https://github.com/Waynedotapk/ninebot-theme-lfa-cluster"
+            ),
+            BundledThemeAsset(
+                slug = "zeeho_lyric",
+                installId = "hot.waynedotapk.zeeho_lyric",
+                repoUrl = "https://github.com/Waynedotapk/ninebot-theme-zeeho-lyric"
             )
         )
     }

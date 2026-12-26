@@ -131,6 +131,12 @@ class ReactiveThemeState {
     var tireMix: Double = 0.0
     var gearMix: Double = 0.0
     var nitroMix: Double = 0.0
+    var mediaMix: Double = 0.0
+
+    // Live music / Bluetooth lyric transition bus (shared by ZEEHO GEAR & ZEEHO LYRIC)
+    var currentMediaTitle: String = ""
+    var previousMediaTitle: String = ""
+    var mediaLyricElapsedSec: Double = 99.0
 
     // Custom wallpaper dynamic riding veil [0.0 = parked scenic showcase ... 1.0 = full riding protection]
     var wallpaperRideMix: Double = 1.0
@@ -277,6 +283,7 @@ fun beginReactiveThemeFrame(themeKey: String, canvas: DashCanvas, state: Reactiv
     val targetTireMix = if (sig.hasTirePressure) 1.0 else 0.0
     val targetGearMix = if (sig.hasVehicleGear) 1.0 else 0.0
     val targetNitroMix = if (sig.isNitroActive) 1.0 else 0.0
+    val targetMediaMix = if (s.media.isPlaying && s.media.hasData) 1.0 else 0.0
 
     val maxScale = dMax(25.0, s.maxScaleKmh)
     val speed = dMax(0.0, s.speedKmh)
@@ -346,6 +353,10 @@ fun beginReactiveThemeFrame(themeKey: String, canvas: DashCanvas, state: Reactiv
         state.tireMix = targetTireMix
         state.gearMix = targetGearMix
         state.nitroMix = targetNitroMix
+        state.mediaMix = targetMediaMix
+        state.currentMediaTitle = s.media.title
+        state.previousMediaTitle = ""
+        state.mediaLyricElapsedSec = 99.0
         state.wallpaperRideMix = targetWallpaperRide
         if (sig.hasVehicleGear) {
             state.activeGearLabel = s.vehicleGear.label
@@ -422,6 +433,20 @@ fun beginReactiveThemeFrame(themeKey: String, canvas: DashCanvas, state: Reactiv
         state.tireMix = reactiveExpEase(state.tireMix, targetTireMix, dt, 0.20)
         state.gearMix = reactiveExpEase(state.gearMix, targetGearMix, dt, 0.18)
         state.nitroMix = reactiveExpEase(state.nitroMix, targetNitroMix, dt,if (sig.isNitroActive) 0.12 else 0.16)
+        state.mediaMix = reactiveExpEase(state.mediaMix, targetMediaMix, dt, 0.22)
+        if (targetMediaMix < 0.5 && state.mediaMix < 0.005) {
+            state.mediaMix = 0.0
+        }
+        val incomingTitle = s.media.title
+        if (incomingTitle.isNotEmpty() && incomingTitle != state.currentMediaTitle) {
+            if (state.currentMediaTitle.isNotEmpty()) {
+                state.previousMediaTitle = state.currentMediaTitle
+            }
+            state.currentMediaTitle = incomingTitle
+            state.mediaLyricElapsedSec = 0.0
+        } else {
+            state.mediaLyricElapsedSec = dMin(99.0, state.mediaLyricElapsedSec + dt)
+        }
         val wpTau = if (targetWallpaperRide > state.wallpaperRideMix) 0.35 else 1.10
         state.wallpaperRideMix = reactiveExpEase(state.wallpaperRideMix, targetWallpaperRide, dt, wpTau)
         if (!sig.isNitroActive && state.nitroMix < 0.006) {

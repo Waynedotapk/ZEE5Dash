@@ -104,8 +104,31 @@ data class ZeehoRideSummary(
     val consumedWh: Double,
     val rideWhPerKm: Double?,
     val learnedWhPerKm: Double,
-    val finishedAtLabel: String
-)
+    val finishedAtLabel: String,
+    val startedAtEpochMs: Long = 0L,
+    val endedAtEpochMs: Long = 0L,
+    val endSocPercent: Int? = null,
+    val endRangeKm: Double? = null
+) {
+    fun toRecord(endReason: String): ZeehoRideRecord {
+        val ts = if (endedAtEpochMs > 0L) endedAtEpochMs else System.currentTimeMillis()
+        return ZeehoRideRecord(
+            id = ts,
+            startedAtEpochMs = startedAtEpochMs,
+            endedAtEpochMs = ts,
+            distanceKm = distanceKm,
+            durationSec = durationSec,
+            avgSpeedKmh = avgSpeedKmh,
+            maxSpeedKmh = maxSpeedKmh,
+            peakPowerWatts = peakPowerWatts,
+            consumedWh = consumedWh,
+            rideWhPerKm = rideWhPerKm,
+            endSocPercent = endSocPercent,
+            endRangeKm = endRangeKm,
+            endReason = endReason
+        )
+    }
+}
 
 /**
  * Self-learning BMS remaining-range (`Ah -> km`) estimator & single-ride energy tracker.
@@ -136,6 +159,7 @@ class ZeehoEnergyAndRideTracker(
         private set
 
     private var sessionActive: Boolean = false
+    private var sessionStartEpochMs: Long = 0L
     private var lastStepUptimeSec: Double = Double.NaN
     private var startTripKm: Double = 0.0
     private var startDurationSec: Double = 0.0
@@ -146,7 +170,11 @@ class ZeehoEnergyAndRideTracker(
     private var netConsumedWh: Double = 0.0
     private var startRemainingWh: Double? = null
     private var lastRemainingWh: Double? = null
+    private var lastSocPercent: Int? = null
     private var smoothedRangeKm: Double? = null
+
+    val hasEligibleActiveRide: Boolean
+        get() = sessionActive && sessionDistanceKm >= MIN_SUMMARY_DISTANCE_KM
 
     fun resetLearnedBaseline() {
         learnedWhPerKm = DEFAULT_WH_PER_KM
@@ -163,7 +191,8 @@ class ZeehoEnergyAndRideTracker(
         nominalVolts: Int?,
         packVolts: Double?,
         bmsConnected: Boolean,
-        bmsTelemetry: BMSTelemetry
+        bmsTelemetry: BMSTelemetry,
+        epochMs: Long = 0L
     ): Double? {
         if (isSimulated) return null
 
@@ -185,9 +214,13 @@ class ZeehoEnergyAndRideTracker(
         }
 
         val rawRemainingWh = if (remAh != null && refVolts != null) remAh * refVolts else null
+        if (bmsConnected && bmsTelemetry.socPercent != null) {
+            lastSocPercent = bmsTelemetry.socPercent.coerceIn(0, 100)
+        }
 
         if (!sessionActive || tripDistanceKm < startTripKm - 0.05) {
             sessionActive = true
+            sessionStartEpochMs = epochMs
             startTripKm = max(0.0, tripDistanceKm)
             startDurationSec = max(0.0, tripDurationSec)
             sessionDistanceKm = 0.0
@@ -235,13 +268,19 @@ class ZeehoEnergyAndRideTracker(
         return nextRange
     }
 
-    fun finishRideSession(finishedAtLabel: String): Pair<ZeehoRideSummary?, Boolean> {
+    fun finishRideSession(
+        finishedAtLabel: String,
+        endedAtEpochMs: Long = 0L
+    ): Pair<ZeehoRideSummary?, Boolean> {
         if (!sessionActive) return null to false
+        val startEpoch = sessionStartEpochMs
         val dist = sessionDistanceKm
         val dur = sessionDurationSec
         val maxSpd = sessionMaxSpeedKmh
         val peakW = sessionPeakPowerWatts
         val consumedWh = effectiveSessionConsumedWh()
+        val endSoc = lastSocPercent
+        val endRange = smoothedRangeKm
 
         resetActiveSessionOnly()
 
@@ -278,7 +317,11 @@ class ZeehoEnergyAndRideTracker(
             consumedWh = consumedWh,
             rideWhPerKm = rideRate,
             learnedWhPerKm = learnedWhPerKm,
-            finishedAtLabel = finishedAtLabel
+            finishedAtLabel = finishedAtLabel,
+            startedAtEpochMs = startEpoch,
+            endedAtEpochMs = endedAtEpochMs,
+            endSocPercent = endSoc,
+            endRangeKm = endRange
         )
         return summary to learnedUpdated
     }
@@ -296,6 +339,7 @@ class ZeehoEnergyAndRideTracker(
 
     private fun resetActiveSessionOnly() {
         sessionActive = false
+        sessionStartEpochMs = 0L
         lastStepUptimeSec = Double.NaN
         startTripKm = 0.0
         startDurationSec = 0.0

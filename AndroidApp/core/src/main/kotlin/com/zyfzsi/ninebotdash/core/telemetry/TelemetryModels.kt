@@ -378,6 +378,24 @@ data class WallpaperPresentation(
     val revision: Int = 0
 )
 
+/**
+ * Live phone music & Bluetooth AVRCP lyric snapshot carried in [TelemetrySnapshot].
+ * When a music app enables "车载蓝牙歌词", [title] carries the real-time lyric line.
+ */
+data class MediaReading(
+    val isPlaying: Boolean = false,
+    val title: String = "",
+    val artist: String = "",
+    val album: String = "",
+    val progress: Double = 0.0,
+    val durationSec: Double = 0.0,
+    val hasAlbumArt: Boolean = false,
+    val artToken: Int = 0
+) {
+    val hasData: Boolean
+        get() = title.isNotEmpty() || artist.isNotEmpty()
+}
+
 /** Immutable telemetry frame consumed by the offscreen renderer. */
 /** Applies the 25 km/h display setting to a single speed reading. */
 fun dashboardDisplaySpeedKmh(speedKmh: Double, maxScaleKmh: Double): Double =
@@ -423,7 +441,8 @@ data class TelemetrySnapshot(
     val weather: WeatherReading = WeatherReading(),
     val nitro: NitroReading = NitroReading(),
     val vehicleGear: VehicleGearReading = VehicleGearReading(),
-    val wallpaper: WallpaperPresentation = WallpaperPresentation()
+    val wallpaper: WallpaperPresentation = WallpaperPresentation(),
+    val media: MediaReading = MediaReading()
 ) {
     val displayedTripDistanceKm: Double
         get() = if (!isSimulated && vehicleTripDistanceKm != null) max(0.0, vehicleTripDistanceKm) else max(0.0, tripDistanceKm)
@@ -564,6 +583,30 @@ class DemoRideSimulator {
             source = VehicleGearSource.DEMO,
             isSamplePreview = true
         )
+        val demoLyrics = arrayOf(
+            "风吹过空旷的公路尽头",
+            "路灯一盏一盏向身后退去",
+            "把所有的喧嚣都留在城市",
+            "今晚只想把油门拧到底",
+            "星光落在头盔的边缘上"
+        )
+        val musicCycle = elapsed % 28.0
+        val demoMusicPlaying = musicCycle < 22.0
+        val lyricIdx = ((elapsed / 3.6).toInt()) % demoLyrics.size
+        val demoMedia = if (demoMusicPlaying) {
+            MediaReading(
+                isPlaying = true,
+                title = demoLyrics[lyricIdx],
+                artist = "ZEEHO Original",
+                album = "Night Run",
+                progress = ((elapsed % 214.0) / 214.0).coerceIn(0.0, 1.0),
+                durationSec = 214.0,
+                hasAlbumArt = true,
+                artToken = 1
+            )
+        } else {
+            MediaReading()
+        }
 
         return TelemetrySnapshot(
             speedKmh = speed,
@@ -616,7 +659,8 @@ class DemoRideSimulator {
             } else {
                 TirePressureReading()
             },
-            vehicleGear = demoGear
+            vehicleGear = demoGear,
+            media = demoMedia
         )
     }
 

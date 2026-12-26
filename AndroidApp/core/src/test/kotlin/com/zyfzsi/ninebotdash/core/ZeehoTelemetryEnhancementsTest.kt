@@ -12,6 +12,10 @@ import com.zyfzsi.ninebotdash.core.telemetry.VehicleGearSource
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoEnergyAndRideTracker
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoPowertrainAlertConfig
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoPowertrainAlertEvaluator
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideEndDetector
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideRecord
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideRecordCodec
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideStats
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -110,12 +114,17 @@ class ZeehoTelemetryEnhancementsTest {
             )
         }
 
-        val (summary, learnedUpdated) = tracker.finishRideSession("19:45 锁车归档")
+        val (summary, learnedUpdated) = tracker.finishRideSession("19:45 锁车归档", endedAtEpochMs = 1_730_000_500_000L)
         assertNotNull(summary)
         assertTrue(learnedUpdated)
         assertEquals(2.0, summary!!.distanceKm, 0.05)
         assertEquals(80.0, summary.consumedWh, 1.0)
         assertEquals(40.0, summary.rideWhPerKm!!, 0.5)
+        assertEquals(80, summary.endSocPercent)
+        assertNotNull(summary.endRangeKm)
+        assertEquals(1_730_000_500_000L, summary.endedAtEpochMs)
+        // Idempotent second finish call returns null
+        assertNull(tracker.finishRideSession("duplicate", endedAtEpochMs = 1_730_000_501_000L).first)
         // EMA moved upward from 28.0 toward 40.0 (alpha = 2 / 10 = 0.20 -> 30.4 Wh/km)
         assertEquals(30.4, tracker.learnedWhPerKm, 0.2)
 
@@ -191,5 +200,44 @@ class ZeehoTelemetryEnhancementsTest {
             bmsTelemetry = BMSTelemetry(deltaCellMillivolts = 200)
         )
         assertNull(disabledAlert)
+    }
+
+    @Test
+    fun rideRecordCodecStatsAndNonStreamingEndDetectorWorkCorrectly() {
+        val r1 = ZeehoRideRecord(
+            id = 1_730_000_100_000L,
+            startedAtEpochMs = 1_730_000_000_000L,
+            endedAtEpochMs = 1_730_000_100_000L,
+            distanceKm = 5.0,
+            durationSec = 600.0,
+            avgSpeedKmh = 30.0,
+            maxSpeedKmh = 62.0,
+            peakPowerWatts = 4100.0,
+            consumedWh = 150.0,
+            rideWhPerKm = 30.0,
+            endSocPercent = 76,
+            endRangeKm = 54.0,
+            endReason = "锁车归档"
+        )
+        val encoded = ZeehoRideRecordCodec.encode(r1)
+        val decoded = ZeehoRideRecordCodec.decodeOrNull(encoded)
+        assertEquals(r1, decoded)
+        assertNull(ZeehoRideRecordCodec.decodeOrNull("{corrupted json"))
+
+        val r2 = r1.copy(id = 1_730_000_200_000L, endedAtEpochMs = 1_730_000_200_000L, distanceKm = 15.0, rideWhPerKm = 26.0)
+        val totals = ZeehoRideStats.compute(listOf(r2, r1))
+        assertEquals(2, totals.rideCount)
+        assertEquals(20.0, totals.totalDistanceKm, 0.001)
+        assertEquals(27.0, totals.weightedAvgWhPerKm!!, 0.01)
+
+        // Head-unit BLE silence archives non-streaming ride after 25s
+        val det = ZeehoRideEndDetector(headUnitSilenceMs = 25_000L, stationaryFallbackMs = 180_000L)
+        assertNull(det.evaluate(nowMs = 10_000L, hasEligibleActiveRide = true, isStreaming = false, speedKmh = 25.0, headUnitBleLastSeenMs = 9_500L))
+        assertNull(det.evaluate(nowMs = 30_000L, hasEligibleActiveRide = true, isStreaming = false, speedKmh = 0.0, headUnitBleLastSeenMs = 9_500L))
+        assertEquals("锁车归档", det.evaluate(nowMs = 35_000L, hasEligibleActiveRide = true, isStreaming = false, speedKmh = 0.0, headUnitBleLastSeenMs = 9_500L))
+
+        // Fallback stationary archive when head-unit BLE was never observed
+        assertNull(det.evaluate(nowMs = 100_000L, hasEligibleActiveRide = true, isStreaming = false, speedKmh = 0.0, headUnitBleLastSeenMs = 0L))
+        assertEquals("驻车归档", det.evaluate(nowMs = 281_000L, hasEligibleActiveRide = true, isStreaming = false, speedKmh = 0.0, headUnitBleLastSeenMs = 0L))
     }
 }

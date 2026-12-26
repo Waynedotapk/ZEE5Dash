@@ -130,6 +130,7 @@ import com.zyfzsi.ninebotdash.core.stream.NinebotDashboardModel
 import com.zyfzsi.ninebotdash.core.telemetry.CustomWallpaperConfig
 import com.zyfzsi.ninebotdash.core.telemetry.DashboardTheme
 import com.zyfzsi.ninebotdash.core.telemetry.DemoRideSimulator
+import com.zyfzsi.ninebotdash.core.telemetry.MediaReading
 import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySnapshot
 import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySource
 import com.zyfzsi.ninebotdash.core.telemetry.ThemeFavorites
@@ -189,7 +190,17 @@ private enum class GalleryPreviewScenario(val label: String) {
             dashboardConnected = true,
             maxScaleKmh = 80.0,
             tirePressure = TirePressureReading.SAMPLE_PREVIEW,
-            vehicleGear = VehicleGearReading.SAMPLE_PREVIEW
+            vehicleGear = VehicleGearReading.SAMPLE_PREVIEW,
+            media = MediaReading(
+                isPlaying = true,
+                title = "风吹过空旷的公路尽头",
+                artist = "ZEEHO Original",
+                album = "Night Run",
+                progress = 0.42,
+                durationSec = 214.0,
+                hasAlbumArt = true,
+                artToken = 1
+            )
         )
         GPS_ONLY -> TelemetrySnapshot(
             speedKmh = 52.4,
@@ -324,14 +335,18 @@ fun ThemeGalleryPage(
     val scope = rememberCoroutineScope()
 
     val liveRenderer = remember(context, runtime) {
-        AndroidDashboardRenderer(context.applicationContext, hotThemeStore = runtime.hotThemeStore)
+        AndroidDashboardRenderer(context.applicationContext, hotThemeStore = runtime.hotThemeStore).apply {
+            setDynamicMediaAlbumArt(runtime.demoAlbumArtBitmap())
+        }
     }
     val thumbRenderer = remember(context, runtime) {
         AndroidDashboardRenderer(
             context.applicationContext,
             spriteCacheByteLimit = 12 * 1024 * 1024,
             hotThemeStore = runtime.hotThemeStore
-        )
+        ).apply {
+            setDynamicMediaAlbumArt(runtime.demoAlbumArtBitmap())
+        }
     }
     val liveMutex = remember { Mutex() }
     val thumbMutex = remember { Mutex() }
@@ -1153,7 +1168,7 @@ private fun GalleryPreviewStage(
                 )
             }
 
-            if (descriptor.capabilities.supportsCustomWallpaper) {
+            if (false && descriptor.capabilities.supportsCustomWallpaper) {
                 val accent = if (isCustomWallpaperActive) DashColors.Green else DashColors.Cyan
                 val label = when {
                     isCustomWallpaperActive -> "已设置专属壁纸 · 调整构图与护读"
@@ -1678,7 +1693,7 @@ private fun ThemeDetailBottomSheet(
                     if (descriptor.capabilities.isContinuousDynamic) {
                         Pill("常驻动效", DashColors.Purple)
                     }
-                    if (descriptor.capabilities.supportsCustomWallpaper) {
+                    if (false && descriptor.capabilities.supportsCustomWallpaper) {
                         Pill("支持自定义壁纸", DashColors.Green)
                     }
                     if (descriptor.capabilities.hasCustomNitroEffect) {

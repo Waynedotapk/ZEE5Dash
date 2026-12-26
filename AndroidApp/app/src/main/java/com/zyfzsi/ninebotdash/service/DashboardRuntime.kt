@@ -126,7 +126,9 @@ import com.zyfzsi.ninebotdash.core.telemetry.ZeehoEnergyAndRideTracker
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoPowertrainAlert
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoPowertrainAlertConfig
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoPowertrainAlertEvaluator
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideEndDetector
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideSummary
+import com.zyfzsi.ninebotdash.storage.RideHistoryRepository
 import com.zyfzsi.ninebotdash.core.weather.AmapWeatherService
 import com.zyfzsi.ninebotdash.core.update.AppReleaseInfo
 import com.zyfzsi.ninebotdash.core.update.AppUpdateChecker
@@ -247,6 +249,7 @@ data class DashboardUiState(
     val activePowertrainAlert: ZeehoPowertrainAlert? = null,
     val learnedWhPerKm: Double = ZeehoEnergyAndRideTracker.DEFAULT_WH_PER_KM,
     val lastRideSummary: ZeehoRideSummary? = null,
+    val mediaListenerGranted: Boolean = false,
     val bleProjectionTriggerEnabled: Boolean = false,
     val bleProjectionMode: NinebotTFTProjectionMode = NinebotTFTProjectionMode.SIMPLE_NAVI,
     val tftProjectionState: NinebotTFTProjectionState = NinebotTFTProjectionState.Idle,
@@ -450,6 +453,9 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         ).toDouble(),
         initialLearnedTotalKm = prefs.getFloat("zeeho_learned_total_km", 0f).toDouble()
     )
+    val rideHistory = RideHistoryRepository(appContext)
+    private val rideEndDetector = ZeehoRideEndDetector()
+    private val mediaSessionMonitor by lazy { ZeehoMediaSessionMonitor(appContext, mainHandler) }
 
     val linkManager = NinebotLinkManager(appContext)
     private val ignitionWakeMonitor by lazy { ZeehoIgnitionWakeMonitor(appContext, mainHandler) }
@@ -773,6 +779,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         }
         linkManager.hotspotConnector.startMonitoring()
         setupIgnitionWakeMonitor()
+        setupMediaSessionMonitor()
         linkManager.p2pManager.start()
         observeP2pState()
         logEnvironmentSnapshot("应用启动")
@@ -837,7 +844,8 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             ThemeFavorites.decodeIds(rawFavs)
         }
         val sportInstallId = "hot.waynedotapk.lfa_zeeho_sport"
-        val favoriteIds = if (
+        val lyricInstallId = "hot.waynedotapk.zeeho_lyric"
+        var favoriteIds = if (
             hotThemeStore.isInstalled(sportInstallId) &&
             !prefs.getBoolean("nd_seeded_fav_lfa_zeeho_sport_v1", false)
         ) {
@@ -849,6 +857,16 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             merged
         } else {
             baseFavoriteIds
+        }
+        if (hotThemeStore.isInstalled(lyricInstallId) &&
+            !prefs.getBoolean("nd_seeded_fav_zeeho_lyric_v1", false)
+        ) {
+            val merged = favoriteIds + lyricInstallId
+            prefs.edit()
+                .putString(ThemeFavorites.STORAGE_KEY, ThemeFavorites.encodeIds(merged, allDescs.map { it.id }))
+                .putBoolean("nd_seeded_fav_zeeho_lyric_v1", true)
+                .apply()
+            favoriteIds = merged
         }
         val favoriteThemes = favoriteIds.mapNotNull { DashboardTheme.fromRaw(it) }.toSet()
         val demo = prefs.getBoolean("nd_demo", false)
@@ -864,7 +882,16 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         val imuFusion = prefs.getBoolean("nd_imu_fusion", true)
         val weatherAlert = prefs.getBoolean("nd_weather_alert", false)
         val phoneDashHiDPI = prefs.getBoolean("nd_phone_dash_hidpi", true)
-        val nitroEnabled = prefs.getBoolean("nd_nitro_enabled", false)
+        if (!prefs.getBoolean("nd_nitro_simplified_v1", false)) {
+            prefs.edit()
+                .putBoolean("nd_nitro_enabled", true)
+                .putString("nd_nitro_mode", NitroTriggerMode.AUTO.rawValue)
+                .putString("nd_nitro_sensitivity", NitroSensitivity.STANDARD.rawValue)
+                .putBoolean("nd_nitro_cooldown", true)
+                .putBoolean("nd_nitro_simplified_v1", true)
+                .apply()
+        }
+        val nitroEnabled = prefs.getBoolean("nd_nitro_enabled", true)
         val nitroMode = NitroTriggerMode.fromRaw(prefs.getString("nd_nitro_mode", NitroTriggerMode.AUTO.rawValue))
         val nitroSens = NitroSensitivity.fromRaw(prefs.getString("nd_nitro_sensitivity", NitroSensitivity.STANDARD.rawValue))
         val nitroCooldown = prefs.getBoolean("nd_nitro_cooldown", true)
@@ -968,6 +995,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             powertrainAlertConfig = ptAlertCfg,
             learnedWhPerKm = energyTracker.learnedWhPerKm,
             lastRideSummary = lastRide,
+            mediaListenerGranted = ZeehoMediaNotificationListener.isPermissionGranted(appContext),
             bleProjectionTriggerEnabled = bleTftTrigger,
             bleProjectionMode = bleTftMode,
             bleTFTNaviThemeMode = bleTftNaviTheme,
@@ -2284,6 +2312,26 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                 (s.externalControllerConfig.enabled && s.externalControllerConfig.isDeviceConfigured))
     }
 
+    private fun setupMediaSessionMonitor() {
+        mediaSessionMonitor.onAlbumArtChanged = { bmp ->
+            if (!_uiState.value.isDemoMode) {
+                renderer.setDynamicMediaAlbumArt(bmp)
+            }
+        }
+        mediaSessionMonitor.onPermissionStateChanged = { granted ->
+            if (_uiState.value.mediaListenerGranted != granted) {
+                _uiState.update { it.copy(mediaListenerGranted = granted) }
+            }
+        }
+        mediaSessionMonitor.start()
+    }
+
+    fun refreshMediaListenerPermission() {
+        mediaSessionMonitor.refreshSessions()
+    }
+
+    fun demoAlbumArtBitmap(): Bitmap = mediaSessionMonitor.getOrCreateDemoAlbumArt()
+
     private fun setupIgnitionWakeMonitor() {
         ignitionWakeMonitor.onLog = { msg -> appendLog(msg, "WAKE") }
         ignitionWakeMonitor.onWakeTriggered = { sourceLabel ->
@@ -2884,16 +2932,21 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                 consumedWh = o.optDouble("consumedWh", 0.0),
                 rideWhPerKm = if (o.has("rideWhPerKm") && !o.isNull("rideWhPerKm")) o.optDouble("rideWhPerKm") else null,
                 learnedWhPerKm = o.optDouble("learnedWhPerKm", ZeehoEnergyAndRideTracker.DEFAULT_WH_PER_KM),
-                finishedAtLabel = o.optString("finishedAtLabel", "")
+                finishedAtLabel = o.optString("finishedAtLabel", ""),
+                startedAtEpochMs = o.optLong("startedAtEpochMs", 0L),
+                endedAtEpochMs = o.optLong("endedAtEpochMs", 0L),
+                endSocPercent = if (o.has("endSocPercent") && !o.isNull("endSocPercent")) o.optInt("endSocPercent") else null,
+                endRangeKm = if (o.has("endRangeKm") && !o.isNull("endRangeKm")) o.optDouble("endRangeKm") else null
             ).takeIf { it.distanceKm >= ZeehoEnergyAndRideTracker.MIN_SUMMARY_DISTANCE_KM }
         }.getOrNull()
     }
 
     private fun archiveRideSessionIfEligible(reasonLabel: String) {
-        val timeText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        val endedAtMs = System.currentTimeMillis()
+        val timeText = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(endedAtMs))
         val label = "$timeText $reasonLabel"
         val (summary, learnedUpdated) = synchronized(energyTrackerLock) {
-            energyTracker.finishRideSession(label)
+            energyTracker.finishRideSession(label, endedAtEpochMs = endedAtMs)
         }
         val learnedRate = synchronized(energyTrackerLock) { energyTracker.learnedWhPerKm }
         val learnedKm = synchronized(energyTrackerLock) { energyTracker.learnedTotalKm }
@@ -2914,8 +2967,15 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                 if (summary.rideWhPerKm != null) put("rideWhPerKm", summary.rideWhPerKm)
                 put("learnedWhPerKm", summary.learnedWhPerKm)
                 put("finishedAtLabel", summary.finishedAtLabel)
+                put("startedAtEpochMs", summary.startedAtEpochMs)
+                put("endedAtEpochMs", summary.endedAtEpochMs)
+                if (summary.endSocPercent != null) put("endSocPercent", summary.endSocPercent)
+                if (summary.endRangeKm != null) put("endRangeKm", summary.endRangeKm)
             }.toString()
             prefs.edit().putString("zeeho_last_ride_summary_json", json).apply()
+            if (!_uiState.value.isDemoMode) {
+                rideHistory.append(summary.toRecord(reasonLabel))
+            }
             _uiState.update { it.copy(lastRideSummary = summary, learnedWhPerKm = learnedRate) }
             appendLog(
                 "已归档本次骑行：${String.format(Locale.US, "%.1f", summary.distanceKm)} km · 极速 ${String.format(Locale.US, "%.0f", summary.maxSpeedKmh)} km/h · 学习电耗 ${String.format(Locale.US, "%.1f", learnedRate)} Wh/km",
@@ -4096,11 +4156,25 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                     nominalVolts = resolvedBat.nominalVoltage,
                     packVolts = resolvedBat.voltageVolts,
                     bmsConnected = state.bmsConfig.enabled && smartBMSClient.state.isConnected,
-                    bmsTelemetry = smartBMSClient.telemetry
+                    bmsTelemetry = smartBMSClient.telemetry,
+                    epochMs = System.currentTimeMillis()
                 )
             }
         } else {
             null
+        }
+        if (!state.isDemoMode) {
+            val hasEligibleRide = synchronized(energyTrackerLock) { energyTracker.hasEligibleActiveRide }
+            val nonStreamEndReason = rideEndDetector.evaluate(
+                nowMs = SystemClock.elapsedRealtime(),
+                hasEligibleActiveRide = hasEligibleRide,
+                isStreaming = state.isStreamingToNinebot,
+                speedKmh = snap.speedKmh,
+                headUnitBleLastSeenMs = ignitionWakeMonitor.lastHeadUnitBleSeenMs
+            )
+            if (nonStreamEndReason != null) {
+                archiveRideSessionIfEligible(nonStreamEndReason)
+            }
         }
         val ptAlert = if (state.isDemoMode) {
             null
@@ -4126,6 +4200,16 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             batteryIsEstimated = resolvedBat.isEstimated,
             vehicleRangeKm = snap.vehicleRangeKm ?: estRangeKm
         )
+
+        if (state.isDemoMode) {
+            renderer.setDynamicMediaAlbumArt(
+                if (snap.media.hasAlbumArt) mediaSessionMonitor.getOrCreateDemoAlbumArt() else null
+            )
+        } else {
+            val liveMedia = mediaSessionMonitor.currentReading()
+            renderer.setDynamicMediaAlbumArt(if (liveMedia.hasAlbumArt) mediaSessionMonitor.currentAlbumArtBitmap() else null)
+            snap = snap.copy(media = liveMedia)
+        }
 
         val nbConnForNitro = !state.isDemoMode && bleClient.state.isConnected
         val freshNbForNitro = if (nbConnForNitro) bleClient.telemetry.freshReadings(now) else VehicleBLETelemetry()

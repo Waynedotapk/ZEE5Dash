@@ -129,7 +129,8 @@ class ZeehoIgnitionWakePolicyTest {
         )
         assertTrue(sm.onSignalObserved(nowMs = 60_000L, canTrigger = true, isStreaming = false, isP2pConnecting = false))
 
-        // 5. Riding -> lock bike & walk away -> after 50s P2P disconnect + 25s signal silence -> auto-stop to standby!
+        // 5. Riding -> lock bike (even if Suniu controller BLE stays connected 24/7!)
+        // After 25s P2P disconnect + 25s head-unit signal silence -> auto-stop to standby!
         sm.onStreamConnected(nowMs = 65_000L)
         assertEquals(
             TickAction.NONE,
@@ -138,18 +139,18 @@ class ZeehoIgnitionWakePolicyTest {
                 isStreaming = true,
                 isP2pGroupFormed = false,
                 isStreamConnected = false,
-                isControllerConnected = false,
+                isControllerConnected = true,
                 autoWakeEnabled = true
             )
         )
         assertEquals(
             TickAction.AUTO_STOP_STREAM_TO_STANDBY,
             sm.evaluatePeriodicTick(
-                nowMs = 121_000L,
+                nowMs = 96_000L,
                 isStreaming = true,
                 isP2pGroupFormed = false,
                 isStreamConnected = false,
-                isControllerConnected = false,
+                isControllerConnected = true,
                 autoWakeEnabled = true
             )
         )

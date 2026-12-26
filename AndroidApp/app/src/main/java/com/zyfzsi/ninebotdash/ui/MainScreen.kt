@@ -56,6 +56,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Palette
@@ -148,7 +149,7 @@ import com.zyfzsi.ninebotdash.stream.NinebotP2pManager
 import java.util.Locale
 
 private enum class MainPrimaryTab(val label: String, val icon: ImageVector) {
-    DASHBOARD("仪表", Icons.Default.Speed),
+    DASHBOARD("座舱", Icons.Default.Speed),
     THEMES("主题", Icons.Default.Palette)
 }
 
@@ -168,9 +169,11 @@ fun MainScreen(
 ) {
     val context = LocalContext.current
     val state by runtime.uiState.collectAsState()
+    val rideRecords by runtime.rideHistory.records.collectAsState()
 
     var primaryTab by rememberSaveable { mutableStateOf(MainPrimaryTab.DASHBOARD) }
     var showSettings by remember { mutableStateOf(false) }
+    var showRideHistory by remember { mutableStateOf(false) }
     var showBleSettings by remember { mutableStateOf(false) }
     var openBlePairingDirectly by remember { mutableStateOf(false) }
     var showControllerSettings by remember { mutableStateOf(false) }
@@ -309,11 +312,68 @@ fun MainScreen(
                     onSwitchSuggestedModel = { runtime.setDashboardModel(it) }
                 )
 
-                state.lastRideSummary?.let { summary ->
+                val pinnedRide = state.lastRideSummary
+                if (pinnedRide != null) {
                     LastRideSummaryCard(
-                        summary = summary,
+                        summary = pinnedRide,
+                        totalHistoryCount = rideRecords.size,
+                        onOpenHistory = { showRideHistory = true },
                         onDismiss = { runtime.dismissLastRideSummary() }
                     )
+                } else if (rideRecords.isNotEmpty()) {
+                    GroupCard {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showRideHistory = true }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.History,
+                                    contentDescription = null,
+                                    tint = DashColors.Cyan,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Column {
+                                    Text(
+                                        "历史骑行记录",
+                                        color = DashColors.TextPrimary,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 14.5.sp
+                                    )
+                                    val latest = rideRecords.first()
+                                    val socRng = buildString {
+                                        latest.endSocPercent?.let { append("上次剩余 $it%") }
+                                        latest.endRangeKm?.let {
+                                            if (isNotEmpty()) append(" · ")
+                                            append(String.format(Locale.US, "预估约 %.0f km", it))
+                                        }
+                                    }.ifEmpty { "已归档 ${rideRecords.size} 次骑行" }
+                                    Text(socRng, color = DashColors.TextSecondary, fontSize = 12.sp)
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "${rideRecords.size} 次",
+                                    color = DashColors.TextTertiary,
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = DashColors.TextTertiary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
                 }
 
                 val favDescriptors = remember(state.allThemeDescriptors, state.favoriteThemeIds) {
@@ -583,6 +643,16 @@ fun MainScreen(
                 showSettings = false
                 runtime.reopenWelcomeNotice()
             }
+        )
+    }
+
+    if (showRideHistory) {
+        RideHistorySheet(
+            records = rideRecords,
+            learnedWhPerKm = state.learnedWhPerKm,
+            onDeleteRecord = { runtime.rideHistory.delete(it) },
+            onClearAll = { runtime.rideHistory.clearAll() },
+            onDismiss = { showRideHistory = false }
         )
     }
 
@@ -2342,6 +2412,8 @@ private fun WelcomeNoticeDialog(
 @Composable
 private fun LastRideSummaryCard(
     summary: ZeehoRideSummary,
+    totalHistoryCount: Int,
+    onOpenHistory: () -> Unit,
     onDismiss: () -> Unit
 ) {
     GroupCard {
@@ -2367,7 +2439,7 @@ private fun LastRideSummaryCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        "单次骑行战报",
+                        "最近一次骑行",
                         color = DashColors.TextPrimary,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp
@@ -2380,15 +2452,67 @@ private fun LastRideSummaryCard(
                         )
                     }
                 }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(28.dp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = onOpenHistory,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.height(28.dp)
+                    ) {
+                        Text(
+                            if (totalHistoryCount > 0) "历史($totalHistoryCount)" else "历史",
+                            color = DashColors.Cyan,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "收起骑行战报",
+                            tint = DashColors.TextTertiary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            if (summary.endSocPercent != null || summary.endRangeKm != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(DashShapes.Small)
+                        .background(DashColors.BgObsidian)
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = "收起骑行战报",
-                        tint = DashColors.TextTertiary,
-                        modifier = Modifier.size(16.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.BatteryChargingFull,
+                            contentDescription = null,
+                            tint = DashColors.Green,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            "结束剩余电量 / 预估续航",
+                            color = DashColors.TextTertiary,
+                            fontSize = 11.5.sp
+                        )
+                    }
+                    val socText = summary.endSocPercent?.let { "$it%" } ?: "--"
+                    val rngText = summary.endRangeKm?.let { String.format(Locale.US, "约 %.0f km", it) } ?: "--"
+                    Text(
+                        "$socText · $rngText",
+                        color = DashColors.Green,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.5.sp
                     )
                 }
             }

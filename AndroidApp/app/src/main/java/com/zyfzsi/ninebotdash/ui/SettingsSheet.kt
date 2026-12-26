@@ -5,7 +5,9 @@
 
 package com.zyfzsi.ninebotdash.ui
 
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -52,6 +54,7 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.PhonelinkLock
@@ -80,6 +83,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -383,172 +387,37 @@ fun SettingsSheet(
                         onSelect = onMaxScaleChange
                     )
                 }
-                val supportedWallpapers = state.allThemeDescriptors.filter { it.capabilities.supportsCustomWallpaper }
-                val supportedWallpaperCount = supportedWallpapers.count()
-                val activeDesc = state.activeThemeDescriptor
-                if (supportedWallpaperCount > 0) {
-                    RowDivider(startInset = 16.dp)
-                    val activeWallpaperCount = supportedWallpapers.count { d ->
-                        d.id in state.wallpaperThemeIdsWithImage && (state.wallpaperConfigsById[d.id]?.isEnabled != false)
-                    }
-                    val currentWallpaperActive = activeDesc.capabilities.supportsCustomWallpaper &&
-                        activeDesc.id in state.wallpaperThemeIdsWithImage &&
-                        (state.wallpaperConfigsById[activeDesc.id]?.isEnabled != false)
-                    val wallpaperSubtitle = when {
-                        activeDesc.capabilities.supportsCustomWallpaper && currentWallpaperActive ->
-                            "当前「${activeDesc.displayName}」已启用壁纸 · 共 $activeWallpaperCount 款主题生效"
-                        activeDesc.capabilities.supportsCustomWallpaper ->
-                            "为「${activeDesc.displayName}」等 $supportedWallpaperCount 款暗色主题分别设置静态照片壁纸"
-                        activeWallpaperCount > 0 ->
-                            "已为 $activeWallpaperCount 款暗色主题配置壁纸（当前主题使用专属背景）"
-                        else ->
-                            "支持为 $supportedWallpaperCount 款暗色主题独立配置静态壁纸，带避让框裁切与骑行护读遮罩"
-                    }
-                    ListRow(
-                        title = "主题自定义壁纸",
-                        subtitle = wallpaperSubtitle,
-                        icon = Icons.Default.Image,
-                        iconTint = if (activeWallpaperCount > 0) DashColors.Green else DashColors.Cyan,
-                        onClick = onOpenWallpaperSettings
-                    )
-                }
+                // Custom wallpaper entry & fine-grained nitro sub-controls are intentionally hidden in ZEE5Dash:
+                // Nitro visual styling is delegated directly to each bundled theme (e.g., ZEEHO GEAR / ZEEHO LYRIC).
                 RowDivider(startInset = 16.dp)
-                val nitroAccent = Color(state.nitroColorPreset.swatchArgb)
-                var nitroStrobeDelayDraft by remember(state.nitroStrobeDelaySec) {
-                    mutableFloatStateOf(state.nitroStrobeDelaySec.toFloat())
-                }
-                val displayDelaySec = NitroBoostConfig.clampStrobeDelay(
-                    (nitroStrobeDelayDraft * 10f).roundToInt() / 10.0
-                )
-                val nitroInfinite = NitroBoostConfig.isInfiniteStrobeDelay(displayDelaySec)
-                val nitroImmediate = !nitroInfinite && displayDelaySec <= 0.01
-                val nitroDelayBrief = if (activeDesc.capabilities.hasCustomNitroEffect) {
-                    "当前主题内置专属氮气特效（其他主题使用默认氮气）"
-                } else if (nitroInfinite) {
-                    "仅双侧爆闪，保持原主题不切入整屏氮气画面"
-                } else if (nitroImmediate) {
-                    "检测到触发立即进入纯氮气"
-                } else {
-                    String.format(Locale.US, "双侧先爆闪 %.1f 秒再穿梭进入纯氮气", displayDelaySec)
-                }
                 SwitchRow(
                     title = "氮气加速特效",
-                    subtitle = "触发原厂氮气或爆发加速时，$nitroDelayBrief",
+                    subtitle = "开启后由当前仪表主题原生呈现专属氮气爆发特效",
                     icon = Icons.Default.Bolt,
-                    iconTint = nitroAccent,
-                    accent = nitroAccent,
+                    iconTint = if (state.nitroEnabled) DashColors.Cyan else DashColors.TextSecondary,
+                    accent = DashColors.Cyan,
                     checked = state.nitroEnabled,
                     onCheckedChange = onNitroEnabledChange
                 )
-                if (state.nitroEnabled) {
-                    LabeledBlock(label = "氮气特效配色", hint = state.nitroColorPreset.displayName, startPadding = 64.dp) {
-                        NitroColorGrid(
-                            selected = state.nitroColorPreset,
-                            onSelect = onNitroColorChange
-                        )
-                    }
-                    LabeledBlock(label = "氮气触发方式", hint = state.nitroMode.displayName, startPadding = 64.dp) {
-                        ChipRow(
-                            options = NitroTriggerMode.entries.map { it to it.shortLabel },
-                            selected = state.nitroMode,
-                            onSelect = onNitroModeChange
-                        )
-                    }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 64.dp, end = 16.dp, top = 6.dp, bottom = 10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "爆闪延迟",
-                                color = DashColors.TextPrimary,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = when {
-                                    nitroInfinite -> "无限 · 仅爆闪"
-                                    nitroImmediate -> "0.0 秒 · 立即进入"
-                                    else -> String.format(Locale.US, "%.1f 秒", displayDelaySec)
-                                },
-                                color = nitroAccent,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                fontFamily = FontFamily.Monospace
-                            )
-                        }
-                        Slider(
-                            value = nitroStrobeDelayDraft,
-                            onValueChange = { nitroStrobeDelayDraft = it },
-                            onValueChangeFinished = {
-                                val snapped = NitroBoostConfig.clampStrobeDelay(
-                                    (nitroStrobeDelayDraft * 10f).roundToInt() / 10.0
-                                )
-                                nitroStrobeDelayDraft = snapped.toFloat()
-                                onNitroStrobeDelayChange(snapped)
-                            },
-                            valueRange = NitroBoostConfig.MIN_STROBE_DELAY_SEC.toFloat()..NitroBoostConfig.MAX_STROBE_DELAY_SEC.toFloat(),
-                            steps = 30,
-                            colors = SliderDefaults.colors(
-                                thumbColor = nitroAccent,
-                                activeTrackColor = nitroAccent
-                            )
-                        )
-                        Text(
-                            text = when {
-                                nitroInfinite -> "无限：仅显示左右双侧爆闪，保持原主题不进入整屏氮气画面"
-                                nitroImmediate -> "0 秒：检测到触发立即切入纯氮气穿梭画面，跳过双侧爆闪"
-                                else -> String.format(
-                                    Locale.US,
-                                    "触发后先双侧爆闪 %.1f 秒再穿梭进入纯氮气（最左 0 秒立即进入，最右无限仅爆闪）",
-                                    displayDelaySec
-                                )
-                            },
-                            color = DashColors.TextSecondary,
-                            fontSize = 11.5.sp,
-                            lineHeight = 16.sp
-                        )
-                    }
-                    if (state.nitroMode != NitroTriggerMode.FACTORY_ONLY) {
-                        SwitchRow(
-                            title = "算法氮气蓄力冷却",
-                            subtitle = if (state.nitroAlgorithmCooldownEnabled) {
-                                when {
-                                    nitroInfinite -> "触发后仅双侧爆闪，静置 3 秒后回充"
-                                    nitroImmediate -> "触发立即进纯氮气，静置 3 秒后回充"
-                                    else -> String.format(Locale.US, "先爆闪 %.1f 秒再进纯氮气，静置 3 秒后回充", displayDelaySec)
-                                }
-                            } else {
-                                when {
-                                    nitroInfinite -> "已关闭冷却：持续加速期间保持双侧爆闪"
-                                    nitroImmediate -> "已关闭冷却：加速触发后立即进入纯氮气"
-                                    else -> String.format(Locale.US, "已关闭冷却：持续加速爆闪 %.1f 秒后进入纯氮气", displayDelaySec)
-                                }
-                            },
-                            icon = Icons.Default.LocalFireDepartment,
-                            iconTint = nitroAccent,
-                            accent = nitroAccent,
-                            checked = state.nitroAlgorithmCooldownEnabled,
-                            onCheckedChange = onNitroCooldownChange
-                        )
-                        LabeledBlock(
-                            label = "算法触发灵敏度",
-                            hint = state.nitroSensitivity.displayName,
-                            startPadding = 64.dp
-                        ) {
-                            ChipRow(
-                                options = NitroSensitivity.entries.map { it to it.shortLabel },
-                                selected = state.nitroSensitivity,
-                                onSelect = onNitroSensitivityChange
+                RowDivider(startInset = 16.dp)
+                val settingsContext = LocalContext.current
+                ListRow(
+                    title = "车载音乐与蓝牙歌词",
+                    subtitle = if (state.mediaListenerGranted) {
+                        "已授权通知使用权 · 在音乐 App 中打开「车载蓝牙歌词」即可在仪表实时显示歌词与封面"
+                    } else {
+                        "未授权 · 点击开启通知使用权（ColorOS 若提示受限，先在应用详情右上角允许受限设置）"
+                    },
+                    icon = Icons.Default.MusicNote,
+                    iconTint = if (state.mediaListenerGranted) DashColors.Green else DashColors.Cyan,
+                    onClick = {
+                        runCatching {
+                            settingsContext.startActivity(
+                                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             )
                         }
                     }
-                }
+                )
                 RowDivider(startInset = 16.dp)
                 SwitchRow(
                     title = "显示遮挡区参考框",
