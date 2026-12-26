@@ -130,11 +130,11 @@ class ZeehoLyricThemeTest {
             media = media
         )
 
-        // Gear 1 ASSISTANT + lyrics + album art
+        // Gear 1 quiet walk gear (ASSIST) + lyrics + album art
         val c1 = LyricTestCanvas()
         assertNull(FluxRuntime.renderTheme(inst, manifest.id, c1, powerFX, reactiveFX, baseSnap.copy(vehicleGear = VehicleGearReading.fromExternalControllerRaw(1))))
         assertEquals(0, c1.saveDepth)
-        assertTrue(c1.texts.any { it == "ASSISTANT" })
+        assertTrue(c1.texts.any { it == "ASSIST" })
         assertTrue(c1.texts.any { it.contains("风吹过") })
         assertTrue(c1.images.contains("__media_album_art"))
 
@@ -215,5 +215,76 @@ class ZeehoLyricThemeTest {
         // Track changes -> clears stale ticker/broadcast and displays new song's title/line 1
         assertTrue(arbiter.onMetadata("新歌第一句", "", "林俊杰", "江南", 268_000L, "MediaSessionPoll"))
         assertEquals("新歌第一句", arbiter.displayedTitle)
+    }
+
+    @Test
+    fun lfaMetalV2CompilesAndRendersPerGearMetalsSportCinemaLyricsAndNitro() {
+        var dir = File(System.getProperty("user.dir") ?: ".")
+        var themeDir: File? = null
+        repeat(5) {
+            val d1 = File(dir, "src/main/assets/bundled_themes/lfa_cluster")
+            val d2 = File(dir, "app/src/main/assets/bundled_themes/lfa_cluster")
+            if (d1.isDirectory) themeDir = d1
+            else if (d2.isDirectory) themeDir = d2
+            dir = dir.parentFile ?: dir
+        }
+        val files = themeDir!!.listFiles().orEmpty().filter { it.isFile }.associate { it.name to it.readBytes() }
+        val pkg = HotThemePackageParser.parse(files)
+        assertEquals("lfa_cluster", pkg.manifest.id)
+        assertTrue(pkg.manifest.resolvedCapabilities.usesGear)
+        assertTrue(pkg.manifest.resolvedCapabilities.hasCustomNitroEffect)
+
+        val prog = FluxCompiler.compile(pkg.swiftSource, pkg.manifest.entry, pkg.manifest.nitroEntry)
+        val inst = FluxRuntime.instantiate(prog)
+        val powerFX = PowerFXState()
+        val reactiveFX = ReactiveThemeState()
+        val snap = TelemetrySnapshot(
+            speedKmh = 52.0,
+            telemetrySource = TelemetrySource.EXTERNAL_CONTROLLER,
+            vehiclePowerWatts = 2400.0,
+            vehicleBatteryPercent = 82,
+            vehicleBatteryVoltage = 73.9,
+            batterySourceKind = BatterySourceKind.SMART_BMS,
+            batteryNominalVoltage = 72,
+            vehicleRangeKm = 68.0,
+            timestampMs = 1_730_000_000_000L,
+            media = MediaReading(
+                isPlaying = true,
+                title = "风吹过空旷的公路尽头",
+                artist = "ZEEHO Original",
+                album = "Night Run",
+                progress = 0.45,
+                durationSec = 214.0,
+                hasAlbumArt = true,
+                artToken = 1
+            )
+        )
+
+        // ECO -> STREET -> SPORT cinema -> Settled SPORT + Music + Nitro
+        val cEco = LyricTestCanvas()
+        assertNull(FluxRuntime.renderTheme(inst, pkg.manifest.id, cEco, powerFX, reactiveFX, snap.copy(vehicleGear = VehicleGearReading.fromExternalControllerRaw(2))))
+        assertEquals(0, cEco.saveDepth)
+        assertTrue(cEco.texts.any { it == "ECO" })
+        assertTrue(cEco.texts.any { it == "NOW PLAYING" })
+        assertTrue(cEco.images.contains("__media_album_art"))
+
+        val cStreet = LyricTestCanvas()
+        assertNull(FluxRuntime.renderTheme(inst, pkg.manifest.id, cStreet, powerFX, reactiveFX, snap.copy(vehicleGear = VehicleGearReading.fromExternalControllerRaw(3), timestampMs = 1_730_000_000_400L)))
+        assertEquals(0, cStreet.saveDepth)
+        assertTrue(cStreet.texts.any { it == "STREET" })
+
+        val cSportCinema = LyricTestCanvas()
+        assertNull(FluxRuntime.renderTheme(inst, pkg.manifest.id, cSportCinema, powerFX, reactiveFX, snap.copy(vehicleGear = VehicleGearReading.fromExternalControllerRaw(4), timestampMs = 1_730_000_000_900L)))
+        assertEquals(0, cSportCinema.saveDepth)
+        assertTrue(cSportCinema.texts.any { it == "ZEEHO" })
+        assertTrue(cSportCinema.texts.any { it == "SPORT" })
+
+        val nitroFX = NitroOverlayFXState()
+        val nSnap = snap.copy(nitro = NitroReading(isEnabled = true, hasTank = true, isOpen = true, isActive = true, levelPercent = 82.0, intensity = 1.0))
+        stepNitroOverlayFX(nitroFX, nSnap, pkg.manifest.id)
+        val cNitro = LyricTestCanvas()
+        assertNull(FluxRuntime.renderNitro(inst, pkg.manifest.id, cNitro, makeNitroEffectContext(cNitro, nitroFX, powerFX, reactiveFX, nSnap, false)))
+        assertEquals(0, cNitro.saveDepth)
+        assertTrue(cNitro.texts.any { it == "NITRO" })
     }
 }

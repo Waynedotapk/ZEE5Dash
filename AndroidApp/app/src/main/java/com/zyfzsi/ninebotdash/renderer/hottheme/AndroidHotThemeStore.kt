@@ -37,7 +37,6 @@ class AndroidHotThemeStore(private val baseDir: File) {
         /** Legacy non-gear bundled theme IDs pruned once on upgrade from v1.7.4 or earlier. */
         val LEGACY_NON_GEAR_BUNDLED_IDS: Set<String> = setOf(
             "hot.waynedotapk.retro_twin_dial",
-            "hot.waynedotapk.lfa_cluster",
             "hot.waynedotapk.motec_rally",
             "hot.waynedotapk.vfd_digidash"
         )
@@ -46,6 +45,11 @@ class AndroidHotThemeStore(private val baseDir: File) {
             BundledThemeAsset(
                 slug = "lfa_zeeho_sport",
                 installId = "hot.waynedotapk.lfa_zeeho_sport",
+                repoUrl = "https://github.com/Waynedotapk/ninebot-theme-lfa-cluster"
+            ),
+            BundledThemeAsset(
+                slug = "lfa_cluster",
+                installId = "hot.waynedotapk.lfa_cluster",
                 repoUrl = "https://github.com/Waynedotapk/ninebot-theme-lfa-cluster"
             ),
             BundledThemeAsset(

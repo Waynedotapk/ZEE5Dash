@@ -74,12 +74,12 @@ private func zgResolveMode(_ ctx: DashThemeContext) -> Int {
 }
 
 private func zgModeAccent(_ mode: Int) -> DashColor {
-    if mode == 1 { return rgba(124.0, 196.0, 250.0) }  // 1 = ASSISTANT: Calm Titanium-Ice Blue
+    if mode == 1 { return rgba(154.0, 166.0, 182.0) }  // 1 = ASSIST (walk gear): Quiet Neutral Titanium
     if mode == 2 { return rgba(24.0, 230.0, 184.0) }   // 2 = ECO: Ice-Jade
     if mode == 3 { return rgba(255.0, 176.0, 24.0) }   // 3 = STREET: Solar Amber
     if mode == 4 { return rgba(255.0, 30.0, 60.0) }    // 4 = ZEEHO SPORT: F-Sport Crimson
     if mode == -1 { return rgba(255.0, 112.0, 24.0) }  // REVERSE: Warning Orange
-    return rgba(164.0, 178.0, 198.0)                   // NEUTRAL: Brushed Titanium
+    return rgba(154.0, 166.0, 182.0)                   // NEUTRAL: Brushed Titanium
 }
 
 // MARK: - Per-Mode 5-Tier Progressive Power Color Engine (-1.5 .. 7.2 kW)
@@ -90,13 +90,9 @@ private func zgModePowerColor(_ watts: Double, _ mode: Int) -> DashColor {
         return mixColor(rgba(24.0, 218.0, 152.0), rgba(68.0, 250.0, 188.0), rt)
     }
     let kw = dMax(0.0, watts / 1000.0)
-    if mode == 1 {
-        // ASSISTANT: Brushed Silver -> Pale Ice Blue -> Sky Blue -> Soft Amber -> Redline
-        if kw <= 1.2 { return mixColor(rgba(182.0, 206.0, 228.0), rgba(112.0, 196.0, 252.0), kw / 1.2) }
-        if kw <= 2.5 { return mixColor(rgba(112.0, 196.0, 252.0), rgba(56.0, 152.0, 255.0), (kw - 1.2) / 1.3) }
-        if kw <= 3.8 { return mixColor(rgba(56.0, 152.0, 255.0), rgba(255.0, 186.0, 56.0), (kw - 2.5) / 1.3) }
-        if kw <= 5.0 { return mixColor(rgba(255.0, 186.0, 56.0), rgba(255.0, 92.0, 38.0), (kw - 3.8) / 1.2) }
-        return mixColor(rgba(255.0, 92.0, 38.0), rgba(255.0, 30.0, 60.0), dClamp((kw - 5.0) / 2.2, 0.0, 1.0))
+    if mode == 1 || mode == 0 {
+        // Walk / Neutral utility gear: quiet brushed titanium without custom theme styling
+        return mixColor(rgba(156.0, 168.0, 184.0), rgba(212.0, 222.0, 236.0), dClamp(kw / 3.0, 0.0, 1.0))
     }
     if mode == 2 {
         // ECO: Glacier Mint -> Electric Cyan -> Deep Cobalt -> Caution Amber -> Crimson Redline
@@ -622,7 +618,7 @@ private func drawZgCleanWings(
         canvas.drawText(
             text: srcLabel,
             x: xLeft + mPx(m, 14.0), y: topY,
-            size: mSp(m, 12.5), weight: DashFontWeight.bold,
+            size: mSp(m, 14.5), weight: DashFontWeight.bold,
             color: withAlpha(zgPalette.textSecondary, leftWingAlpha),
             align: DashTextAlign.left, kern: 1.0
         )
@@ -632,15 +628,15 @@ private func drawZgCleanWings(
             let pct = ctx.battery.percent ?? 0
             canvas.drawText(
                 text: "BATTERY",
-                x: xLeft, y: blockMidY - mHy(m, 56.0),
-                size: mSp(m, 12.0), weight: DashFontWeight.bold,
+                x: xLeft, y: blockMidY - mHy(m, 62.0),
+                size: mSp(m, 14.0), weight: DashFontWeight.bold,
                 color: withAlpha(zgPalette.textMuted, leftWingAlpha),
-                align: DashTextAlign.left, kern: 1.4
+                align: DashTextAlign.left, kern: 1.5
             )
             canvas.drawGradientText(
                 text: ctx.battery.percentText,
                 x: xLeft, y: blockMidY - mHy(m, 14.0),
-                size: mSp(m, 44.0),
+                size: mSp(m, 56.0),
                 colors: [
                     rgba(255.0, 255.0, 255.0, leftWingAlpha),
                     rgba(230.0, 237.0, 247.0, leftWingAlpha),
@@ -653,9 +649,9 @@ private func drawZgCleanWings(
                 horizontal: false
             )
 
-            let barW = dMin(colW, mWx(m, 186.0))
-            let barH = mHy(m, 11.0)
-            let barY = blockMidY + mHy(m, 14.0)
+            let barW = dMin(colW, mWx(m, 198.0))
+            let barH = mHy(m, 12.0)
+            let barY = blockMidY + mHy(m, 22.0)
             let gap = mWx(m, 4.0)
             let segW = (barW - gap * 9.0) / 10.0
             let skewPx = mWx(m, 3.0)
@@ -685,8 +681,8 @@ private func drawZgCleanWings(
             if let vt = ctx.battery.voltageText {
                 canvas.drawText(
                     text: vt,
-                    x: xLeft, y: barY + barH + mHy(m, 34.0),
-                    size: mSp(m, 29.0), weight: DashFontWeight.bold,
+                    x: xLeft, y: barY + barH + mHy(m, 38.0),
+                    size: mSp(m, 34.0), weight: DashFontWeight.bold,
                     color: withAlpha(isSport ? rgba(230.0, 237.0, 247.0) : rgba(242.0, 193.0, 90.0), leftWingAlpha),
                     align: DashTextAlign.left, monoDigits: true
                 )
@@ -694,21 +690,21 @@ private func drawZgCleanWings(
         } else {
             canvas.drawText(
                 text: "MAX SPEED",
-                x: xLeft, y: blockMidY - mHy(m, 44.0),
-                size: mSp(m, 12.0), weight: DashFontWeight.bold,
+                x: xLeft, y: blockMidY - mHy(m, 48.0),
+                size: mSp(m, 14.0), weight: DashFontWeight.bold,
                 color: withAlpha(zgPalette.textMuted, leftWingAlpha),
-                align: DashTextAlign.left, kern: 1.4
+                align: DashTextAlign.left, kern: 1.5
             )
             canvas.drawText(
                 text: "\(fmt0(s.maxSpeedKmh)) KM/H",
-                x: xLeft, y: blockMidY + mHy(m, 2.0),
-                size: mSp(m, 32.0), weight: DashFontWeight.heavy,
+                x: xLeft, y: blockMidY + mHy(m, 4.0),
+                size: mSp(m, 38.0), weight: DashFontWeight.heavy,
                 color: withAlpha(zgPalette.textPrimary, leftWingAlpha),
                 align: DashTextAlign.left, monoDigits: true
             )
         }
 
-        let footY = work.maxY - tpmsReserveH - mHy(m, 18.0)
+        let footY = work.maxY - tpmsReserveH - mHy(m, 20.0)
         let footText: String
         if let rng = s.vehicleRangeKm, ctx.battery.voltageText != nil {
             footText = "RNG \(fmt0(rng))KM  ·  AVG \(fmt1(s.avgSpeedKmh))"
@@ -718,7 +714,7 @@ private func drawZgCleanWings(
         canvas.drawText(
             text: footText,
             x: xLeft, y: footY,
-            size: mSp(m, 15.5), weight: DashFontWeight.bold,
+            size: mSp(m, 18.0), weight: DashFontWeight.bold,
             color: withAlpha(zgPalette.textSecondary, leftWingAlpha),
             align: DashTextAlign.left, monoDigits: true
         )
@@ -770,30 +766,30 @@ private func drawZgCleanWings(
     canvas.drawText(
         text: snapshotClockText(s),
         x: xRight, y: topY,
-        size: mSp(m, 26.0), weight: DashFontWeight.heavy,
+        size: mSp(m, 32.0), weight: DashFontWeight.heavy,
         color: withAlpha(zgPalette.textPrimary, rightNormAlpha),
-        align: DashTextAlign.right, monoDigits: true, kern: 1.0
+        align: DashTextAlign.right, monoDigits: true, kern: 1.2
     )
     canvas.drawText(
         text: "TRIP \(fmt1(s.displayedTripDistanceKm)) KM",
-        x: xRight, y: topY + mHy(m, 26.0),
-        size: mSp(m, 13.5), weight: DashFontWeight.bold,
+        x: xRight, y: topY + mHy(m, 30.0),
+        size: mSp(m, 16.5), weight: DashFontWeight.bold,
         color: withAlpha(zgPalette.textMuted, rightNormAlpha),
         align: DashTextAlign.right, monoDigits: true, kern: 0.8
     )
 
-    let pwrPt = dLerp(mSp(m, 38.0), mSp(m, 30.0), navEase)
-    let curPt = dLerp(mSp(m, 27.0), mSp(m, 22.0), navEase)
+    let pwrPt = dLerp(mSp(m, 46.0), mSp(m, 34.0), navEase)
+    let curPt = dLerp(mSp(m, 32.0), mSp(m, 24.0), navEase)
 
-    let midY = dialCy - mHy(m, 6.0)
+    let midY = dialCy - mHy(m, 4.0)
     let headerText = !hasPower ? "LONG-G" : (smoothWatts < -40.0 ? "REGEN" : "OUTPUT")
     let pwrNumY = hasCurrent ? (midY - mHy(m, 14.0)) : (midY + mHy(m, 10.0))
     canvas.drawText(
         text: headerText,
-        x: xRight, y: pwrNumY - mHy(m, 40.0),
-        size: mSp(m, 12.0), weight: DashFontWeight.bold,
+        x: xRight, y: pwrNumY - mHy(m, 46.0),
+        size: mSp(m, 14.0), weight: DashFontWeight.bold,
         color: withAlpha(zgPalette.textMuted, rightNormAlpha),
-        align: DashTextAlign.right, kern: 1.5
+        align: DashTextAlign.right, kern: 1.6
     )
 
     let mainText = hasPower ? "\(roundInt(smoothWatts)) W" : "\(fmtSigned2(smoothG)) G"
@@ -814,15 +810,15 @@ private func drawZgCleanWings(
     )
 
     if hasCurrent {
-        let divY = midY + mHy(m, 12.0)
-        let divW = dMin(colW, mWx(m, 166.0))
+        let divY = midY + mHy(m, 16.0)
+        let divW = dMin(colW, mWx(m, 178.0))
         canvas.fillRect(
-            rect: DashRect(x: xRight - divW, y: divY, width: divW, height: mLine(m, 1.5)),
-            color: withAlpha(livePowerColor, 0.65 * rightNormAlpha)
+            rect: DashRect(x: xRight - divW, y: divY, width: divW, height: mLine(m, 1.8)),
+            color: withAlpha(livePowerColor, 0.72 * rightNormAlpha)
         )
         canvas.drawText(
             text: "\(fmt1(currentAmps)) A",
-            x: xRight, y: divY + mHy(m, 34.0),
+            x: xRight, y: divY + mHy(m, 38.0),
             size: curPt, weight: DashFontWeight.bold,
             color: withAlpha(zgPalette.textSecondary, rightNormAlpha),
             align: DashTextAlign.right, monoDigits: true
@@ -831,14 +827,14 @@ private func drawZgCleanWings(
 
     let footAlpha = rightNormAlpha * (1.0 - navEase * 0.85)
     if footAlpha > 0.04 {
-        let footY = work.maxY - tpmsReserveH - mHy(m, 18.0)
+        let footY = work.maxY - tpmsReserveH - mHy(m, 20.0)
         let footText = hasPower
             ? "PK \(roundInt(s.peakPowerWatts))W  ·  MAX \(roundInt(s.maxSpeedKmh))"
             : "AVG \(fmt1(s.avgSpeedKmh))  ·  MAX \(roundInt(s.maxSpeedKmh))"
         canvas.drawText(
             text: footText,
             x: xRight, y: footY,
-            size: mSp(m, 15.5), weight: DashFontWeight.bold,
+            size: mSp(m, 18.0), weight: DashFontWeight.bold,
             color: withAlpha(zgPalette.textSecondary, footAlpha),
             align: DashTextAlign.right, monoDigits: true
         )
@@ -867,12 +863,12 @@ private func drawZgLeftMusicStage(
 ) {
     let s = ctx.s
     let slideX = (1.0 - alpha) * -mWx(m, 22.0)
-    let x0 = work.minX + mWx(m, 30.0) + slideX
-    let availW = dMax(mWx(m, 170.0), (dialCx - dialR * 1.15) - (work.minX + mWx(m, 30.0)))
-    let y0 = dialCy - mHy(m, 112.0)
-    let coverSize = mPx(m, 78.0)
+    let x0 = work.minX + mWx(m, 28.0) + slideX
+    let availW = dMax(mWx(m, 190.0), (dialCx - dialR * 1.14) - (work.minX + mWx(m, 28.0)))
+    let y0 = dialCy - mHy(m, 134.0)
+    let coverSize = mPx(m, 108.0)
 
-    // 1. Rounded Album Art (dynamic bitmap or sleek obsidian-vinyl fallback)
+    // 1. Larger 108x108 Rounded Album Art (optimized for single-line live lyrics)
     if s.mediaHasArt {
         canvas.drawImage(
             name: "__media_album_art",
@@ -887,25 +883,25 @@ private func drawZgLeftMusicStage(
         canvas.drawSolidCard(
             rect: coverRect,
             fill: rgba(16.0, 20.0, 27.0, alpha),
-            stroke: withAlpha(modeAccent, 0.45 * alpha),
-            radius: mPx(m, 12.0)
+            stroke: withAlpha(modeAccent, 0.50 * alpha),
+            radius: mPx(m, 14.0)
         )
-        let discCx = x0 + coverSize * 0.55
-        let discCy = y0 + coverSize * 0.55
-        canvas.drawArc(cx: discCx, cy: discCy, radius: coverSize * 0.30, startDeg: 0.0, endDeg: 360.0, color: withAlpha(modeAccent, 0.55 * alpha), lineWidth: mLine(m, 1.5), cap: DashLineCap.butt)
-        canvas.drawArc(cx: discCx, cy: discCy, radius: coverSize * 0.18, startDeg: 0.0, endDeg: 360.0, color: rgba(255.0, 255.0, 255.0, 0.22 * alpha), lineWidth: mLine(m, 1.0), cap: DashLineCap.butt)
-        canvas.fillCircle(cx: discCx, cy: discCy, radius: mPx(m, 4.5), color: withAlpha(modeAccent, 0.90 * alpha))
+        let discCx = x0 + coverSize * 0.54
+        let discCy = y0 + coverSize * 0.54
+        canvas.drawArc(cx: discCx, cy: discCy, radius: coverSize * 0.32, startDeg: 0.0, endDeg: 360.0, color: withAlpha(modeAccent, 0.58 * alpha), lineWidth: mLine(m, 1.8), cap: DashLineCap.butt)
+        canvas.drawArc(cx: discCx, cy: discCy, radius: coverSize * 0.19, startDeg: 0.0, endDeg: 360.0, color: rgba(255.0, 255.0, 255.0, 0.24 * alpha), lineWidth: mLine(m, 1.2), cap: DashLineCap.butt)
+        canvas.fillCircle(cx: discCx, cy: discCy, radius: mPx(m, 6.0), color: withAlpha(modeAccent, 0.92 * alpha))
     }
 
-    // 2. NOW PLAYING eyebrow + Track/Album + Artist next to cover
-    let metaX = x0 + coverSize + mWx(m, 14.0)
-    let metaMaxUnits = iMax(10, roundInt((availW - coverSize - mWx(m, 14.0)) / mSp(m, 7.2)))
+    // 2. Enlarged NOW PLAYING + Song/Album + Artist next to cover
+    let metaX = x0 + coverSize + mWx(m, 16.0)
+    let metaMaxUnits = iMax(10, roundInt((availW - coverSize - mWx(m, 16.0)) / mSp(m, 8.6)))
     canvas.drawText(
         text: "NOW PLAYING",
-        x: metaX, y: y0 + mHy(m, 10.0),
-        size: mSp(m, 10.5), weight: DashFontWeight.bold,
-        color: withAlpha(modeAccent, 0.85 * alpha),
-        align: DashTextAlign.left, kern: 1.6
+        x: metaX, y: y0 + mHy(m, 14.0),
+        size: mSp(m, 12.0), weight: DashFontWeight.bold,
+        color: withAlpha(modeAccent, 0.90 * alpha),
+        align: DashTextAlign.left, kern: 1.8
     )
 
     let topTitle = strLen(s.mediaAlbum) > 0 ? s.mediaAlbum : (strLen(s.mediaArtist) > 0 ? s.mediaArtist : "ZEEHO AUDIO")
@@ -914,36 +910,36 @@ private func drawZgLeftMusicStage(
     canvas.setFontDesign(design: DashFontDesign.standard)
     canvas.drawText(
         text: strWrapLine(topTitle, metaMaxUnits, 0),
-        x: metaX, y: y0 + mHy(m, 36.0),
-        size: mSp(m, 17.5), weight: DashFontWeight.bold,
-        color: rgba(242.0, 246.0, 252.0, alpha),
+        x: metaX, y: y0 + mHy(m, 48.0),
+        size: mSp(m, 22.0), weight: DashFontWeight.bold,
+        color: rgba(246.0, 249.0, 255.0, alpha),
         align: DashTextAlign.left
     )
     if strLen(subArtist) > 0 {
         canvas.drawText(
             text: strWrapLine(subArtist, metaMaxUnits + 2, 0),
-            x: metaX, y: y0 + mHy(m, 62.0),
-            size: mSp(m, 13.0), weight: DashFontWeight.medium,
-            color: rgba(182.0, 194.0, 210.0, 0.78 * alpha),
+            x: metaX, y: y0 + mHy(m, 82.0),
+            size: mSp(m, 16.5), weight: DashFontWeight.medium,
+            color: rgba(190.0, 202.0, 218.0, 0.84 * alpha),
             align: DashTextAlign.left
         )
     }
 
-    // 3. Real-time Bluetooth Lyric / Title (up to 2 crisp wrapped CJK lines, fade-in on change)
+    // 3. Large Single/Two-Line Live Lyric
     let lyricText = strLen(s.mediaTitle) > 0 ? s.mediaTitle : topTitle
     let lyricFade = smoothstep(dClamp(ctx.fx.mediaLyricElapsedSec / 0.28, 0.0, 1.0))
     let lyricA = alpha * dLerp(0.25, 1.0, lyricFade)
     let lyricYOffset = (1.0 - lyricFade) * mHy(m, 6.0)
-    let lyricUnits = iClamp(roundInt(availW / mSp(m, 12.6)), 14, 24)
+    let lyricUnits = iClamp(roundInt(availW / mSp(m, 15.0)), 12, 22)
     let line0 = strWrapLine(lyricText, lyricUnits, 0)
     let line1 = strWrapLine(lyricText, lyricUnits, 1)
-    let lyricBaseY = y0 + coverSize + mHy(m, 44.0) + lyricYOffset
+    let lyricBaseY = y0 + coverSize + mHy(m, 42.0) + lyricYOffset
 
     if strLen(line0) > 0 {
         canvas.drawText(
             text: line0,
             x: x0, y: lyricBaseY,
-            size: mSp(m, 23.0), weight: DashFontWeight.bold,
+            size: mSp(m, 28.0), weight: DashFontWeight.bold,
             color: rgba(255.0, 255.0, 255.0, lyricA),
             align: DashTextAlign.left
         )
@@ -951,24 +947,24 @@ private func drawZgLeftMusicStage(
     if strLen(line1) > 0 {
         canvas.drawText(
             text: line1,
-            x: x0, y: lyricBaseY + mHy(m, 34.0),
-            size: mSp(m, 23.0), weight: DashFontWeight.bold,
+            x: x0, y: lyricBaseY + mHy(m, 38.0),
+            size: mSp(m, 28.0), weight: DashFontWeight.bold,
             color: rgba(240.0, 244.0, 250.0, lyricA * 0.94),
             align: DashTextAlign.left
         )
     }
     canvas.setFontDesign(design: DashFontDesign.mecha)
 
-    // 4. Razor 2px Accent Progress Bar + mm:ss Timestamps
-    let progY = y0 + mHy(m, 206.0)
+    // 4. Progress Bar + Larger Timestamps
+    let progY = y0 + mHy(m, 244.0)
     let prog = dClamp(s.mediaProgress, 0.0, 1.0)
     canvas.fillRect(
-        rect: DashRect(x: x0, y: progY, width: availW, height: mLine(m, 2.0)),
-        color: rgba(255.0, 255.0, 255.0, 0.14 * alpha)
+        rect: DashRect(x: x0, y: progY, width: availW, height: mLine(m, 2.5)),
+        color: rgba(255.0, 255.0, 255.0, 0.16 * alpha)
     )
     if prog > 0.005 {
         canvas.fillRect(
-            rect: DashRect(x: x0, y: progY, width: availW * prog, height: mLine(m, 2.0)),
+            rect: DashRect(x: x0, y: progY, width: availW * prog, height: mLine(m, 2.5)),
             color: withAlpha(modeAccent, alpha)
         )
     }
@@ -976,16 +972,16 @@ private func drawZgLeftMusicStage(
         let curSec = s.mediaDurationSec * prog
         canvas.drawText(
             text: zgFormatClockMMSS(curSec),
-            x: x0, y: progY + mHy(m, 16.0),
-            size: mSp(m, 11.5), weight: DashFontWeight.bold,
-            color: rgba(180.0, 192.0, 208.0, 0.65 * alpha),
+            x: x0, y: progY + mHy(m, 18.0),
+            size: mSp(m, 13.5), weight: DashFontWeight.bold,
+            color: rgba(188.0, 200.0, 216.0, 0.72 * alpha),
             align: DashTextAlign.left, monoDigits: true
         )
         canvas.drawText(
             text: zgFormatClockMMSS(s.mediaDurationSec),
-            x: x0 + availW, y: progY + mHy(m, 16.0),
-            size: mSp(m, 11.5), weight: DashFontWeight.bold,
-            color: rgba(180.0, 192.0, 208.0, 0.65 * alpha),
+            x: x0 + availW, y: progY + mHy(m, 18.0),
+            size: mSp(m, 13.5), weight: DashFontWeight.bold,
+            color: rgba(188.0, 200.0, 216.0, 0.72 * alpha),
             align: DashTextAlign.right, monoDigits: true
         )
     }
@@ -1009,20 +1005,20 @@ private func drawZgRightCombinedTelemetry(
     alpha: Double
 ) {
     let s = ctx.s
-    // Upper half: Compact Battery SOC + Voltage + Range + thin SOC bar
+    // Upper half: Enlarged Battery SOC + Voltage + Range + SOC bar
     if ctx.battery.hasData {
         let pct = ctx.battery.percent ?? 0
         canvas.drawText(
             text: "BATTERY",
-            x: xRight, y: dialCy - mHy(m, 102.0),
-            size: mSp(m, 11.5), weight: DashFontWeight.bold,
+            x: xRight, y: dialCy - mHy(m, 114.0),
+            size: mSp(m, 13.5), weight: DashFontWeight.bold,
             color: withAlpha(zgPalette.textMuted, alpha),
             align: DashTextAlign.right, kern: 1.5
         )
         canvas.drawGradientText(
             text: ctx.battery.percentText,
-            x: xRight, y: dialCy - mHy(m, 62.0),
-            size: mSp(m, 42.0),
+            x: xRight, y: dialCy - mHy(m, 68.0),
+            size: mSp(m, 48.0),
             colors: [
                 rgba(255.0, 255.0, 255.0, alpha),
                 rgba(230.0, 237.0, 247.0, alpha),
@@ -1048,53 +1044,53 @@ private func drawZgRightCombinedTelemetry(
             canvas.drawText(
                 text: voltRng,
                 x: xRight, y: dialCy - mHy(m, 22.0),
-                size: mSp(m, 13.5), weight: DashFontWeight.bold,
+                size: mSp(m, 15.5), weight: DashFontWeight.bold,
                 color: withAlpha(zgPalette.textSecondary, alpha),
                 align: DashTextAlign.right, monoDigits: true
             )
         }
-        let barW = dMin(colW, mWx(m, 146.0))
-        let barY = dialCy - mHy(m, 2.0)
+        let barW = dMin(colW, mWx(m, 156.0))
+        let barY = dialCy - mHy(m, 1.0)
         canvas.fillRect(
-            rect: DashRect(x: xRight - barW, y: barY, width: barW, height: mLine(m, 2.2)),
+            rect: DashRect(x: xRight - barW, y: barY, width: barW, height: mLine(m, 2.6)),
             color: rgba(255.0, 255.0, 255.0, 0.14 * alpha)
         )
         let fillW = barW * dClamp(toDouble(pct) / 100.0, 0.0, 1.0)
         canvas.fillRect(
-            rect: DashRect(x: xRight - fillW, y: barY, width: fillW, height: mLine(m, 2.2)),
+            rect: DashRect(x: xRight - fillW, y: barY, width: fillW, height: mLine(m, 2.6)),
             color: withAlpha(pct <= 20 ? zgPalette.accentDanger : modeAccent, alpha)
         )
     } else {
         canvas.drawText(
             text: "TRIP",
-            x: xRight, y: dialCy - mHy(m, 88.0),
-            size: mSp(m, 11.5), weight: DashFontWeight.bold,
+            x: xRight, y: dialCy - mHy(m, 92.0),
+            size: mSp(m, 13.5), weight: DashFontWeight.bold,
             color: withAlpha(zgPalette.textMuted, alpha),
             align: DashTextAlign.right, kern: 1.5
         )
         canvas.drawText(
             text: "\(fmt1(s.displayedTripDistanceKm)) KM",
-            x: xRight, y: dialCy - mHy(m, 50.0),
-            size: mSp(m, 26.0), weight: DashFontWeight.heavy,
+            x: xRight, y: dialCy - mHy(m, 52.0),
+            size: mSp(m, 30.0), weight: DashFontWeight.heavy,
             color: withAlpha(zgPalette.textPrimary, alpha),
             align: DashTextAlign.right, monoDigits: true
         )
     }
 
-    // Lower half: OUTPUT Power + Current
+    // Lower half: Enlarged OUTPUT Power + Current
     let headerText = !hasPower ? "LONG-G" : (smoothWatts < -40.0 ? "REGEN" : "OUTPUT")
     canvas.drawText(
         text: headerText,
-        x: xRight, y: dialCy + mHy(m, 30.0),
-        size: mSp(m, 11.5), weight: DashFontWeight.bold,
+        x: xRight, y: dialCy + mHy(m, 32.0),
+        size: mSp(m, 13.5), weight: DashFontWeight.bold,
         color: withAlpha(zgPalette.textMuted, alpha),
         align: DashTextAlign.right, kern: 1.5
     )
     let mainText = hasPower ? "\(roundInt(smoothWatts)) W" : "\(fmtSigned2(smoothG)) G"
     canvas.drawGradientText(
         text: mainText,
-        x: xRight, y: dialCy + mHy(m, 68.0),
-        size: mSp(m, 34.0),
+        x: xRight, y: dialCy + mHy(m, 74.0),
+        size: mSp(m, 40.0),
         colors: [
             rgba(255.0, 255.0, 255.0, alpha),
             withAlpha(livePowerColor, alpha),
@@ -1109,8 +1105,8 @@ private func drawZgRightCombinedTelemetry(
     if hasCurrent {
         canvas.drawText(
             text: "\(fmt1(currentAmps)) A",
-            x: xRight, y: dialCy + mHy(m, 106.0),
-            size: mSp(m, 20.0), weight: DashFontWeight.bold,
+            x: xRight, y: dialCy + mHy(m, 118.0),
+            size: mSp(m, 24.0), weight: DashFontWeight.bold,
             color: withAlpha(modeAccent, alpha),
             align: DashTextAlign.right, monoDigits: true
         )
@@ -1138,15 +1134,15 @@ private func drawZgCenteredSpeedBlock(
     let kmhY = cy + labelOff
     let speedText = dashboardSpeedText(s)
     let digitCount = strLen(speedText)
-    let speedPt = dClamp(digitCount >= 3 ? r * 0.50 : r * 0.68, mSp(m, 64.0), mSp(m, 142.0))
+    let speedPt = dClamp(digitCount >= 3 ? r * 0.54 : r * 0.72, mSp(m, 70.0), mSp(m, 152.0))
 
     canvas.drawText(
         text: hasPower ? "POWER · kW" : "ACCEL · G",
         x: cx, y: powerY,
-        size: dClamp(r * 0.064, 10.5, 14.0),
+        size: dClamp(r * 0.072, 12.5, 16.0),
         weight: DashFontWeight.bold,
-        color: rgba(139.0, 153.0, 173.0, alpha),
-        align: DashTextAlign.center, kern: 1.4
+        color: rgba(154.0, 168.0, 188.0, alpha),
+        align: DashTextAlign.center, kern: 1.5
     )
 
     canvas.drawGradientText(
@@ -1168,10 +1164,10 @@ private func drawZgCenteredSpeedBlock(
     canvas.drawText(
         text: "KM/H",
         x: cx, y: kmhY,
-        size: dClamp(r * 0.078, 12.0, 17.5),
+        size: dClamp(r * 0.090, 14.0, 20.0),
         weight: DashFontWeight.bold,
         color: withAlpha(kmhColor, alpha),
-        align: DashTextAlign.center, kern: 1.8
+        align: DashTextAlign.center, kern: 2.0
     )
 }
 
@@ -1379,10 +1375,10 @@ private func drawZgEcoStreetCircularDial(
         hasPower: hasPower, skew: isCoolMode ? 0.0 : 0.10, kmhColor: modeAccent, alpha: alpha
     )
 
-    // 6 O'Clock ALL-CAPS Frameless Mode Label (NO box, NO number)
+    // 6 O'Clock ALL-CAPS Frameless Mode Label (1 = quiet walk ASSIST; 2 = ECO; 3 = STREET)
     let modeText: String
     if mode == 1 {
-        modeText = "ASSISTANT"
+        modeText = "ASSIST"
     } else if mode == 2 {
         modeText = "ECO"
     } else if mode == 3 {
@@ -1392,7 +1388,7 @@ private func drawZgEcoStreetCircularDial(
     } else {
         modeText = "NEUTRAL"
     }
-    let modeSize = mode == 1 ? dClamp(r * 0.086, 13.0, 18.5) : dClamp(r * 0.10, 15.0, 22.0)
+    let modeSize = mode == 1 ? dClamp(r * 0.088, 13.5, 19.0) : dClamp(r * 0.112, 16.5, 24.5)
     canvas.drawText(
         text: modeText,
         x: cx, y: cy + r * 0.80,
@@ -1401,7 +1397,7 @@ private func drawZgEcoStreetCircularDial(
         color: withAlpha(modeAccent, alpha),
         align: DashTextAlign.center,
         skew: isCoolMode ? 0.0 : 0.12,
-        kern: mode == 1 ? 2.4 : 3.6
+        kern: mode == 1 ? 2.2 : 3.6
     )
 }
 
@@ -1563,63 +1559,84 @@ public func drawLfaZeehoSportNitro(
     let dialCy = sp.topInset + (workH - tpmsReserveH) * 0.50 + mHy(m, 4.0)
 
     canvas.save()
+    canvas.setFontDesign(design: DashFontDesign.mecha)
     canvas.clipOutKeepouts()
 
-    // 1. Dual Counter-Rotating Supersonic Mach Rings tightly orbiting the circular bezel (ZERO edge pillars!)
-    let rot1 = dRem(ctx.fx.effectTime * 210.0, 360.0)
-    let rot2 = 360.0 - dRem(ctx.fx.effectTime * 155.0, 360.0)
+    // 1. Energized Bezel Rim Overdrive + Dual Bold Counter-Rotating Supersonic Mach Rings (Zero Side Pillars!)
+    let pulse = 0.72 + 0.28 * dSin(ctx.fx.effectTime * 10.0)
+    canvas.drawArc(
+        cx: dialCx, cy: dialCy, radius: dialR * 1.03,
+        startDeg: 0.0, endDeg: 360.0,
+        color: withAlpha(col, 0.78 * pulse * mix),
+        lineWidth: mLine(m, 3.6), cap: DashLineCap.butt
+    )
+    let rot1 = dRem(ctx.fx.effectTime * 230.0, 360.0)
+    let rot2 = 360.0 - dRem(ctx.fx.effectTime * 170.0, 360.0)
     for i in 0..<4 {
         let a = rot1 + toDouble(i) * 90.0
         canvas.drawArc(
-            cx: dialCx, cy: dialCy, radius: dialR * 1.09,
-            startDeg: a, endDeg: a + 38.0,
-            color: withAlpha(col, 0.92 * mix),
-            lineWidth: mLine(m, 2.6), cap: DashLineCap.butt
+            cx: dialCx, cy: dialCy, radius: dialR * 1.10,
+            startDeg: a, endDeg: a + 46.0,
+            color: withAlpha(col, 0.96 * mix),
+            lineWidth: mLine(m, 4.8), cap: DashLineCap.butt
+        )
+        canvas.drawArc(
+            cx: dialCx, cy: dialCy, radius: dialR * 1.10,
+            startDeg: a + 8.0, endDeg: a + 38.0,
+            color: rgba(255.0, 255.0, 255.0, 0.90 * mix),
+            lineWidth: mLine(m, 1.8), cap: DashLineCap.butt
         )
     }
     for i in 0..<6 {
         let a = rot2 + toDouble(i) * 60.0
         canvas.drawArc(
-            cx: dialCx, cy: dialCy, radius: dialR * 1.14,
-            startDeg: a, endDeg: a + 18.0,
-            color: withAlpha(hi, 0.85 * mix),
-            lineWidth: mLine(m, 1.4), cap: DashLineCap.butt
+            cx: dialCx, cy: dialCy, radius: dialR * 1.17,
+            startDeg: a, endDeg: a + 24.0,
+            color: withAlpha(hi, 0.92 * mix),
+            lineWidth: mLine(m, 2.4), cap: DashLineCap.butt
         )
     }
 
-    // 2. Razor Horizontal Wind-Tunnel Slipstream Filaments (Never crosses center speed!)
-    let spanW = sp.width + 260.0
-    for i in 0..<14 {
-        let y = sp.topInset + 36.0 + dRem(toDouble(i) * 33.0, dMax(60.0, workH - 72.0))
-        let spd = 760.0 + toDouble(i % 4) * 260.0
-        let xHead = dRem(ctx.fx.effectTime * spd + toDouble(i) * 197.0, spanW) - 130.0
-        let len = 54.0 + toDouble(i % 3) * 38.0
-        let hitsCenter = dAbs(y - dialCy) < dialR * 0.56 && xHead > dialCx - dialR * 0.72 && (xHead - len) < dialCx + dialR * 0.72
+    // 2. Crisp Horizontal Wind-Tunnel Slipstream Blades (Clean, Visible, Never Obscures Speed!)
+    let spanW = sp.width + 280.0
+    for i in 0..<16 {
+        let y = sp.topInset + 28.0 + dRem(toDouble(i) * 29.0, dMax(60.0, workH - 56.0))
+        let spd = 880.0 + toDouble(i % 4) * 290.0
+        let xHead = dRem(ctx.fx.effectTime * spd + toDouble(i) * 197.0, spanW) - 140.0
+        let len = 72.0 + toDouble(i % 3) * 44.0
+        let hitsCenter = dAbs(y - dialCy) < dialR * 0.62 && xHead > dialCx - dialR * 0.78 && (xHead - len) < dialCx + dialR * 0.78
         if !hitsCenter {
-            let lineCol = i % 3 == 0 ? rgba(255.0, 255.0, 255.0, 0.52 * mix) : withAlpha(col, 0.56 * mix)
+            let lineCol = i % 3 == 0 ? rgba(255.0, 255.0, 255.0, 0.72 * mix) : withAlpha(col, 0.78 * mix)
             canvas.drawLine(
                 x1: xHead - len, y1: y, x2: xHead, y2: y,
-                color: lineCol, width: mLine(m, 1.4), cap: DashLineCap.butt
+                color: lineCol, width: mLine(m, 2.2), cap: DashLineCap.butt
             )
         }
     }
 
-    // 3. Precision Curved NOS Pressure Tank Arc inside 6 o'clock bezel mouth
+    // 3. Frameless Top Apex "NITRO" Indicator + Bold 6 O'Clock Curved NOS Pressure Arc
+    canvas.drawText(
+        text: "NITRO",
+        x: dialCx, y: dMax(sp.topInset + mHy(m, 14.0), dialCy - dialR * 1.24),
+        size: mSp(m, 14.0), weight: DashFontWeight.heavy,
+        color: withAlpha(hi, 0.96 * pulse * mix),
+        align: DashTextAlign.center, kern: 3.4
+    )
     let tankFrac = dClamp(s.nitro.levelPercent / 100.0, 0.0, 1.0)
     let tankR = dialR * 0.945
     canvas.drawArc(
         cx: dialCx, cy: dialCy, radius: tankR,
-        startDeg: 60.0, endDeg: 120.0,
-        color: rgba(27.0, 34.0, 44.0, 0.85 * mix),
-        lineWidth: mLine(m, 4.5), cap: DashLineCap.round
+        startDeg: 56.0, endDeg: 124.0,
+        color: rgba(27.0, 34.0, 44.0, 0.90 * mix),
+        lineWidth: mLine(m, 6.2), cap: DashLineCap.round
     )
     if tankFrac > 0.01 {
-        let halfSpan = 30.0 * tankFrac
+        let halfSpan = 34.0 * tankFrac
         canvas.drawArc(
             cx: dialCx, cy: dialCy, radius: tankR,
             startDeg: 90.0 - halfSpan, endDeg: 90.0 + halfSpan,
-            color: withAlpha(hi, 0.96 * mix),
-            lineWidth: mLine(m, 4.5), cap: DashLineCap.round
+            color: withAlpha(hi, 0.98 * mix),
+            lineWidth: mLine(m, 6.2), cap: DashLineCap.round
         )
     }
 

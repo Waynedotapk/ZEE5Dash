@@ -62,7 +62,7 @@ private func zlResolveMode(_ ctx: DashThemeContext) -> Int {
 }
 
 private func zlModeName(_ mode: Int) -> String {
-    if mode == 1 { return "ASSISTANT" }
+    if mode == 1 { return "ASSIST" }
     if mode == 2 { return "ECO" }
     if mode == 3 { return "STREET" }
     if mode == 4 { return "ZEEHO SPORT" }
@@ -71,24 +71,20 @@ private func zlModeName(_ mode: Int) -> String {
 }
 
 private func zlModeAccent(_ mode: Int) -> DashColor {
-    if mode == 1 { return rgba(124.0, 196.0, 250.0) }
+    if mode == 1 { return rgba(154.0, 166.0, 182.0) }
     if mode == 2 { return rgba(47.0, 214.0, 158.0) }
     if mode == 3 { return rgba(255.0, 176.0, 46.0) }
     if mode == 4 { return rgba(255.0, 42.0, 54.0) }
     if mode == -1 { return rgba(255.0, 112.0, 24.0) }
-    return rgba(164.0, 178.0, 198.0)
+    return rgba(154.0, 166.0, 182.0)
 }
 
 private func zlModePowerColor(_ kw: Double, _ mode: Int) -> DashColor {
     if kw < 0.0 {
         return rgba(47.0, 224.0, 160.0)
     }
-    if mode == 1 {
-        if kw <= 1.6 { return mixColor(rgba(164.0, 196.0, 220.0), rgba(112.0, 192.0, 248.0), kw / 1.6) }
-        if kw <= 3.2 { return mixColor(rgba(112.0, 192.0, 248.0), rgba(62.0, 156.0, 255.0), (kw - 1.6) / 1.6) }
-        if kw <= 4.8 { return mixColor(rgba(62.0, 156.0, 255.0), rgba(255.0, 188.0, 62.0), (kw - 3.2) / 1.6) }
-        if kw <= 6.4 { return mixColor(rgba(255.0, 188.0, 62.0), rgba(255.0, 96.0, 42.0), (kw - 4.8) / 1.6) }
-        return mixColor(rgba(255.0, 96.0, 42.0), rgba(255.0, 36.0, 62.0), dClamp((kw - 6.4) / 1.6, 0.0, 1.0))
+    if mode == 1 || mode == 0 {
+        return mixColor(rgba(154.0, 166.0, 182.0), rgba(212.0, 222.0, 236.0), dClamp(kw / 3.5, 0.0, 1.0))
     }
     if mode == 2 {
         if kw <= 1.6 { return mixColor(rgba(31.0, 168.0, 122.0), rgba(47.0, 214.0, 158.0), kw / 1.6) }
@@ -231,9 +227,9 @@ private func drawZlTopRow(
     let padX = mWx(m, 34.0)
     let topY = work.minY + mHy(m, 24.0)
 
-    // Top-left: Album art + Track/Album + Artist
+    // Top-left: Enlarged 72x72 Album Art + Bigger Track/Album + Artist
     if musicMix > 0.02 {
-        let artSize = mPx(m, 48.0)
+        let artSize = mPx(m, 72.0)
         let ax = work.minX + padX
         if s.mediaHasArt {
             canvas.drawImage(
@@ -248,35 +244,35 @@ private func drawZlTopRow(
             canvas.drawSolidCard(
                 rect: DashRect(x: ax, y: topY, width: artSize, height: artSize),
                 fill: rgba(18.0, 22.0, 30.0, musicMix),
-                stroke: withAlpha(modeAccent, 0.45 * musicMix),
-                radius: mPx(m, 9.0)
+                stroke: withAlpha(modeAccent, 0.50 * musicMix),
+                radius: mPx(m, 12.0)
             )
             canvas.fillCircle(
                 cx: ax + artSize * 0.5,
                 cy: topY + artSize * 0.5,
-                radius: mPx(m, 5.0),
-                color: withAlpha(modeAccent, 0.85 * musicMix)
+                radius: mPx(m, 6.5),
+                color: withAlpha(modeAccent, 0.88 * musicMix)
             )
         }
 
-        let tx = ax + artSize + mWx(m, 12.0)
+        let tx = ax + artSize + mWx(m, 14.0)
         let trackLabel = strLen(s.mediaAlbum) > 0 ? s.mediaAlbum : (strLen(s.mediaArtist) > 0 ? s.mediaArtist : "NOW PLAYING")
         let artistLabel = strLen(s.mediaAlbum) > 0 && strLen(s.mediaArtist) > 0 ? s.mediaArtist : ""
 
         canvas.setFontDesign(design: DashFontDesign.standard)
         canvas.drawText(
             text: strWrapLine(trackLabel, 24, 0),
-            x: tx, y: topY + mHy(m, 14.0),
-            size: mSp(m, 16.5), weight: DashFontWeight.bold,
-            color: rgba(242.0, 245.0, 250.0, musicMix),
+            x: tx, y: topY + mHy(m, 22.0),
+            size: mSp(m, 21.5), weight: DashFontWeight.bold,
+            color: rgba(246.0, 249.0, 255.0, musicMix),
             align: DashTextAlign.left
         )
         if strLen(artistLabel) > 0 {
             canvas.drawText(
                 text: strWrapLine(artistLabel, 28, 0),
-                x: tx, y: topY + mHy(m, 36.0),
-                size: mSp(m, 12.5), weight: DashFontWeight.medium,
-                color: rgba(190.0, 200.0, 214.0, 0.65 * musicMix),
+                x: tx, y: topY + mHy(m, 52.0),
+                size: mSp(m, 16.0), weight: DashFontWeight.medium,
+                color: rgba(196.0, 206.0, 220.0, 0.78 * musicMix),
                 align: DashTextAlign.left
             )
         }
@@ -285,23 +281,23 @@ private func drawZlTopRow(
         // When no music, show clean clock on top-left
         canvas.drawText(
             text: snapshotClockText(s),
-            x: work.minX + padX, y: topY + mHy(m, 18.0),
-            size: mSp(m, 22.0), weight: DashFontWeight.heavy,
-            color: rgba(232.0, 238.0, 246.0, 0.88),
+            x: work.minX + padX, y: topY + mHy(m, 22.0),
+            size: mSp(m, 28.0), weight: DashFontWeight.heavy,
+            color: rgba(236.0, 242.0, 250.0, 0.90),
             align: DashTextAlign.left, monoDigits: true, kern: 1.2
         )
     }
 
-    // Top-right: Frameless ALL-CAPS Mode Name + Battery/Voltage/Range line
+    // Top-right: Frameless ALL-CAPS Mode Name + Larger Battery/Voltage/Range line
     let rx = work.maxX - padX
     canvas.drawText(
         text: zlModeName(mode),
-        x: rx, y: topY + mHy(m, 14.0),
-        size: mSp(m, 19.5), weight: DashFontWeight.heavy,
+        x: rx, y: topY + mHy(m, 20.0),
+        size: mSp(m, 23.0), weight: DashFontWeight.heavy,
         color: modeAccent,
         align: DashTextAlign.right,
         skew: mode == 4 ? 0.14 : (mode == 3 ? 0.08 : 0.0),
-        kern: mode == 1 ? 2.4 : 3.6
+        kern: mode == 1 ? 2.2 : 3.6
     )
 
     var batLine = ""
@@ -318,9 +314,9 @@ private func drawZlTopRow(
     }
     canvas.drawText(
         text: batLine,
-        x: rx, y: topY + mHy(m, 40.0),
-        size: mSp(m, 13.5), weight: DashFontWeight.bold,
-        color: rgba(206.0, 216.0, 228.0, 0.72),
+        x: rx, y: topY + mHy(m, 52.0),
+        size: mSp(m, 16.0), weight: DashFontWeight.bold,
+        color: rgba(212.0, 222.0, 234.0, 0.78),
         align: DashTextAlign.right, monoDigits: true, kern: 0.8
     )
 }
@@ -362,20 +358,20 @@ private func drawZlFloatingLyrics(
         }
     }
 
-    // 2. Current Lyric Line with Per-Gear MoodLyric Typography
+    // 2. Enlarged Current Lyric Line (optimized for single-line live lyrics)
     let isSweep = mode == 3 || mode == 4
     let isSport = mode == 4
-    let basePt = isSport ? mSp(m, 48.0) : (mode == 3 ? mSp(m, 44.0) : mSp(m, 42.0))
+    let basePt = isSport ? mSp(m, 54.0) : (mode == 3 ? mSp(m, 50.0) : mSp(m, 48.0))
     let curSize = dLerp(basePt * 0.90, basePt, enterK)
     let curA = alpha * dLerp(0.08, 1.0, enterK)
     let curWeight = isSport ? DashFontWeight.heavy : (mode == 3 ? DashFontWeight.bold : (mode == 2 ? DashFontWeight.semibold : DashFontWeight.medium))
 
-    let maxUnits = isSport ? 28 : 30
+    let maxUnits = isSport ? 26 : 28
     let line0 = strWrapLine(curRaw, maxUnits, 0)
     let line1 = strWrapLine(curRaw, maxUnits, 1)
     let hasTwoLines = strLen(line1) > 0
-    let baseY = dLerp(work.minY + work.height * 0.51, work.minY + work.height * (hasTwoLines ? 0.43 : 0.48), enterK)
-    let lineGap = curSize * 1.28
+    let baseY = dLerp(work.minY + work.height * 0.54, work.minY + work.height * (hasTwoLines ? 0.45 : 0.50), enterK)
+    let lineGap = curSize * 1.26
 
     if isSweep {
         // STREET (solar amber sweep) & ZEEHO SPORT (horizontal converge + crimson sweep + laser cursor)

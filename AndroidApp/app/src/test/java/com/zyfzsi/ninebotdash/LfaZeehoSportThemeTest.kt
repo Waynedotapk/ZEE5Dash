@@ -135,7 +135,7 @@ class LfaZeehoSportThemeTest {
         assertTrue(cParked.texts.any { it == "STREET" })
         assertTrue(cParked.texts.none { it == "BATTERY" || it == "OUTPUT" })
 
-        // Gear 1 -> ASSISTANT
+        // Gear 1 -> quiet utility walk gear (ASSIST)
         val c1 = CapturingTestCanvas()
         assertNull(
             FluxRuntime.renderTheme(
@@ -144,7 +144,7 @@ class LfaZeehoSportThemeTest {
             )
         )
         assertEquals(0, c1.saveDepth)
-        assertTrue(c1.texts.any { it == "ASSISTANT" })
+        assertTrue(c1.texts.any { it == "ASSIST" })
         assertTrue(c1.texts.any { it == "KM/H" })
         assertTrue(c1.texts.any { it == "-1.5" })
         assertTrue(c1.texts.any { it.contains("RNG 68KM") })
