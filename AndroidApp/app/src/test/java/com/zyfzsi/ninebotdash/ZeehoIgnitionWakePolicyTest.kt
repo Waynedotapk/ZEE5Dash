@@ -3,6 +3,7 @@
 
 package com.zyfzsi.ninebotdash
 
+import com.zyfzsi.ninebotdash.service.ZeehoIgnitionWakeMonitor
 import com.zyfzsi.ninebotdash.service.ZeehoIgnitionWakePolicy
 import com.zyfzsi.ninebotdash.service.ZeehoIgnitionWakeStateMachine
 import com.zyfzsi.ninebotdash.service.ZeehoIgnitionWakeStateMachine.TickAction
@@ -156,5 +157,42 @@ class ZeehoIgnitionWakePolicyTest {
         )
         // Re-armed immediately after auto-sleep for the next ride!
         assertTrue(sm.onSignalObserved(nowMs = 200_000L, canTrigger = true, isStreaming = false, isP2pConnecting = false))
+    }
+
+    @Test
+    fun controllerWakeAssistIsDecoupledByDefaultAndHeadUnitDisconnectSettlesCleanly() {
+        val defaultCfg = ZeehoIgnitionWakeMonitor.WakeConfig(
+            enabled = true,
+            isZeehoP2pMode = true,
+            savedP2pName = "ZEEHO-20315a",
+            savedP2pMac = "AA:BB:CC:11:22:33",
+            controllerEnabled = true,
+            controllerMac = "11:22:33:AA:BB:CC",
+            bmsEnabled = true
+        )
+        // Default: controllerAssistEnabled == false -> controller & BMS decoupled from wake!
+        assertFalse(defaultCfg.controllerAssistEnabled)
+        assertFalse(defaultCfg.effectiveControllerWakeEnabled)
+        assertFalse(defaultCfg.effectiveBmsWakeEnabled)
+        assertTrue(defaultCfg.shouldKeepStandbyService)
+
+        // Without saved head unit, controller alone does NOT keep standby alive when assist is off.
+        val noHeadUnitDefault = defaultCfg.copy(savedP2pName = null, savedP2pMac = null)
+        assertFalse(noHeadUnitDefault.shouldKeepStandbyService)
+
+        // Opt-in supplementary controller assist enables controller/BMS wake.
+        val assistCfg = defaultCfg.copy(controllerAssistEnabled = true)
+        assertTrue(assistCfg.effectiveControllerWakeEnabled)
+        assertTrue(assistCfg.effectiveBmsWakeEnabled)
+        assertTrue(noHeadUnitDefault.copy(controllerAssistEnabled = true).shouldKeepStandbyService)
+
+        // Head-unit disconnect clears latch, suppresses trailing BLE frames for 5s, then re-arms.
+        val sm = ZeehoIgnitionWakeStateMachine()
+        assertTrue(sm.onSignalObserved(nowMs = 1_000L, canTrigger = true, isStreaming = false, isP2pConnecting = false))
+        sm.onStreamConnected(nowMs = 4_000L)
+        sm.onHeadUnitDisconnected(nowMs = 10_000L)
+        assertFalse(sm.sessionLatched)
+        assertFalse(sm.onSignalObserved(nowMs = 12_000L, canTrigger = true, isStreaming = false, isP2pConnecting = false))
+        assertTrue(sm.onSignalObserved(nowMs = 15_100L, canTrigger = true, isStreaming = false, isP2pConnecting = false))
     }
 }

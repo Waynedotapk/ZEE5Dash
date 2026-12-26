@@ -122,6 +122,7 @@ fun SettingsSheet(
     onAntiPreemptChange: (Boolean) -> Unit,
     onAutoCastOnP2pChange: (Boolean) -> Unit,
     onAutoWakeOnPowerChange: (Boolean) -> Unit,
+    onControllerWakeAssistChange: (Boolean) -> Unit = {},
     onUpdatePowertrainAlertConfig: (ZeehoPowertrainAlertConfig) -> Unit,
     onResetLearnedConsumption: () -> Unit,
     onImuFusionChange: (Boolean) -> Unit,
@@ -315,7 +316,11 @@ fun SettingsSheet(
                     RowDivider()
                     SwitchRow(
                         title = "自动连接车辆并投屏",
-                        subtitle = "仪表直连模式下，打开 App 自动重连上次 ZEEHO 仪表并投屏（手动停止后暂停自动触发）",
+                        subtitle = if (isZeeho) {
+                            "连上 AE5i 车机（Wi-Fi Direct 或车机热点）后立即自动开始投屏，断开车机自动停止并结算行程"
+                        } else {
+                            "仪表直连模式下，打开 App 自动重连上次仪表并投屏（手动停止后暂停自动触发）"
+                        },
                         icon = Icons.Default.PlayCircle,
                         iconTint = DashColors.Green,
                         accent = DashColors.Green,
@@ -326,12 +331,30 @@ fun SettingsSheet(
                         RowDivider()
                         SwitchRow(
                             title = "上电自动唤醒投屏（后台待机）",
-                            subtitle = "手机锁屏揣兜不掏出，嗅探到 AE5i 亮屏或任意已绑控制器上电即自动直连投屏，锁车离开 50 秒自动休眠（建议开启下方电池无限制）",
+                            subtitle = "优先监听 AE5i 车机亮屏广播自动直连并投屏，断开车机即停投结算并退回零功耗待机（建议开启下方电池无限制）",
                             icon = Icons.Default.PhonelinkLock,
                             iconTint = DashColors.Cyan,
                             checked = state.autoWakeOnPowerEnabled,
                             onCheckedChange = onAutoWakeOnPowerChange
                         )
+                        AnimatedVisibility(
+                            visible = state.autoWakeOnPowerEnabled,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            Column {
+                                RowDivider(startInset = 16.dp)
+                                SwitchRow(
+                                    title = "控制器辅助唤醒（补充信号）",
+                                    subtitle = "默认关闭（常电控制器请勿开启）；仅当控制器随电门通断时开启，作为车机信号的补充唤醒源",
+                                    icon = Icons.Default.Memory,
+                                    iconTint = DashColors.Purple,
+                                    accent = DashColors.Cyan,
+                                    checked = state.controllerWakeAssistEnabled,
+                                    onCheckedChange = onControllerWakeAssistChange
+                                )
+                            }
+                        }
                     }
                 }
                 if (!isZeeho) {

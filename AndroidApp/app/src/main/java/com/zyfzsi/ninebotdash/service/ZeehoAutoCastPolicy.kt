@@ -22,7 +22,7 @@ internal object ZeehoAutoCastPolicy {
         reconnectPending: Boolean,
         p2p: P2pState
     ): Action {
-        if (!isZeeho || !enabled || !foreground || !isDirectMode || isDemoMode ||
+        if (!isZeeho || !enabled || !isDirectMode || isDemoMode ||
             manuallyStopped || isStreaming || !hasPermissions || !p2p.wifiP2pEnabled
         ) return Action.NONE
         if (p2p.isGroupFormed) {
@@ -30,7 +30,7 @@ internal object ZeehoAutoCastPolicy {
                 !p2p.groupOwnerAddress.isNullOrBlank()
             ) Action.START else Action.NONE
         }
-        if (p2p.isConnecting || reconnectPending || p2p.savedDashboard == null) return Action.NONE
+        if (!foreground || p2p.isConnecting || reconnectPending || p2p.savedDashboard == null) return Action.NONE
         return Action.RECONNECT
     }
 }

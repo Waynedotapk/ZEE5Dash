@@ -38,8 +38,9 @@ class ZeehoAutoCastPolicyTest {
         assertEquals(Action.RECONNECT, decide())
     }
 
-    @Test fun startsWhenAlreadyConnectedOnForeground() {
-        assertEquals(Action.START, decide(connected))
+    @Test fun startsWhenAlreadyConnectedInForegroundOrBackground() {
+        assertEquals(Action.START, decide(connected, foreground = true))
+        assertEquals(Action.START, decide(connected, foreground = false))
     }
 
     @Test fun pendingReconnectCanAdvanceToStart() {
@@ -60,9 +61,9 @@ class ZeehoAutoCastPolicyTest {
         }
     }
 
-    @Test fun waitsForForegroundDirectModeAndRealVehicleMode() {
+    @Test fun waitsForForegroundToReconnectAndAlwaysChecksDirectRealVehicleMode() {
+        assertEquals(Action.NONE, decide(idle, foreground = false))
         for (state in listOf(idle, connected)) {
-            assertEquals(Action.NONE, decide(state, foreground = false))
             assertEquals(Action.NONE, decide(state, direct = false))
             assertEquals(Action.NONE, decide(state, demo = true))
             assertEquals(Action.NONE, decide(state, isZeeho = false))

@@ -19,6 +19,7 @@ object ZeehoIgnitionWakePolicy {
 
     const val POWER_OFF_SILENCE_MS = 25_000L
     const val STREAM_DISCONNECT_AUTO_SLEEP_MS = 25_000L
+    const val POST_DISCONNECT_SETTLE_MS = 5_000L
     const val BOOT_RETRY_WINDOW_MS = 22_000L
     const val MAX_BOOT_RETRIES = 2
     const val BMS_DISCHARGE_WAKE_WATTS = 80.0
@@ -99,6 +100,7 @@ class ZeehoIgnitionWakeStateMachine {
     var bootRetryCount: Int = 0
         private set
     private var p2pDisconnectedSinceMs: Long? = null
+    private var disconnectCooldownUntilMs: Long = 0L
 
     fun onSignalObserved(
         nowMs: Long,
@@ -107,6 +109,9 @@ class ZeehoIgnitionWakeStateMachine {
         isP2pConnecting: Boolean
     ): Boolean {
         lastSignalSeenMs = nowMs
+        if (nowMs < disconnectCooldownUntilMs) {
+            return false
+        }
         if (!canTrigger || isStreaming || isP2pConnecting || sessionLatched || manuallyStoppedInSession) {
             return false
         }
@@ -153,11 +158,20 @@ class ZeehoIgnitionWakeStateMachine {
         return false
     }
 
+    fun onHeadUnitDisconnected(nowMs: Long) {
+        sessionLatched = false
+        manuallyStoppedInSession = false
+        p2pDisconnectedSinceMs = null
+        bootRetryCount = 0
+        disconnectCooldownUntilMs = nowMs + ZeehoIgnitionWakePolicy.POST_DISCONNECT_SETTLE_MS
+    }
+
     fun resetLatch() {
         sessionLatched = false
         manuallyStoppedInSession = false
         p2pDisconnectedSinceMs = null
         bootRetryCount = 0
+        disconnectCooldownUntilMs = 0L
     }
 
     fun evaluatePeriodicTick(

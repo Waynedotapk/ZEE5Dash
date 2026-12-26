@@ -99,6 +99,7 @@ class ZeehoLyricThemeTest {
         val manifest = pkg.manifest
         assertEquals("zeeho_lyric", manifest.id)
         assertEquals("ZEEHO LYRIC", manifest.name)
+        assertEquals("2.0.0", manifest.version)
         assertTrue(manifest.resolvedCapabilities.usesGear)
         assertTrue(manifest.resolvedCapabilities.hasCustomNitroEffect)
 
@@ -130,11 +131,14 @@ class ZeehoLyricThemeTest {
             media = media
         )
 
-        // Gear 1 quiet walk gear (ASSIST) + lyrics + album art
+        // Gear 1 quiet walk gear (ASSIST) + Left album art/song info + Right lyrics
         val c1 = LyricTestCanvas()
         assertNull(FluxRuntime.renderTheme(inst, manifest.id, c1, powerFX, reactiveFX, baseSnap.copy(vehicleGear = VehicleGearReading.fromExternalControllerRaw(1))))
         assertEquals(0, c1.saveDepth)
         assertTrue(c1.texts.any { it == "ASSIST" })
+        assertTrue(c1.texts.any { it == "NOW PLAYING" })
+        assertTrue(c1.texts.any { it.contains("Night Run") })
+        assertTrue(c1.texts.any { it.contains("ZEEHO Original") })
         assertTrue(c1.texts.any { it.contains("风吹过") })
         assertTrue(c1.images.contains("__media_album_art"))
 

@@ -611,6 +611,7 @@ fun MainScreen(
                 if (enabled) onRequestP2pPermissions()
                 runtime.setAutoWakeOnPowerEnabled(enabled)
             },
+            onControllerWakeAssistChange = { runtime.setControllerWakeAssistEnabled(it) },
             onUpdatePowertrainAlertConfig = { runtime.updatePowertrainAlertConfig(it) },
             onResetLearnedConsumption = { runtime.resetLearnedWhPerKm() },
             onImuFusionChange = { runtime.setImuFusionEnabled(it) },
@@ -1256,7 +1257,8 @@ private fun DashboardLinkCard(
                         Text(
                             when {
                                 p2p.savedDashboard == null -> "首次绑定仪表后生效 · 锁屏揣兜，通电即自动直连"
-                                state.autoWakeOnPowerEnabled -> "零功耗蓝牙待机 · 车机或控制器上电即投，断电休眠"
+                                state.autoWakeOnPowerEnabled && state.controllerWakeAssistEnabled -> "零功耗待机 · 车机优先（含控制器补充），连上即投、断开结算"
+                                state.autoWakeOnPowerEnabled -> "零功耗待机 · 车机上电连上即投，断开车机自动停投结算"
                                 else -> "已关闭后台待机（仅打开 App 时自动直连）"
                             },
                             color = DashColors.TextSecondary,

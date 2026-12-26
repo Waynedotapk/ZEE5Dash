@@ -53,6 +53,7 @@ class ZeehoIgnitionWakeMonitor(
         val isDemoMode: Boolean = false,
         val savedP2pName: String? = null,
         val savedP2pMac: String? = null,
+        val controllerAssistEnabled: Boolean = false,
         val controllerEnabled: Boolean = false,
         val controllerKindName: String = "外接控制器",
         val controllerMac: String? = null,
@@ -65,10 +66,16 @@ class ZeehoIgnitionWakeMonitor(
         val isControllerConnected: Boolean = false,
         val isBmsConnected: Boolean = false
     ) {
+        val effectiveControllerWakeEnabled: Boolean
+            get() = controllerAssistEnabled && controllerEnabled
+
+        val effectiveBmsWakeEnabled: Boolean
+            get() = controllerAssistEnabled && bmsEnabled
+
         val hasAnyWakeTarget: Boolean
             get() = !savedP2pName.isNullOrBlank() ||
                 !savedP2pMac.isNullOrBlank() ||
-                (controllerEnabled && !controllerMac.isNullOrBlank())
+                (effectiveControllerWakeEnabled && !controllerMac.isNullOrBlank())
 
         val shouldKeepStandbyService: Boolean
             get() = enabled && isZeehoP2pMode && !isDemoMode && hasAnyWakeTarget
@@ -161,6 +168,7 @@ class ZeehoIgnitionWakeMonitor(
 
     fun onControllerConnected(controllerName: String) {
         mainHandler.post {
+            if (!config.effectiveControllerWakeEnabled) return@post
             handleIgnitionSignal("已绑控制器 $controllerName 上线")
         }
     }
@@ -169,7 +177,7 @@ class ZeehoIgnitionWakeMonitor(
         mainHandler.post {
             val cfg = config
             if (ZeehoIgnitionWakePolicy.isBmsDischargeWakeActive(
-                    bmsEnabled = cfg.bmsEnabled,
+                    bmsEnabled = cfg.effectiveBmsWakeEnabled,
                     bmsConnected = cfg.isBmsConnected,
                     controllerConnected = cfg.isControllerConnected,
                     dischargePowerWatts = dischargePowerWatts
@@ -214,6 +222,14 @@ class ZeehoIgnitionWakeMonitor(
             } else {
                 releaseHandoffWakeLock()
             }
+        }
+    }
+
+    fun onHeadUnitDisconnected() {
+        mainHandler.post {
+            mainHandler.removeCallbacks(bootRetryRunnable)
+            stateMachine.onHeadUnitDisconnected(SystemClock.elapsedRealtime())
+            releaseHandoffWakeLock()
         }
     }
 
@@ -289,7 +305,7 @@ class ZeehoIgnitionWakeMonitor(
             append(scanMode).append('|')
             append(cfg.savedP2pName.orEmpty()).append('|')
             append(cfg.savedP2pMac.orEmpty()).append('|')
-            append(cfg.controllerEnabled).append('|')
+            append(cfg.effectiveControllerWakeEnabled).append('|')
             append(cfg.controllerMac.orEmpty())
         }
         if (!forceRestart && activeScanCallback != null && activeFilterSignature == signature) {
@@ -352,7 +368,7 @@ class ZeehoIgnitionWakeMonitor(
             out.add(ScanFilter.Builder().setServiceUuid(EASYCONN_PARCEL_UUID).build())
         }
         val ctrlMac = cfg.controllerMac?.trim()?.uppercase(Locale.US).orEmpty()
-        if (cfg.controllerEnabled && BluetoothAdapter.checkBluetoothAddress(ctrlMac)) {
+        if (cfg.effectiveControllerWakeEnabled && BluetoothAdapter.checkBluetoothAddress(ctrlMac)) {
             out.add(ScanFilter.Builder().setDeviceAddress(ctrlMac).build())
         }
         return out
@@ -363,15 +379,6 @@ class ZeehoIgnitionWakeMonitor(
         val cfg = config
         if (!cfg.shouldKeepStandbyService) return
         val advMac = result.device?.address
-        if (ZeehoIgnitionWakePolicy.matchesBoundControllerAdvertisement(
-                controllerEnabled = cfg.controllerEnabled,
-                preferredControllerMac = cfg.controllerMac,
-                advMac = advMac
-            )
-        ) {
-            handleIgnitionSignal("控制器 ${cfg.controllerKindName} 广播")
-            return
-        }
         val advName = result.scanRecord?.deviceName?.takeIf { it.isNotBlank() }
             ?: runCatching { result.device?.name }.getOrNull()
         val uuids = result.scanRecord?.serviceUuids
@@ -389,6 +396,15 @@ class ZeehoIgnitionWakeMonitor(
         ) {
             lastHeadUnitBleSeenMs = SystemClock.elapsedRealtime()
             handleIgnitionSignal("车机仪表 ${advName ?: cfg.savedP2pName ?: "ZEEHO"} 亮屏广播")
+            return
+        }
+        if (ZeehoIgnitionWakePolicy.matchesBoundControllerAdvertisement(
+                controllerEnabled = cfg.effectiveControllerWakeEnabled,
+                preferredControllerMac = cfg.controllerMac,
+                advMac = advMac
+            )
+        ) {
+            handleIgnitionSignal("控制器 ${cfg.controllerKindName} 补充广播")
         }
     }
 
