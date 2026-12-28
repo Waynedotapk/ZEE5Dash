@@ -57,7 +57,9 @@ private func zgResolveMode(_ ctx: DashThemeContext) -> Int {
         return 3 // Default clean STREET presentation when no gear sensor connected
     }
     if let raw = ctx.effectiveGear.rawValue {
-        if raw < 0 { return -1 }
+        if raw == -3 { return -2 } // P / PARK
+        if raw == -2 { return 0 }  // H / HILL HOLD
+        if raw == -1 { return -1 } // R / REVERSE
         if raw == 0 { return 0 }
         if raw == 1 { return 1 }
         if raw == 2 { return 2 }
@@ -65,7 +67,9 @@ private func zgResolveMode(_ ctx: DashThemeContext) -> Int {
         return 4
     }
     let lbl = ctx.effectiveGear.label
+    if lbl == "P" { return -2 }
     if lbl == "R" { return -1 }
+    if lbl == "H" || lbl == "N" { return 0 }
     if lbl == "1" { return 1 }
     if lbl == "2" { return 2 }
     if lbl == "3" { return 3 }
@@ -74,12 +78,14 @@ private func zgResolveMode(_ ctx: DashThemeContext) -> Int {
 }
 
 private func zgModeAccent(_ mode: Int) -> DashColor {
+    if mode == -2 { return rgba(138.0, 174.0, 214.0) } // P / PARK: Forged Slate-Blue
+    if mode == 0 { return rgba(56.0, 178.0, 255.0) }   // H / HOLD: Electric Ice-Azure
     if mode == 1 { return rgba(154.0, 166.0, 182.0) }  // 1 = ASSIST (walk gear): Quiet Neutral Titanium
     if mode == 2 { return rgba(24.0, 230.0, 184.0) }   // 2 = ECO: Ice-Jade
     if mode == 3 { return rgba(255.0, 176.0, 24.0) }   // 3 = STREET: Solar Amber
     if mode == 4 { return rgba(255.0, 30.0, 60.0) }    // 4 = ZEEHO SPORT: F-Sport Crimson
     if mode == -1 { return rgba(255.0, 112.0, 24.0) }  // REVERSE: Warning Orange
-    return rgba(154.0, 166.0, 182.0)                   // NEUTRAL: Brushed Titanium
+    return rgba(154.0, 166.0, 182.0)
 }
 
 // MARK: - Per-Mode 5-Tier Progressive Power Color Engine (-1.5 .. 7.2 kW)
@@ -1385,8 +1391,10 @@ private func drawZgEcoStreetCircularDial(
         modeText = "STREET"
     } else if mode == -1 {
         modeText = "REVERSE"
+    } else if mode == -2 {
+        modeText = "P · PARK"
     } else {
-        modeText = "NEUTRAL"
+        modeText = "H · HOLD"
     }
     let modeSize = mode == 1 ? dClamp(r * 0.088, 13.5, 19.0) : dClamp(r * 0.112, 16.5, 24.5)
     canvas.drawText(

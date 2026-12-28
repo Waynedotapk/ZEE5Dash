@@ -871,6 +871,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         val sportInstallId = "hot.waynedotapk.lfa_zeeho_sport"
         val lfaMetalInstallId = "hot.waynedotapk.lfa_cluster"
         val lyricInstallId = "hot.waynedotapk.zeeho_lyric"
+        val nightRotorInstallId = "hot.waynedotapk.night_rotor"
         var favoriteIds = if (
             hotThemeStore.isInstalled(sportInstallId) &&
             !prefs.getBoolean("nd_seeded_fav_lfa_zeeho_sport_v1", false)
@@ -901,6 +902,16 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             prefs.edit()
                 .putString(ThemeFavorites.STORAGE_KEY, ThemeFavorites.encodeIds(merged, allDescs.map { it.id }))
                 .putBoolean("nd_seeded_fav_zeeho_lyric_v1", true)
+                .apply()
+            favoriteIds = merged
+        }
+        if (hotThemeStore.isInstalled(nightRotorInstallId) &&
+            !prefs.getBoolean("nd_seeded_fav_night_rotor_v1", false)
+        ) {
+            val merged = favoriteIds + nightRotorInstallId
+            prefs.edit()
+                .putString(ThemeFavorites.STORAGE_KEY, ThemeFavorites.encodeIds(merged, allDescs.map { it.id }))
+                .putBoolean("nd_seeded_fav_night_rotor_v1", true)
                 .apply()
             favoriteIds = merged
         }

@@ -302,6 +302,8 @@ data class VehicleGearReading(
 
         fun externalControllerLabel(raw: Int): String? {
             if (raw == -1) return "R"
+            if (raw == -2) return "H"
+            if (raw == -3) return "P"
             if (raw == 0) return "N"
             if (raw !in 1..15) return null
             return raw.toString()

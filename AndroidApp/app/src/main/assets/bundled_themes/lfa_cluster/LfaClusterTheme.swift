@@ -54,7 +54,9 @@ private let lmPalette = DashThemePalette(
 private func lmResolveMode(_ ctx: DashThemeContext) -> Int {
     if !ctx.effectiveGear.hasData { return 3 }
     if let raw = ctx.effectiveGear.rawValue {
-        if raw < 0 { return -1 }
+        if raw == -3 { return -2 } // P / PARK
+        if raw == -2 { return 0 }  // H / HILL HOLD
+        if raw == -1 { return -1 } // R / REVERSE
         if raw == 0 { return 0 }
         if raw == 1 { return 1 }
         if raw == 2 { return 2 }
@@ -62,8 +64,9 @@ private func lmResolveMode(_ ctx: DashThemeContext) -> Int {
         return 4
     }
     let lbl = ctx.effectiveGear.label
+    if lbl == "P" { return -2 }
     if lbl == "R" { return -1 }
-    if lbl == "H" || lbl == "P" || lbl == "N" { return 0 }
+    if lbl == "H" || lbl == "N" { return 0 }
     if lbl == "1" { return 1 }
     if lbl == "2" { return 2 }
     if lbl == "3" { return 3 }
@@ -72,6 +75,7 @@ private func lmResolveMode(_ ctx: DashThemeContext) -> Int {
 }
 
 private func lmModeAccent(_ mode: Int) -> DashColor {
+    if mode == -2 { return rgba(138.0, 174.0, 214.0) } // P / PARK: Forged Slate-Blue
     if mode == 0 { return rgba(56.0, 178.0, 255.0) }   // H / HOLD: Electric Ice-Azure
     if mode == 2 { return rgba(34.0, 232.0, 188.0) }   // ECO: Glacier Ice-Jade
     if mode == 3 { return rgba(255.0, 182.0, 48.0) }   // STREET: Champagne Solar-Amber
@@ -83,6 +87,7 @@ private func lmModeAccent(_ mode: Int) -> DashColor {
 // Per-gear CNC brushed-metal bezel colors:
 // [body, primarySpec, secondarySpec, darkCounter, innerRim, notchColor]
 private func lmBezelBody(_ mode: Int) -> DashColor {
+    if mode == -2 { return rgba(88.0, 102.0, 122.0) }  // P / PARK: Forged Graphite-Titanium
     if mode == 0 { return rgba(98.0, 124.0, 156.0) }   // H / HOLD: Gunmetal Steel-Blue Titanium
     if mode == -1 { return rgba(164.0, 96.0, 52.0) }   // R / REVERSE: Anodized Copper-Titanium
     if mode == 2 { return rgba(118.0, 152.0, 166.0) }  // ECO: Anodized Ice-Titanium Silver
@@ -92,6 +97,7 @@ private func lmBezelBody(_ mode: Int) -> DashColor {
 }
 
 private func lmBezelSpecPrimary(_ mode: Int) -> DashColor {
+    if mode == -2 { return rgba(206.0, 222.0, 240.0, 0.86) }
     if mode == 0 { return rgba(218.0, 238.0, 255.0, 0.90) }
     if mode == -1 { return rgba(255.0, 224.0, 182.0, 0.90) }
     if mode == 2 { return rgba(224.0, 248.0, 252.0, 0.90) }
@@ -101,6 +107,7 @@ private func lmBezelSpecPrimary(_ mode: Int) -> DashColor {
 }
 
 private func lmBezelSpecSecondary(_ mode: Int) -> DashColor {
+    if mode == -2 { return rgba(146.0, 168.0, 196.0, 0.58) }
     if mode == 0 { return rgba(156.0, 194.0, 236.0, 0.62) }
     if mode == -1 { return rgba(232.0, 166.0, 108.0, 0.62) }
     if mode == 2 { return rgba(178.0, 230.0, 236.0, 0.62) }
@@ -110,6 +117,7 @@ private func lmBezelSpecSecondary(_ mode: Int) -> DashColor {
 }
 
 private func lmBezelDarkBand(_ mode: Int) -> DashColor {
+    if mode == -2 { return rgba(28.0, 34.0, 46.0, 0.88) }
     if mode == 0 { return rgba(30.0, 42.0, 60.0, 0.88) }
     if mode == -1 { return rgba(64.0, 34.0, 16.0, 0.86) }
     if mode == 2 { return rgba(40.0, 62.0, 74.0, 0.82) }
@@ -119,6 +127,7 @@ private func lmBezelDarkBand(_ mode: Int) -> DashColor {
 }
 
 private func lmBezelInnerTrim(_ mode: Int) -> DashColor {
+    if mode == -2 { return rgba(138.0, 174.0, 214.0, 0.88) }
     if mode == 0 { return rgba(56.0, 178.0, 255.0, 0.92) }
     if mode == -1 { return rgba(255.0, 122.0, 28.0, 0.94) }
     if mode == 2 { return rgba(34.0, 232.0, 188.0, 0.72) }
@@ -526,7 +535,8 @@ private func drawLmMetallicDial(
     let s = ctx.s
     let isSport = mode == 4
     let isReverse = mode == -1
-    let isHold = mode == 0
+    let isPark = mode == -2
+    let isHold = mode == 0 || isPark
     let innerR = r * 0.565
     let bezelW = dMax(6.0, r * 0.058)
 
@@ -731,15 +741,17 @@ private func drawLmMetallicDial(
 
     let labelOff = innerR * 0.70
     let isHoldParked = isHold && s.speedKmh < 1.0
-    let centerText = isHoldParked ? "H" : dashboardSpeedText(s)
+    let centerText = isHoldParked ? (isPark ? "P" : "H") : dashboardSpeedText(s)
     let digitCount = strLen(centerText)
     let speedPt = isHoldParked
         ? dClamp(r * 0.72, mSp(m, 88.0), mSp(m, 150.0))
         : dClamp(digitCount >= 3 ? r * 0.56 : r * 0.74, mSp(m, 72.0), mSp(m, 154.0))
 
-    let topCenterLabel = isHold
-        ? "HILL HOLD"
-        : (isReverse ? "REVERSE · R" : (hasPower ? "POWER · kW" : "ACCEL · G"))
+    let topCenterLabel = isPark
+        ? "PARK"
+        : (isHold
+            ? "HILL HOLD"
+            : (isReverse ? "REVERSE · R" : (hasPower ? "POWER · kW" : "ACCEL · G")))
     let topLabelCol = isHold || isReverse ? withAlpha(modeAccent, 0.94 * alpha) : rgba(154.0, 168.0, 188.0, alpha)
     canvas.drawText(
         text: topCenterLabel,
@@ -752,9 +764,11 @@ private func drawLmMetallicDial(
     if isHoldParked {
         canvas.setFontDesign(design: DashFontDesign.mecha)
         canvas.drawGradientText(
-            text: "H",
+            text: isPark ? "P" : "H",
             x: cx, y: cy, size: speedPt,
-            colors: [rgba(240.0, 248.0, 255.0, alpha), rgba(142.0, 212.0, 255.0, alpha), rgba(56.0, 178.0, 255.0, alpha)],
+            colors: isPark
+                ? [rgba(240.0, 246.0, 255.0, alpha), rgba(180.0, 204.0, 232.0, alpha), rgba(124.0, 158.0, 198.0, alpha)]
+                : [rgba(240.0, 248.0, 255.0, alpha), rgba(142.0, 212.0, 255.0, alpha), rgba(56.0, 178.0, 255.0, alpha)],
             glowColor: rgba(0.0, 0.0, 0.0, 0.0),
             skew: 0.0, align: DashTextAlign.center, kern: 0.0, horizontal: false
         )
@@ -789,7 +803,7 @@ private func drawLmMetallicDial(
                 ? "STREET"
                 : (mode == 1
                     ? "ASSIST"
-                    : (mode == -1 ? "R · REVERSE" : "H · HOLD")))
+                    : (mode == -1 ? "R · REVERSE" : (mode == -2 ? "P · PARK" : "H · HOLD"))))
         canvas.drawText(
             text: modeText,
             x: cx, y: cy + r * 0.80,

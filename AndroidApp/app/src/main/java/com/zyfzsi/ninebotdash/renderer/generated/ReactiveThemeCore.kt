@@ -164,6 +164,7 @@ class ReactiveThemeState {
     var gPeak: Double = 0.0
     var gPeakStamp: Double = 0.0
     var ambientPhase: Double = 0.0
+    var wheelPhase: Double = 0.0
 
     // Continuous 3D shuttle / starfield channels shared across dynamic themes
     var warpPhase: Double = 0.0
@@ -381,6 +382,7 @@ fun beginReactiveThemeFrame(themeKey: String, canvas: DashCanvas, state: Reactiv
         state.deltaSpeedFrac = targetDelta
         state.headingSmooth = headingNorm
         state.ambientPhase = 0.0
+        state.wheelPhase = 0.0
         val seed = dAbs(s.displayedTripDistanceKm * 3.17 + speed * 0.037 + dAbs(now) * 0.07)
         state.warpPhase = dRem(seed, 1.0)
         state.starPhase = dRem(seed * 1.43 + 0.27, 1.0)
@@ -533,6 +535,12 @@ fun beginReactiveThemeFrame(themeKey: String, canvas: DashCanvas, state: Reactiv
         }
         state.lastHeading = headingNorm
         state.ambientPhase = dRem(state.ambientPhase + dt * (0.65 + targetOut * 1.85), 1.0)
+        if (speed >= 0.3) {
+            val wheelDir = if (s.vehicleGear.rawValue == -1 || s.vehicleGear.label == "R") -1.0 else 1.0
+            // 0..80 km/h maps linearly to 0..110.8 deg/s (< 3.91 deg/frame at 30 FPS -> zero wagon-wheel aliasing for 46-blade rotors)
+            val nextWheel = state.wheelPhase + dt * (speed / 260.0) * wheelDir
+            state.wheelPhase = ((nextWheel % 1.0) + 1.0) % 1.0
+        }
         state.powerDialGSmooth = reactiveExpEase(state.powerDialGSmooth, gRaw, dt, 0.22)
         state.powerDialGearHoldSec = dMin(99.0, state.powerDialGearHoldSec + dt)
         val _opt4 = s.vehiclePowerWatts

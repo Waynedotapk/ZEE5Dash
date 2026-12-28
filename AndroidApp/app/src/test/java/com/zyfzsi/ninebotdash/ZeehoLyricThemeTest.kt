@@ -99,7 +99,7 @@ class ZeehoLyricThemeTest {
         val manifest = pkg.manifest
         assertEquals("zeeho_lyric", manifest.id)
         assertEquals("ZEEHO LYRIC", manifest.name)
-        assertEquals("2.0.0", manifest.version)
+        assertEquals("2.1.0", manifest.version)
         assertTrue(manifest.resolvedCapabilities.usesGear)
         assertTrue(manifest.resolvedCapabilities.hasCustomNitroEffect)
 

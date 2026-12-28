@@ -56,6 +56,11 @@ class AndroidHotThemeStore(private val baseDir: File) {
                 slug = "zeeho_lyric",
                 installId = "hot.waynedotapk.zeeho_lyric",
                 repoUrl = "https://github.com/Waynedotapk/ninebot-theme-zeeho-lyric"
+            ),
+            BundledThemeAsset(
+                slug = "night_rotor",
+                installId = "hot.waynedotapk.night_rotor",
+                repoUrl = "https://github.com/Waynedotapk/ZEE5Dash"
             )
         )
     }

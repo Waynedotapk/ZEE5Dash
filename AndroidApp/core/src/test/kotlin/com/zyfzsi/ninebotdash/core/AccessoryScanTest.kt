@@ -510,10 +510,20 @@ class AccessoryScanTest {
         assertEquals(true, tel.brakeActive)
         assertTrue((tel.faultFlags ?: 0) != 0)
 
-        // Reverse bit (0x10) in 0xF1 maps to R (-1)
+        // Reverse bit (b1 & 0x10) in 0xF1 maps to R (-1)
         val revFrame = MockSuniuFrameBuilder.buildFuncGearReply(gearIndex = 1, reverse = true)
         val revRes = driver.ingestNotification(revFrame, tel, cfg, nowMs + 200L, 10.7)
         assertEquals(-1, revRes.telemetry.gear)
+
+        // Hill Hold bit (b2 & 0x08) in 0xF1 maps to H (-2)
+        val holdFrame = MockSuniuFrameBuilder.buildFuncGearReply(gearIndex = 2, hillHold = true)
+        val holdRes = driver.ingestNotification(holdFrame, revRes.telemetry, cfg, nowMs + 400L, 10.9)
+        assertEquals(-2, holdRes.telemetry.gear)
+
+        // Park/kickstand bits (b0 & 0x03 == 0x03) in 0xF1 map to P (-3) with highest priority
+        val parkFrame = MockSuniuFrameBuilder.buildFuncGearReply(gearIndex = 3, hillHold = true, park = true)
+        val parkRes = driver.ingestNotification(parkFrame, holdRes.telemetry, cfg, nowMs + 600L, 11.1)
+        assertEquals(-3, parkRes.telemetry.gear)
     }
 
     @Test

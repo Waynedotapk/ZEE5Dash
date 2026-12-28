@@ -5543,9 +5543,11 @@ class NinebotDashCoreTest {
 
         // 3. External controller gear mapping & DemoRideSimulator emission
         assertEquals("R", VehicleGearReading.fromExternalControllerRaw(-1).label)
+        assertEquals("H", VehicleGearReading.fromExternalControllerRaw(-2).label)
+        assertEquals("P", VehicleGearReading.fromExternalControllerRaw(-3).label)
         assertEquals("N", VehicleGearReading.fromExternalControllerRaw(0).label)
         assertEquals("3", VehicleGearReading.fromExternalControllerRaw(3).label)
-        assertFalse(VehicleGearReading.fromExternalControllerRaw(-2).hasData)
+        assertFalse(VehicleGearReading.fromExternalControllerRaw(-4).hasData)
 
         val demoSnap = DemoRideSimulator().advance(dt = 0.05, dashboardConnected = true)
         assertTrue(demoSnap.vehicleGear.hasData)

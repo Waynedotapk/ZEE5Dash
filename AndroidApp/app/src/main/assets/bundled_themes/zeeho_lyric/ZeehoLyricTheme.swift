@@ -45,7 +45,9 @@ private let zlPalette = DashThemePalette(
 private func zlResolveMode(_ ctx: DashThemeContext) -> Int {
     if !ctx.effectiveGear.hasData { return 3 }
     if let raw = ctx.effectiveGear.rawValue {
-        if raw < 0 { return -1 }
+        if raw == -3 { return -2 } // P / PARK
+        if raw == -2 { return 0 }  // H / HILL HOLD
+        if raw == -1 { return -1 } // R / REVERSE
         if raw == 0 { return 0 }
         if raw == 1 { return 1 }
         if raw == 2 { return 2 }
@@ -53,7 +55,9 @@ private func zlResolveMode(_ ctx: DashThemeContext) -> Int {
         return 4
     }
     let lbl = ctx.effectiveGear.label
+    if lbl == "P" { return -2 }
     if lbl == "R" { return -1 }
+    if lbl == "H" || lbl == "N" { return 0 }
     if lbl == "1" { return 1 }
     if lbl == "2" { return 2 }
     if lbl == "3" { return 3 }
@@ -62,15 +66,19 @@ private func zlResolveMode(_ ctx: DashThemeContext) -> Int {
 }
 
 private func zlModeName(_ mode: Int) -> String {
+    if mode == -2 { return "PARK" }
+    if mode == 0 { return "HILL HOLD" }
     if mode == 1 { return "ASSIST" }
     if mode == 2 { return "ECO" }
     if mode == 3 { return "STREET" }
     if mode == 4 { return "ZEEHO SPORT" }
     if mode == -1 { return "REVERSE" }
-    return "NEUTRAL"
+    return "HOLD"
 }
 
 private func zlModeAccent(_ mode: Int) -> DashColor {
+    if mode == -2 { return rgba(138.0, 174.0, 214.0) }
+    if mode == 0 { return rgba(56.0, 178.0, 255.0) }
     if mode == 1 { return rgba(154.0, 166.0, 182.0) }
     if mode == 2 { return rgba(47.0, 214.0, 158.0) }
     if mode == 3 { return rgba(255.0, 176.0, 46.0) }

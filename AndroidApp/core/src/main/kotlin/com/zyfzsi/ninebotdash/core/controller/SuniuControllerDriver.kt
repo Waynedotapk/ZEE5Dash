@@ -382,20 +382,31 @@ class SuniuControllerDriver : ExternalControllerDriver {
                 SuniuBLEConstants.SUB_FUNC_GEAR -> {
                     if (data.size < 5) continue
                     validCount += 1
+                    val b0 = data[1].toInt() and 0xFF
                     val p = data[2].toInt() and 0xFF
+                    val b2 = data[3].toInt() and 0xFF
+                    val b3 = data[4].toInt() and 0xFF
+                    val isPark = (b0 and 0x03) == 0x03
                     val isReverse = (p and 0x10) != 0
-                    val gearNum = if (isReverse) -1 else ((p and 0x07) + 1)
+                    val isHillHold = (b2 and 0x08) != 0
+                    val gearNum = when {
+                        isPark -> -3
+                        isReverse -> -1
+                        isHillHold -> -2
+                        else -> (p and 0x07) + 1
+                    }
                     cachedGear = gearNum
                     t = t.copy(gear = gearNum)
-                    val f1Sig = String.format(
-                        Locale.US, "%02X %02X %02X %02X",
-                        data[1].toInt() and 0xFF, p,
-                        data[3].toInt() and 0xFF, data[4].toInt() and 0xFF
-                    )
+                    val f1Sig = String.format(Locale.US, "%02X %02X %02X %02X", b0, p, b2, b3)
                     if (lastFuncGearSig != f1Sig) {
                         lastFuncGearSig = f1Sig
                         if (diagMsg == null) {
-                            val gearTag = if (isReverse) "R(-1)" else gearNum.toString()
+                            val gearTag = when (gearNum) {
+                                -3 -> "P(-3)"
+                                -2 -> "H(-2)"
+                                -1 -> "R(-1)"
+                                else -> gearNum.toString()
+                            }
                             diagMsg = "速牛 F1 档位帧：[$f1Sig] -> gear=$gearTag"
                         }
                     }
@@ -505,11 +516,18 @@ object MockSuniuFrameBuilder {
         return SuniuChecksum.buildFrame(cmd = SuniuBLEConstants.REPLY_CMD_DATA, data = d)
     }
 
-    fun buildFuncGearReply(gearIndex: Int, reverse: Boolean = false): ByteArray {
+    fun buildFuncGearReply(
+        gearIndex: Int,
+        reverse: Boolean = false,
+        hillHold: Boolean = false,
+        park: Boolean = false
+    ): ByteArray {
+        val b0 = if (park) 0x23 else 0x80
         val p = (gearIndex and 0x07) or (if (reverse) 0x10 else 0x00)
+        val b2 = if (hillHold) 0x28 else 0x00
         return SuniuChecksum.buildFrame(
             cmd = SuniuBLEConstants.REPLY_CMD_DATA,
-            data = byteArrayOf(SuniuBLEConstants.SUB_FUNC_GEAR.toByte(), 0x00, p.toByte(), 0x00, 0x00)
+            data = byteArrayOf(SuniuBLEConstants.SUB_FUNC_GEAR.toByte(), b0.toByte(), p.toByte(), b2.toByte(), 0x00)
         )
     }
 
