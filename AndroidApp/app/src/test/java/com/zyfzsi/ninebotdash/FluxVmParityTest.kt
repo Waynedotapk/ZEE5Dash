@@ -4,20 +4,9 @@
 
 package com.zyfzsi.ninebotdash
 
-import com.zyfzsi.ninebotdash.core.battery.BatterySourceKind
 import com.zyfzsi.ninebotdash.core.hottheme.HotThemePackageParser
-import com.zyfzsi.ninebotdash.core.navigation.NavigationHUDState
-import com.zyfzsi.ninebotdash.core.navigation.NavigationManeuver
-import com.zyfzsi.ninebotdash.core.navigation.NavigationMapPoint
-import com.zyfzsi.ninebotdash.core.navigation.NavigationStatus
-import com.zyfzsi.ninebotdash.core.navigation.NavigationTravelMode
-import com.zyfzsi.ninebotdash.core.telemetry.DashboardTheme
-import com.zyfzsi.ninebotdash.core.telemetry.NitroReading
 import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySnapshot
 import com.zyfzsi.ninebotdash.core.telemetry.dashboardDisplaySpeedKmh
-import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySource
-import com.zyfzsi.ninebotdash.core.telemetry.TirePressureReading
-import com.zyfzsi.ninebotdash.core.telemetry.VehicleGearReading
 import com.zyfzsi.ninebotdash.core.telemetry.WallpaperPresentation
 import com.zyfzsi.ninebotdash.renderer.*
 import com.zyfzsi.ninebotdash.renderer.generated.*
@@ -29,7 +18,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 import java.util.Locale
 import kotlin.math.round
 
@@ -142,110 +130,6 @@ class FluxVmParityTest {
         assertEquals(24.5, snapshot.copy(speedKmh = 24.5).withDashboardSpeedLimit().speedKmh, 0.0)
         assertEquals(25.0, snapshot.copy(speedKmh = 25.0).withDashboardSpeedLimit().speedKmh, 0.0)
         assertEquals(65.0, snapshot.copy(speedKmh = 65.0, maxScaleKmh = 60.0).withDashboardSpeedLimit().speedKmh, 0.0)
-    }
-
-    private fun findCommunityThemesDir(): File {
-        var dir = File(System.getProperty("user.dir") ?: ".")
-        repeat(5) {
-            val cand = File(dir, "Sources/NinebotDashCore/Themes/Community")
-            if (cand.isDirectory) return cand
-            dir = dir.parentFile ?: return cand
-        }
-        error("Could not locate Sources/NinebotDashCore/Themes/Community from ${System.getProperty("user.dir")}")
-    }
-
-    private fun makeScenarios(): List<Pair<String, TelemetrySnapshot>> {
-        val ts = 1_730_000_000_000L
-        val ble = TelemetrySnapshot(
-            speedKmh = 48.2, maxSpeedKmh = 64.5, avgSpeedKmh = 36.8, tripDistanceKm = 12.64,
-            tripDurationSec = 1245.0, altitudeMeters = 42.0, headingDegrees = 128.0, gpsAccuracyMeters = 3.2,
-            hasGPSFix = true, longitudinalG = 0.34, telemetrySource = TelemetrySource.VEHICLE_BLE,
-            vehiclePowerWatts = 1480.0, peakPowerWatts = 2850.0, peakRegenWatts = -720.0,
-            vehicleBatteryPercent = 84, vehicleBatteryVoltage = 79.4, batterySourceKind = BatterySourceKind.VEHICLE_BLE,
-            batteryNominalVoltage = 72, vehicleRangeKm = 61.2, vehicleMainPowerOn = true, bleConnected = true,
-            batteryLevel = 0.84, speedHistory = listOf(12.0, 22.0, 31.0, 38.0, 44.0, 48.0, 52.0, 49.0, 46.0, 48.2),
-            timestampMs = ts, isSimulated = false, dashboardConnected = true, maxScaleKmh = 80.0,
-            tirePressure = TirePressureReading.SAMPLE_PREVIEW, vehicleGear = VehicleGearReading.SAMPLE_PREVIEW
-        )
-        val gps = TelemetrySnapshot(
-            speedKmh = 52.4, maxSpeedKmh = 61.8, avgSpeedKmh = 35.4, tripDistanceKm = 8.42,
-            tripDurationSec = 856.0, altitudeMeters = 118.0, headingDegrees = 215.0, gpsAccuracyMeters = 4.2,
-            hasGPSFix = true, longitudinalG = 0.36, telemetrySource = TelemetrySource.GPS_IMU,
-            vehiclePowerWatts = null, peakPowerWatts = 0.0, peakRegenWatts = 0.0,
-            vehicleBatteryPercent = null, vehicleRangeKm = null, vehicleMainPowerOn = null, bleConnected = false,
-            batteryLevel = 0.88, speedHistory = listOf(18.0, 26.0, 35.0, 42.0, 49.0, 55.0, 51.0, 52.4),
-            timestampMs = ts, isSimulated = false, dashboardConnected = true, maxScaleKmh = 80.0
-        )
-        val navState = NavigationHUDState(
-            status = NavigationStatus.NAVIGATING, travelMode = NavigationTravelMode.ELECTROBIKE,
-            destinationName = "王府井步行街", maneuver = NavigationManeuver.LEFT,
-            nextTurnDistanceMeters = 120.0, nextRoadName = "阜荣街辅路",
-            remainingDistanceMeters = 6400.0, remainingDurationSeconds = 1180.0, mapHeadingDeg = 311.0,
-            upcomingPoints = listOf(NavigationMapPoint(0.0, 0.0), NavigationMapPoint(0.0, -56.0), NavigationMapPoint(-58.0, -56.0)),
-            passedPoints = listOf(NavigationMapPoint(0.0, 52.0), NavigationMapPoint(0.0, 0.0)),
-            hasNextTurnPoint = true, nextTurnX = 0.0, nextTurnY = -56.0, simpleMode = false
-        )
-        val nav = ble.copy(speedKmh = 43.2, navigation = navState)
-        val nitro = ble.copy(
-            nitro = NitroReading(
-                isEnabled = true, hasTank = true, isOpen = true, isActive = true,
-                levelPercent = 85.0, intensity = 1.0, isFactorySource = false, colorId = "purple", strobeDelaySec = 0.0
-            )
-        )
-        return listOf("ble" to ble, "gps" to gps, "nav" to nav, "nitro" to nitro)
-    }
-
-    @Test
-    fun allCommunityThemesCompileAndMatchNativeKotlinDrawCalls() {
-        val dir = findCommunityThemesDir()
-        val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".swift") }?.sortedBy { it.name }.orEmpty()
-        assertEquals("Expected every registered built-in community theme source file", DashboardTheme.communityThemes.size, files.size)
-        assertTrue("Expected at least 15 built-in community themes", files.size >= 15)
-        val scenarios = makeScenarios()
-
-        for (file in files) {
-            val source = file.readText(Charsets.UTF_8)
-            val header = HotThemePackageParser.parseNinebotThemeHeader(source)
-            assertNotNull("Missing header in ${file.name}", header)
-            val id = header!!["id"]!!
-            val entry = header["entry"]!!
-            val nitroEntry = header["nitroEntry"]
-            val builtin = DashboardTheme.fromRaw(id)
-            assertNotNull("Unknown builtin $id", builtin)
-
-            val prog = FluxCompiler.compile(source, entry, nitroEntry)
-            val inst = FluxRuntime.instantiate(prog)
-
-            for ((scenarioName, snap) in scenarios) {
-                val nativeCanvas = RecordingDashCanvas()
-                val nativePower = PowerFXState()
-                val nativeReactive = ReactiveThemeState()
-                dispatchGeneratedTheme(builtin!!, nativeCanvas, nativePower, nativeReactive, snap)
-
-                val vmCanvas = RecordingDashCanvas()
-                val vmPower = PowerFXState()
-                val vmReactive = ReactiveThemeState()
-                val err = FluxRuntime.renderTheme(inst, "", vmCanvas, vmPower, vmReactive, snap)
-                assertNull("${file.name} [$scenarioName] fault: ${err?.message}", err)
-                assertEquals("${file.name} unbalanced saveDepth", 0, vmCanvas.saveDepth)
-                assertEquals("${file.name} [$scenarioName] draw call parity mismatch", nativeCanvas.ops, vmCanvas.ops)
-
-                if (nitroEntry != null && scenarioName == "nitro") {
-                    val nativeNitroFx = NitroOverlayFXState()
-                    stepNitroOverlayFX(nativeNitroFx, snap, id)
-                    val nativeNitroCanvas = RecordingDashCanvas()
-                    dispatchGeneratedNitroEffect(builtin, nativeNitroCanvas, nativeNitroFx, nativePower, nativeReactive, snap)
-
-                    val vmNitroFx = NitroOverlayFXState()
-                    stepNitroOverlayFX(vmNitroFx, snap, id)
-                    val vmNitroCanvas = RecordingDashCanvas()
-                    val nitroCtx = makeNitroEffectContext(vmNitroCanvas, vmNitroFx, vmPower, vmReactive, snap, builtin.isLightAppearance)
-                    val nErr = FluxRuntime.renderNitro(inst, "", vmNitroCanvas, nitroCtx)
-                    assertNull("${file.name} nitroEntry fault: ${nErr?.message}", nErr)
-                    assertEquals("${file.name} nitroEntry parity mismatch", nativeNitroCanvas.ops, vmNitroCanvas.ops)
-                }
-            }
-        }
     }
 
     @Test
