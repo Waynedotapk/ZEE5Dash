@@ -841,8 +841,19 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             prefs.edit().putBoolean("nd_prune_non_gear_bundled_v1", true).apply()
         }
         val gitAccelCfg = loadStoredGitAccelerationConfig()
+        var savedThemeRaw = prefs.getString("nd_theme", null)
+        // Auto-migrate stale local imports (hot.local.<slug>) when the same theme is now bundled
+        for (spec in AndroidHotThemeStore.BUNDLED_AE5I_THEMES) {
+            val localDupId = "hot.local.${spec.slug}"
+            if (hotThemeStore.isInstalled(spec.installId) && hotThemeStore.isInstalled(localDupId)) {
+                if (savedThemeRaw == localDupId) {
+                    savedThemeRaw = spec.installId
+                    prefs.edit().putString("nd_theme", spec.installId).apply()
+                }
+                hotThemeStore.uninstall(localDupId)
+            }
+        }
         val installedHot = hotThemeStore.installedThemes()
-        val savedThemeRaw = prefs.getString("nd_theme", null)
         val rawSelection = if (savedThemeRaw.isNullOrBlank()) {
             defaultCuratedThemeSelection()
         } else {
