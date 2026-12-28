@@ -143,7 +143,7 @@ class ZeehoIgnitionWakeMonitor(
                 ZeehoIgnitionWakeStateMachine.TickAction.NONE -> Unit
                 ZeehoIgnitionWakeStateMachine.TickAction.REARMED_AFTER_POWER_OFF -> {
                     releaseHandoffWakeLock()
-                    onLog?.invoke("检测到车辆已断电静默，上电自动唤醒已重新就绪（等待下次拧钥匙通电）")
+                    onLog?.invoke("检测到车辆已断电静默，上电自动唤醒已重新就绪（等待下次车辆上电）")
                 }
                 ZeehoIgnitionWakeStateMachine.TickAction.AUTO_STOP_STREAM_TO_STANDBY -> {
                     releaseHandoffWakeLock()

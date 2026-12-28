@@ -97,7 +97,7 @@ class DashboardForegroundService : Service() {
 
         fun startStandby(
             context: Context,
-            statusText: String = "零功耗蓝牙监听中 · 拧钥匙通电自动直连投屏",
+            statusText: String = "零功耗蓝牙监听中 · 车辆上电自动直连投屏",
             title: String = "ZEE5Dash 上电自动投屏待机中"
         ): Boolean {
             return startInternal(
@@ -236,7 +236,7 @@ class DashboardForegroundService : Service() {
                     releaseLocks()
                     updateNotification(
                         context = this,
-                        statusText = "零功耗蓝牙监听中 · 拧钥匙通电自动直连投屏",
+                        statusText = "零功耗蓝牙监听中 · 车辆上电自动直连投屏",
                         title = "ZEE5Dash 上电自动投屏待机中",
                         standbyMode = true
                     )
@@ -268,7 +268,7 @@ class DashboardForegroundService : Service() {
                     "ZEE5Dash 正在投屏到 ZEEHO AE5i 仪表"
                 }
                 val statusText = intent.getStringExtra(EXTRA_STATUS_TEXT) ?: if (standbyMode) {
-                    "零功耗蓝牙监听中 · 拧钥匙通电自动直连投屏"
+                    "零功耗蓝牙监听中 · 车辆上电自动直连投屏"
                 } else {
                     "后台锁屏运行中，正在向仪表投屏"
                 }
