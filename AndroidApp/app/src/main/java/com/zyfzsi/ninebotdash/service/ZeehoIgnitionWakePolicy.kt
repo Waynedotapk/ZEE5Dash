@@ -20,8 +20,8 @@ object ZeehoIgnitionWakePolicy {
     const val POWER_OFF_SILENCE_MS = 25_000L
     const val STREAM_DISCONNECT_AUTO_SLEEP_MS = 25_000L
     const val POST_DISCONNECT_SETTLE_MS = 5_000L
-    const val BOOT_RETRY_WINDOW_MS = 22_000L
-    const val MAX_BOOT_RETRIES = 2
+    const val BOOT_RETRY_WINDOW_MS = 45_000L
+    const val MAX_BOOT_RETRIES = 6
     const val BMS_DISCHARGE_WAKE_WATTS = 80.0
 
     fun matchesHeadUnitBleAdvertisement(

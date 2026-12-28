@@ -255,7 +255,7 @@ internal class AndroidZeehoPxcConnection(
             if (System.nanoTime() >= deadlineNs) {
                 throw SocketTimeoutException("ZEEHO媒体会话未就绪，请关闭官方ZEEHO App 并在仪表开启投屏后重试")
             }
-            Thread.sleep(40)
+            Thread.sleep(15)
         }
         checkHealth()
         val size = negotiatedSize ?: throw IOException("ZEEHO仪表已启动媒体但未协商画面尺寸")
@@ -1064,6 +1064,13 @@ class AndroidZeehoStreamer(private val appContext: Context) {
         }
     }
 
+    private fun fastRetryDelayMs(attempt: Int): Long = when {
+        attempt <= 1 -> 350L
+        attempt == 2 -> 600L
+        attempt == 3 -> 1_000L
+        else -> 2_000L
+    }
+
     private fun runSessionLoop(gen: Long) {
         var attempt = 0
         val failedCandidates = LinkedHashSet<String>()
@@ -1103,7 +1110,7 @@ class AndroidZeehoStreamer(private val appContext: Context) {
                 if (attempt == 1 || attempt % 5 == 0) {
                     emitLog("ZEEHO投屏等待 Wi-Fi 就绪：未找到活跃ZEEHO Wi-Fi/P2P IPv4，请确认手机已连上ZEEHO仪表 Wi-Fi 或直连ZEEHO仪表")
                 }
-                waitRetry(2000L, gen)
+                waitRetry(fastRetryDelayMs(attempt), gen)
                 continue
             }
 
@@ -1174,7 +1181,7 @@ class AndroidZeehoStreamer(private val appContext: Context) {
                     portConflict = isPortConflict,
                     portConflictMsg = if (isPortConflict) msg else null
                 )
-                waitRetry(if (isPortConflict) 3000L else 2500L, gen)
+                waitRetry(if (isPortConflict) 3000L else fastRetryDelayMs(attempt), gen)
             } finally {
                 runCatching { conn.close() }
                 synchronized(stateLock) {

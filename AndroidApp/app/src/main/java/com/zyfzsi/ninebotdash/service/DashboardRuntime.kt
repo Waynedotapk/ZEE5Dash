@@ -461,6 +461,8 @@ class DashboardRuntime private constructor(private val appContext: Context) {
     val linkManager = NinebotLinkManager(appContext)
     private val ignitionWakeMonitor by lazy { ZeehoIgnitionWakeMonitor(appContext, mainHandler) }
     @Volatile
+    private var standbyPausedForSession: Boolean = false
+    @Volatile
     private var pendingCastAfterManualPeerPick: Boolean = false
     private val zeehoStreamLossDelayMs: Long = 6_000L
     private val zeehoStreamLossStopRunnable = Runnable {
@@ -1216,6 +1218,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         appForeground = foreground
         syncBackgroundPowerState()
         if (foreground) {
+            standbyPausedForSession = false
             if (uiLogsDirtyInBackground) {
                 flushLogsToUiStateImmediate()
             }
@@ -2331,6 +2334,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         prefs.edit().putBoolean("nd_zeeho_auto_wake_power", enabled).apply()
         _uiState.update { it.copy(autoWakeOnPowerEnabled = enabled) }
         if (enabled) {
+            standbyPausedForSession = false
             userStoppedZeehoAutoCast = false
             ignitionWakeMonitor.resetLatch()
         }
@@ -2339,6 +2343,37 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             "WAKE"
         )
         syncIgnitionWakeStandby(allowStartFgs = appForeground)
+    }
+
+    /** Pauses background standby for the current run only (restores automatically next time the app opens). */
+    fun pauseStandbyForCurrentSession() {
+        standbyPausedForSession = true
+        ignitionWakeMonitor.stopCompletely()
+        appendLog("已暂停本次后台待机（不改写设置，下次打开 App 自动恢复）", "WAKE")
+        syncIgnitionWakeStandby(allowStartFgs = false)
+    }
+
+    /** Stops all streaming, BLE standby scanning, and P2P discovery when the user swipes the app from Recents. */
+    fun shutdownOnTaskRemoved() {
+        standbyPausedForSession = true
+        cancelZeehoStreamLossAutoStop()
+        cancelStreamP2pRecovery(resetAttempt = true)
+        ignitionWakeMonitor.stopCompletely()
+        if (_uiState.value.isStreamingToNinebot) {
+            stopNinebotStreaming(sendBleStop = false, recordManualStop = false)
+        }
+        linkManager.p2pManager.cancelPendingReconnect(statusText = "后台已关闭")
+        linkManager.p2pManager.stopDiscovery()
+        if (_uiState.value.isControllerActive) {
+            externalControllerClient.disconnect()
+        }
+        if (_uiState.value.isBmsActive) {
+            smartBMSClient.disconnect()
+        }
+        if (_uiState.value.isAutoWakeStandbyActive) {
+            _uiState.update { it.copy(isAutoWakeStandbyActive = false) }
+        }
+        appendLog("App 已从后台关闭，已彻底停止蓝牙待机与 P2P 扫描", "SYS")
     }
 
     fun setControllerWakeAssistEnabled(enabled: Boolean) {
@@ -2373,7 +2408,8 @@ class DashboardRuntime private constructor(private val appContext: Context) {
 
     fun shouldKeepStandbyServiceAlive(): Boolean {
         val s = _uiState.value
-        return s.dashboardModel.brand == DashboardBrand.ZEEHO &&
+        return !standbyPausedForSession &&
+            s.dashboardModel.brand == DashboardBrand.ZEEHO &&
             s.autoWakeOnPowerEnabled &&
             s.linkMode == LinkMode.WIFI_DIRECT_P2P &&
             !s.isDemoMode &&
@@ -2424,7 +2460,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                 } else if (p2p.savedDashboard != null && NinebotP2pManager.hasPermissions(appContext)) {
                     pendingZeehoAutoReconnect = true
                     setPendingStreamAfterP2p(active = true)
-                    linkManager.p2pManager.reconnectLastSaved(forceFreshDiscover = true)
+                    linkManager.p2pManager.reconnectLastSaved(forceFreshDiscover = false)
                 }
             }
         }
@@ -2434,7 +2470,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                 appendLog("车机屏幕启动中，第 $attempt 次自动补发 Wi-Fi Direct 直连…", "WAKE")
                 pendingZeehoAutoReconnect = true
                 setPendingStreamAfterP2p(active = true)
-                linkManager.p2pManager.reconnectLastSaved(forceFreshDiscover = true)
+                linkManager.p2pManager.reconnectLastSaved(forceFreshDiscover = false)
             }
         }
         ignitionWakeMonitor.onAutoStopToStandby = {
@@ -2448,7 +2484,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
     private fun syncIgnitionWakeStandby(allowStartFgs: Boolean) {
         val s = _uiState.value
         val cfg = ZeehoIgnitionWakeMonitor.WakeConfig(
-            enabled = s.autoWakeOnPowerEnabled,
+            enabled = s.autoWakeOnPowerEnabled && !standbyPausedForSession,
             isZeehoP2pMode = s.dashboardModel.brand == DashboardBrand.ZEEHO && s.linkMode == LinkMode.WIFI_DIRECT_P2P,
             isDemoMode = s.isDemoMode,
             savedP2pName = s.p2pState.savedDashboard?.name,

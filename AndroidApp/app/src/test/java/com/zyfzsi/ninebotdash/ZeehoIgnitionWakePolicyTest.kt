@@ -106,21 +106,22 @@ class ZeehoIgnitionWakePolicyTest {
         assertTrue(sm.onSignalObserved(nowMs = 1_000L, canTrigger = true, isStreaming = false, isP2pConnecting = false))
         assertFalse(sm.onSignalObserved(nowMs = 2_000L, canTrigger = true, isStreaming = false, isP2pConnecting = false))
 
-        // 2. AE5i screen still booting: allows up to 2 boot retries within window.
-        assertTrue(sm.onP2pReconnectFailed(nowMs = 6_000L, canTrigger = true, isStreaming = false))
-        assertTrue(sm.onP2pReconnectFailed(nowMs = 12_000L, canTrigger = true, isStreaming = false))
-        assertFalse(sm.onP2pReconnectFailed(nowMs = 18_000L, canTrigger = true, isStreaming = false))
+        // 2. AE5i screen still booting: allows up to MAX_BOOT_RETRIES (6) boot retries within 45s window.
+        for (i in 1..ZeehoIgnitionWakePolicy.MAX_BOOT_RETRIES) {
+            assertTrue(sm.onP2pReconnectFailed(nowMs = 1_000L + i * 5_000L, canTrigger = true, isStreaming = false))
+        }
+        assertFalse(sm.onP2pReconnectFailed(nowMs = 35_000L, canTrigger = true, isStreaming = false))
 
         // 3. Stream connects, then user manually stops while bike stays ON -> must NOT re-trigger.
-        sm.onStreamConnected(nowMs = 20_000L)
-        sm.onManualStop(nowMs = 30_000L)
-        assertFalse(sm.onSignalObserved(nowMs = 31_000L, canTrigger = true, isStreaming = false, isP2pConnecting = false))
+        sm.onStreamConnected(nowMs = 40_000L)
+        sm.onManualStop(nowMs = 50_000L)
+        assertFalse(sm.onSignalObserved(nowMs = 51_000L, canTrigger = true, isStreaming = false, isP2pConnecting = false))
 
         // 4. Bike powers off for 25s -> re-arms for next ride.
         assertEquals(
             TickAction.REARMED_AFTER_POWER_OFF,
             sm.evaluatePeriodicTick(
-                nowMs = 56_000L,
+                nowMs = 76_000L,
                 isStreaming = false,
                 isP2pGroupFormed = false,
                 isStreamConnected = false,
@@ -128,15 +129,15 @@ class ZeehoIgnitionWakePolicyTest {
                 autoWakeEnabled = true
             )
         )
-        assertTrue(sm.onSignalObserved(nowMs = 60_000L, canTrigger = true, isStreaming = false, isP2pConnecting = false))
+        assertTrue(sm.onSignalObserved(nowMs = 80_000L, canTrigger = true, isStreaming = false, isP2pConnecting = false))
 
         // 5. Riding -> lock bike (even if Suniu controller BLE stays connected 24/7!)
         // After 25s P2P disconnect + 25s head-unit signal silence -> auto-stop to standby!
-        sm.onStreamConnected(nowMs = 65_000L)
+        sm.onStreamConnected(nowMs = 85_000L)
         assertEquals(
             TickAction.NONE,
             sm.evaluatePeriodicTick(
-                nowMs = 70_000L,
+                nowMs = 90_000L,
                 isStreaming = true,
                 isP2pGroupFormed = false,
                 isStreamConnected = false,
@@ -147,7 +148,7 @@ class ZeehoIgnitionWakePolicyTest {
         assertEquals(
             TickAction.AUTO_STOP_STREAM_TO_STANDBY,
             sm.evaluatePeriodicTick(
-                nowMs = 96_000L,
+                nowMs = 116_000L,
                 isStreaming = true,
                 isP2pGroupFormed = false,
                 isStreamConnected = false,

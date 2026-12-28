@@ -194,7 +194,7 @@ class DashboardForegroundService : Service() {
             )
 
             val stopAction = if (standbyMode) ACTION_STOP_STANDBY else ACTION_STOP
-            val stopLabel = if (standbyMode) "关闭待机" else "停止投屏"
+            val stopLabel = if (standbyMode) "暂停本次待机" else "停止投屏"
             val stopReqCode = if (standbyMode) 2 else 1
             val stopIntent = Intent(context, DashboardForegroundService::class.java).apply {
                 action = stopAction
@@ -249,7 +249,7 @@ class DashboardForegroundService : Service() {
             }
 
             ACTION_STOP_STANDBY -> {
-                DashboardRuntime.get(this).setAutoWakeOnPowerEnabled(false)
+                DashboardRuntime.get(this).pauseStandbyForCurrentSession()
                 releaseLocks()
                 ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -304,6 +304,14 @@ class DashboardForegroundService : Service() {
                 return START_NOT_STICKY
             }
         }
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        runCatching { DashboardRuntime.get(this).shutdownOnTaskRemoved() }
+        releaseLocks()
+        runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {

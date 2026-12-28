@@ -14,6 +14,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.Handler
 import android.os.ParcelUuid
 import android.os.PowerManager
@@ -42,7 +44,7 @@ class ZeehoIgnitionWakeMonitor(
     companion object {
         private const val SCAN_REFRESH_INTERVAL_MS = 20L * 60L * 1000L
         private const val PERIODIC_TICK_INTERVAL_MS = 5_000L
-        private const val BOOT_RETRY_DELAY_MS = 2_000L
+        private const val BOOT_RETRY_DELAY_MS = 1_200L
         private const val HANDOFF_WAKELOCK_MS = 45_000L
         private val EASYCONN_PARCEL_UUID = ParcelUuid(UUID.fromString(ZeehoIgnitionWakePolicy.EASYCONN_BLE_SERVICE_UUID))
     }
@@ -89,6 +91,7 @@ class ZeehoIgnitionWakeMonitor(
     private var activeFilterSignature: String? = null
     private var btReceiverRegistered = false
     private var handoffWakeLock: PowerManager.WakeLock? = null
+    private var handoffWifiLock: WifiManager.WifiLock? = null
 
     var onWakeTriggered: ((sourceLabel: String) -> Unit)? = null
     var onBootRetryRequested: ((attempt: Int) -> Unit)? = null
@@ -237,6 +240,18 @@ class ZeehoIgnitionWakeMonitor(
         mainHandler.post {
             mainHandler.removeCallbacks(bootRetryRunnable)
             stateMachine.resetLatch()
+        }
+    }
+
+    /** Completely shuts down standby scanning, timers, and temporary handoff locks (e.g. when app is swiped away). */
+    fun stopCompletely() {
+        mainHandler.post {
+            config = WakeConfig()
+            mainHandler.removeCallbacks(bootRetryRunnable)
+            mainHandler.removeCallbacks(periodicTickRunnable)
+            stopScanOnMain()
+            stateMachine.resetLatch()
+            releaseHandoffWakeLock()
         }
     }
 
@@ -409,15 +424,36 @@ class ZeehoIgnitionWakeMonitor(
     }
 
     private fun acquireHandoffWakeLock() {
-        val pm = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
-        val wl = handoffWakeLock ?: pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ZEEHODash::AutoWakeHandOff").apply {
-            setReferenceCounted(false)
-            handoffWakeLock = this
+        val pm = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        if (pm != null) {
+            val wl = handoffWakeLock ?: pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ZEEHODash::AutoWakeHandOff").apply {
+                setReferenceCounted(false)
+                handoffWakeLock = this
+            }
+            runCatching { wl.acquire(HANDOFF_WAKELOCK_MS) }
         }
-        runCatching { wl.acquire(HANDOFF_WAKELOCK_MS) }
+        val wm = appContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        if (wm != null) {
+            val wfl = handoffWifiLock ?: run {
+                val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                }
+                wm.createWifiLock(mode, "ZEEHODash::AutoWakeWifiLock").apply {
+                    setReferenceCounted(false)
+                    handoffWifiLock = this
+                }
+            }
+            if (!wfl.isHeld) {
+                runCatching { wfl.acquire() }
+            }
+        }
     }
 
     private fun releaseHandoffWakeLock() {
         runCatching { handoffWakeLock?.takeIf { it.isHeld }?.release() }
+        runCatching { handoffWifiLock?.takeIf { it.isHeld }?.release() }
     }
 }

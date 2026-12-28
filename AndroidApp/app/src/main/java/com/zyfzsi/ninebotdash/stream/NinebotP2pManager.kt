@@ -95,17 +95,15 @@ class NinebotP2pManager(private val appContext: Context) {
         private const val KEY_SAVED_NAME = "last_p2p_name"
         private const val KEY_SAVED_MAC = "last_p2p_mac"
         private const val CONNECT_TIMEOUT_MS = 30_000L
-        private const val IP_READY_RETRY_DELAY_MS = 500L
-        private const val IP_READY_MAX_ATTEMPTS = 10
+        private const val IP_READY_RETRY_DELAY_MS = 120L
+        private const val IP_READY_MAX_ATTEMPTS = 42
         private const val BUSY_RETRY_MAX_ATTEMPTS = 2
-        private const val BUSY_RETRY_FIRST_DELAY_MS = 800L
-        private const val BUSY_RETRY_DISCOVER_DELAY_MS = 1_500L
+        private const val BUSY_RETRY_FIRST_DELAY_MS = 350L
+        private const val BUSY_RETRY_DISCOVER_DELAY_MS = 1_000L
         private const val AUTO_CONNECT_SCAN_TIMEOUT_MS = 35_000L
-        private const val AUTO_CONNECT_DISCOVER_BUSY_RETRY_MS = 1_200L
-        private const val PEER_POLL_INTERVAL_MS = 1_200L
+        private const val AUTO_CONNECT_DISCOVER_BUSY_RETRY_MS = 500L
+        private const val PEER_POLL_INTERVAL_MS = 350L
         private const val AUTO_CONNECT_DISCOVER_REFRESH_MS = 6_000L
-        private const val EARLY_DISCOVER_BURST_1_MS = 2_200L
-        private const val EARLY_DISCOVER_BURST_2_MS = 4_600L
         private const val MANUAL_DISCOVER_REFRESH_MS = 12_000L
         private const val CHANNEL_REINIT_DELAY_MS = 1_500L
         private const val CHANNEL_REINIT_MAX_ATTEMPTS = 3
@@ -790,10 +788,9 @@ class NinebotP2pManager(private val appContext: Context) {
 
         mgr.discoverPeers(ch, object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
-                onLog?.invoke("一键重连扫描已启动（最长等待 ${AUTO_CONNECT_SCAN_TIMEOUT_MS / 1000} 秒，自动轮询并续扫）…")
+                onLog?.invoke("一键重连扫描已启动（最长等待 ${AUTO_CONNECT_SCAN_TIMEOUT_MS / 1000} 秒，高速轮询设备列表）…")
                 requestPeers()
                 startPeerPolling()
-                scheduleEarlyDiscoverBursts()
                 scheduleDiscoverRefresh(AUTO_CONNECT_DISCOVER_REFRESH_MS, isAutoConnect = true)
             }
 
@@ -883,38 +880,11 @@ class NinebotP2pManager(private val appContext: Context) {
         mainHandler.postDelayed(task, intervalMs)
     }
 
-    @SuppressLint("MissingPermission")
-    private fun scheduleEarlyDiscoverBursts() {
-        cancelEarlyDiscoverBursts()
-        for (delayMs in longArrayOf(EARLY_DISCOVER_BURST_1_MS, EARLY_DISCOVER_BURST_2_MS)) {
-            val burst = Runnable {
-                if (pendingAutoConnectSaved == null || _state.value.isGroupFormed || _state.value.isGroupOwner) {
-                    return@Runnable
-                }
-                val mgr = manager ?: return@Runnable
-                val ch = channel ?: return@Runnable
-                if (!hasPermissions(appContext)) return@Runnable
-                runCatching { mgr.discoverPeers(ch, null) }
-                requestPeers()
-            }
-            earlyDiscoverBurstRunnables.add(burst)
-            mainHandler.postDelayed(burst, delayMs)
-        }
-    }
-
-    private fun cancelEarlyDiscoverBursts() {
-        for (r in earlyDiscoverBurstRunnables) {
-            mainHandler.removeCallbacks(r)
-        }
-        earlyDiscoverBurstRunnables.clear()
-    }
-
     private fun stopPeerPolling() {
         peerPollRunnable?.let { mainHandler.removeCallbacks(it) }
         peerPollRunnable = null
         discoverRefreshRunnable?.let { mainHandler.removeCallbacks(it) }
         discoverRefreshRunnable = null
-        cancelEarlyDiscoverBursts()
     }
 
     private fun clearPendingAutoConnect() {
@@ -1242,6 +1212,7 @@ class NinebotP2pManager(private val appContext: Context) {
             interfaceName = null,
             connectedDeviceName = null,
             connectedDeviceMac = null,
+            allPeers = if (wasFormed) emptyList() else _state.value.allPeers,
             statusText = if (retryingBusy) _state.value.statusText else "未连接 ZEEHO 仪表"
         )
         if (wasFormed) {
