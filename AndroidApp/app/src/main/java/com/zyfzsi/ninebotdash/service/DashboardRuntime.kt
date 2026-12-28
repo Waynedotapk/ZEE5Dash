@@ -2457,6 +2457,11 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                 val p2p = linkManager.p2pManager.state.value
                 if (p2p.isGroupFormed && !p2p.isGroupOwner && p2p.isVerifiedNinebotGo && !p2p.groupOwnerAddress.isNullOrBlank()) {
                     startNinebotStreaming(isAutoInitiated = true)
+                } else if (p2p.isConnecting) {
+                    // Never interrupt an already in-flight P2P connect/scan with a competing wake call!
+                    pendingZeehoAutoReconnect = true
+                    setPendingStreamAfterP2p(active = true)
+                    appendLog("Wi-Fi Direct 已在连接车机中，保持当前链路并将在就绪后自动投屏", "WAKE")
                 } else if (p2p.savedDashboard != null && NinebotP2pManager.hasPermissions(appContext)) {
                     pendingZeehoAutoReconnect = true
                     setPendingStreamAfterP2p(active = true)

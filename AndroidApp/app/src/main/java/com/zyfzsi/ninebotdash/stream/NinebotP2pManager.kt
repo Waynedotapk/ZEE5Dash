@@ -725,9 +725,13 @@ class NinebotP2pManager(private val appContext: Context) {
                 return
             }
         }
-        if (pendingAutoConnectSaved != null && cur.isConnecting && !cur.isGroupFormed) {
-            onLog?.invoke("已在自动搜索并重连 ${saved.name}，继续等待仪表上线…")
-            requestPeers()
+        if (cur.isConnecting && !cur.isGroupFormed) {
+            if (pendingAutoConnectSaved != null) {
+                onLog?.invoke("已在自动搜索并重连 ${saved.name}，继续等待仪表上线…")
+                requestPeers()
+            } else {
+                onLog?.invoke("Wi-Fi Direct 正在等待 ${saved.name} 接受连接邀请，保持当前握手不打断…")
+            }
             return
         }
         if (!forceFreshDiscover) {
