@@ -63,6 +63,7 @@ private func lmResolveMode(_ ctx: DashThemeContext) -> Int {
     }
     let lbl = ctx.effectiveGear.label
     if lbl == "R" { return -1 }
+    if lbl == "H" || lbl == "P" || lbl == "N" { return 0 }
     if lbl == "1" { return 1 }
     if lbl == "2" { return 2 }
     if lbl == "3" { return 3 }
@@ -71,23 +72,28 @@ private func lmResolveMode(_ ctx: DashThemeContext) -> Int {
 }
 
 private func lmModeAccent(_ mode: Int) -> DashColor {
+    if mode == 0 { return rgba(56.0, 178.0, 255.0) }   // H / HOLD: Electric Ice-Azure
     if mode == 2 { return rgba(34.0, 232.0, 188.0) }   // ECO: Glacier Ice-Jade
     if mode == 3 { return rgba(255.0, 182.0, 48.0) }   // STREET: Champagne Solar-Amber
     if mode == 4 { return rgba(255.0, 32.0, 62.0) }    // ZEEHO SPORT: Anodized Crimson
-    if mode == -1 { return rgba(255.0, 118.0, 28.0) }  // REVERSE
-    return rgba(154.0, 166.0, 182.0)                   // ASSIST (1) / NEUTRAL: Quiet Raw Titanium
+    if mode == -1 { return rgba(255.0, 122.0, 28.0) }  // R / REVERSE: Safety Copper-Orange
+    return rgba(154.0, 166.0, 182.0)                   // ASSIST (1): Quiet Raw Titanium
 }
 
 // Per-gear CNC brushed-metal bezel colors:
 // [body, primarySpec, secondarySpec, darkCounter, innerRim, notchColor]
 private func lmBezelBody(_ mode: Int) -> DashColor {
+    if mode == 0 { return rgba(98.0, 124.0, 156.0) }   // H / HOLD: Gunmetal Steel-Blue Titanium
+    if mode == -1 { return rgba(164.0, 96.0, 52.0) }   // R / REVERSE: Anodized Copper-Titanium
     if mode == 2 { return rgba(118.0, 152.0, 166.0) }  // ECO: Anodized Ice-Titanium Silver
     if mode == 3 { return rgba(160.0, 144.0, 114.0) }  // STREET: Brushed Champagne Titanium Gold
     if mode == 4 { return rgba(82.0, 86.0, 96.0) }     // SPORT: Forged Obsidian Black-Titanium
-    return rgba(122.0, 130.0, 144.0)                   // ASSIST / Neutral: Raw Matte Titanium
+    return rgba(122.0, 130.0, 144.0)                   // ASSIST: Raw Matte Titanium
 }
 
 private func lmBezelSpecPrimary(_ mode: Int) -> DashColor {
+    if mode == 0 { return rgba(218.0, 238.0, 255.0, 0.90) }
+    if mode == -1 { return rgba(255.0, 224.0, 182.0, 0.90) }
     if mode == 2 { return rgba(224.0, 248.0, 252.0, 0.90) }
     if mode == 3 { return rgba(252.0, 238.0, 206.0, 0.90) }
     if mode == 4 { return rgba(242.0, 246.0, 254.0, 0.88) }
@@ -95,6 +101,8 @@ private func lmBezelSpecPrimary(_ mode: Int) -> DashColor {
 }
 
 private func lmBezelSpecSecondary(_ mode: Int) -> DashColor {
+    if mode == 0 { return rgba(156.0, 194.0, 236.0, 0.62) }
+    if mode == -1 { return rgba(232.0, 166.0, 108.0, 0.62) }
     if mode == 2 { return rgba(178.0, 230.0, 236.0, 0.62) }
     if mode == 3 { return rgba(232.0, 206.0, 156.0, 0.62) }
     if mode == 4 { return rgba(188.0, 196.0, 212.0, 0.56) }
@@ -102,6 +110,8 @@ private func lmBezelSpecSecondary(_ mode: Int) -> DashColor {
 }
 
 private func lmBezelDarkBand(_ mode: Int) -> DashColor {
+    if mode == 0 { return rgba(30.0, 42.0, 60.0, 0.88) }
+    if mode == -1 { return rgba(64.0, 34.0, 16.0, 0.86) }
     if mode == 2 { return rgba(40.0, 62.0, 74.0, 0.82) }
     if mode == 3 { return rgba(68.0, 56.0, 38.0, 0.82) }
     if mode == 4 { return rgba(24.0, 26.0, 34.0, 0.88) }
@@ -109,6 +119,8 @@ private func lmBezelDarkBand(_ mode: Int) -> DashColor {
 }
 
 private func lmBezelInnerTrim(_ mode: Int) -> DashColor {
+    if mode == 0 { return rgba(56.0, 178.0, 255.0, 0.92) }
+    if mode == -1 { return rgba(255.0, 122.0, 28.0, 0.94) }
     if mode == 2 { return rgba(34.0, 232.0, 188.0, 0.72) }
     if mode == 3 { return rgba(255.0, 186.0, 56.0, 0.72) }
     if mode == 4 { return rgba(255.0, 32.0, 62.0, 0.94) }
@@ -123,7 +135,13 @@ private func lmPowerColor(_ watts: Double, _ mode: Int) -> DashColor {
         return mixColor(rgba(28.0, 212.0, 136.0), rgba(62.0, 250.0, 180.0), rt)
     }
     let kw = dMax(0.0, watts / 1000.0)
-    if mode == 1 || mode == 0 {
+    if mode == -1 {
+        return mixColor(rgba(255.0, 122.0, 28.0), rgba(255.0, 210.0, 112.0), dClamp(kw / 2.2, 0.0, 1.0))
+    }
+    if mode == 0 {
+        return mixColor(rgba(56.0, 178.0, 255.0), rgba(164.0, 224.0, 255.0), dClamp(kw / 2.0, 0.0, 1.0))
+    }
+    if mode == 1 {
         return mixColor(rgba(154.0, 166.0, 182.0), rgba(210.0, 220.0, 234.0), dClamp(kw / 3.0, 0.0, 1.0))
     }
     if mode == 2 {
@@ -241,9 +259,10 @@ public func drawLfaClusterTheme(
     let needleDeg = hasPower ? lmWattsToDeg(smoothWatts) : lmGToDeg(smoothG)
     let livePowerColor = hasPower ? lmPowerColor(smoothWatts, mode) : modeAccent
 
-    // Staggered LFA Awakening (0 km/h parked = pure metallic dial; music stays visible if playing)
+    // Staggered LFA Awakening (0 km/h parked = pure metallic dial; REVERSE wakes immediately for low-speed backing)
     let easedSpeedKmh = ctx.fx.speedFrac * dMax(25.0, s.maxScaleKmh)
     var awakeMix = dClamp(easedSpeedKmh / 2.5, 0.0, 1.0)
+    if mode == -1 { awakeMix = 1.0 }
     awakeMix = dMax(awakeMix, dClamp((ctx.fx.loadOutFrac + ctx.fx.loadRegenFrac) * 3.0, 0.0, 1.0))
     awakeMix = dMax(awakeMix, dClamp(ctx.fx.nitroMix, 0.0, 1.0))
     awakeMix = dMax(awakeMix, dClamp(stage.navMixEase, 0.0, 1.0))
@@ -506,6 +525,8 @@ private func drawLmMetallicDial(
     if alpha <= 0.01 { return }
     let s = ctx.s
     let isSport = mode == 4
+    let isReverse = mode == -1
+    let isHold = mode == 0
     let innerR = r * 0.565
     let bezelW = dMax(6.0, r * 0.058)
 
@@ -513,9 +534,32 @@ private func drawLmMetallicDial(
     canvas.fillCircle(cx: cx, cy: cy, radius: r * 0.985, color: rgba(8.0, 10.0, 14.0, 0.98 * alpha))
 
     // 2. Signature Lexus LFA Sliding Track Ears (left & right metallic rail brackets)
-    let earCol = withAlpha(lmBezelBody(mode), 0.72 * alpha)
-    canvas.drawArc(cx: cx, cy: cy, radius: r * 1.075, startDeg: 158.0, endDeg: 202.0, color: earCol, lineWidth: mLine(m, 3.0), cap: DashLineCap.round)
-    canvas.drawArc(cx: cx, cy: cy, radius: r * 1.075, startDeg: 338.0, endDeg: 382.0, color: earCol, lineWidth: mLine(m, 3.0), cap: DashLineCap.round)
+    let earCol = isReverse
+        ? rgba(255.0, 122.0, 28.0, 0.90 * alpha)
+        : (isHold ? rgba(56.0, 178.0, 255.0, 0.88 * alpha) : withAlpha(lmBezelBody(mode), 0.72 * alpha))
+    canvas.drawArc(cx: cx, cy: cy, radius: r * 1.075, startDeg: 158.0, endDeg: 202.0, color: earCol, lineWidth: mLine(m, isReverse || isHold ? 3.6 : 3.0), cap: DashLineCap.round)
+    canvas.drawArc(cx: cx, cy: cy, radius: r * 1.075, startDeg: 338.0, endDeg: 382.0, color: earCol, lineWidth: mLine(m, isReverse || isHold ? 3.6 : 3.0), cap: DashLineCap.round)
+
+    // 2b. R-Gear Dual Reverse Guide Chevrons (<<<  [RING]  >>>)
+    if isReverse {
+        let wave = dRem(ctx.fx.ambientPhase * 1.6, 1.0)
+        for ci in 0..<3 {
+            let offset = r * (1.14 + toDouble(ci) * 0.062)
+            let phaseDist = dAbs(dRem(wave + toDouble(2 - ci) * 0.33, 1.0) - 0.5)
+            let chevA = (0.32 + 0.68 * (1.0 - dClamp(phaseDist * 2.0, 0.0, 1.0))) * alpha
+            let chevCol = rgba(255.0, 122.0, 28.0, chevA)
+            let chevH = r * 0.115
+            let chevDepth = r * 0.044
+            // Left pointing inward/rearward chevron
+            let lx = cx - offset
+            canvas.drawLine(x1: lx, y1: cy - chevH, x2: lx - chevDepth, y2: cy, color: chevCol, width: mLine(m, 2.8), cap: DashLineCap.round)
+            canvas.drawLine(x1: lx - chevDepth, y1: cy, x2: lx, y2: cy + chevH, color: chevCol, width: mLine(m, 2.8), cap: DashLineCap.round)
+            // Right pointing inward/rearward chevron
+            let rx = cx + offset
+            canvas.drawLine(x1: rx, y1: cy - chevH, x2: rx + chevDepth, y2: cy, color: chevCol, width: mLine(m, 2.8), cap: DashLineCap.round)
+            canvas.drawLine(x1: rx + chevDepth, y1: cy, x2: rx, y2: cy + chevH, color: chevCol, width: mLine(m, 2.8), cap: DashLineCap.round)
+        }
+    }
 
     // 3. 6-Layer CNC Brushed-Metal Ring (Changes Metallurgy Per Gear!)
     // Layer 1: Outer dark shadow bevel
@@ -533,9 +577,13 @@ private func drawLmMetallicDial(
     canvas.drawArc(cx: cx, cy: cy, radius: r, startDeg: 302.0, endDeg: 366.0, color: withAlpha(db, db.a * alpha), lineWidth: bezelW * 0.70, cap: DashLineCap.butt)
     // Layer 5: Inner machined anodized bevel rim
     let rimCol = lmBezelInnerTrim(mode)
-    canvas.drawArc(cx: cx, cy: cy, radius: r - bezelW * 0.56, startDeg: 0.0, endDeg: 360.0, color: withAlpha(rimCol, rimCol.a * alpha), lineWidth: mLine(m, isSport ? 2.8 : 2.2), cap: DashLineCap.butt)
+    canvas.drawArc(cx: cx, cy: cy, radius: r - bezelW * 0.56, startDeg: 0.0, endDeg: 360.0, color: withAlpha(rimCol, rimCol.a * alpha), lineWidth: mLine(m, isSport || isReverse || isHold ? 2.8 : 2.2), cap: DashLineCap.butt)
     // Layer 6: Precision 4-point bezel index notches (12/3/6/9 o'clock)
-    let notchCol = isSport ? rgba(255.0, 32.0, 62.0, 0.90 * alpha) : rgba(20.0, 24.0, 32.0, 0.92 * alpha)
+    let notchCol = isSport
+        ? rgba(255.0, 32.0, 62.0, 0.90 * alpha)
+        : (isReverse
+            ? rgba(255.0, 122.0, 28.0, 0.92 * alpha)
+            : (isHold ? rgba(56.0, 178.0, 255.0, 0.90 * alpha) : rgba(20.0, 24.0, 32.0, 0.92 * alpha)))
     for nIdx in 0..<4 {
         let nd = toDouble(nIdx) * 90.0
         canvas.drawLine(
@@ -657,50 +705,100 @@ private func drawLmMetallicDial(
         color: rgba(255.0, 255.0, 255.0, alpha), width: mLine(m, 2.2), cap: DashLineCap.round
     )
 
-    // 8. Inner Precision Ring & Enlarged Center Speed Block
-    canvas.drawArc(cx: cx, cy: cy, radius: innerR, startDeg: 0.0, endDeg: 360.0, color: withAlpha(modeAccent, 0.56 * alpha), lineWidth: mLine(m, isSport ? 2.2 : 1.6), cap: DashLineCap.butt)
-    let labelOff = innerR * 0.70
-    let speedText = dashboardSpeedText(s)
-    let digitCount = strLen(speedText)
-    let speedPt = dClamp(digitCount >= 3 ? r * 0.56 : r * 0.74, mSp(m, 72.0), mSp(m, 154.0))
+    // 8. Inner Precision Ring + Mechanical Caliper Clamp (H) / Caution Ring (R) + Center Block
+    canvas.drawArc(cx: cx, cy: cy, radius: innerR, startDeg: 0.0, endDeg: 360.0, color: withAlpha(modeAccent, (isHold || isReverse ? 0.80 : 0.56) * alpha), lineWidth: mLine(m, isSport || isHold || isReverse ? 2.2 : 1.6), cap: DashLineCap.butt)
+    if isHold {
+        // Twin CNC brake-caliper jaws clamping the inner ring (Hill Hold / Park Engaged)
+        let jawR = innerR * 1.075
+        let jawCol = rgba(56.0, 178.0, 255.0, 0.92 * alpha)
+        let jawSub = rgba(164.0, 214.0, 255.0, 0.52 * alpha)
+        canvas.drawArc(cx: cx, cy: cy, radius: jawR, startDeg: 146.0, endDeg: 214.0, color: jawCol, lineWidth: mLine(m, 5.2), cap: DashLineCap.butt)
+        canvas.drawArc(cx: cx, cy: cy, radius: jawR, startDeg: 326.0, endDeg: 394.0, color: jawCol, lineWidth: mLine(m, 5.2), cap: DashLineCap.butt)
+        canvas.drawArc(cx: cx, cy: cy, radius: innerR * 1.135, startDeg: 156.0, endDeg: 204.0, color: jawSub, lineWidth: mLine(m, 1.8), cap: DashLineCap.butt)
+        canvas.drawArc(cx: cx, cy: cy, radius: innerR * 1.135, startDeg: 336.0, endDeg: 384.0, color: jawSub, lineWidth: mLine(m, 1.8), cap: DashLineCap.butt)
+        // Lock pins at 9 o'clock and 3 o'clock
+        canvas.fillCircle(cx: cx - jawR, cy: cy, radius: mPx(m, 3.6), color: rgba(235.0, 246.0, 255.0, alpha))
+        canvas.fillCircle(cx: cx + jawR, cy: cy, radius: mPx(m, 3.6), color: rgba(235.0, 246.0, 255.0, alpha))
+    } else if isReverse {
+        // Segmented inner caution arcs for Reverse
+        let cR = innerR * 1.065
+        let cCol = rgba(255.0, 122.0, 28.0, 0.65 * alpha)
+        for ci in 0..<8 {
+            let a0 = toDouble(ci) * 45.0 + 10.0
+            canvas.drawArc(cx: cx, cy: cy, radius: cR, startDeg: a0, endDeg: a0 + 25.0, color: cCol, lineWidth: mLine(m, 2.2), cap: DashLineCap.butt)
+        }
+    }
 
+    let labelOff = innerR * 0.70
+    let isHoldParked = isHold && s.speedKmh < 1.0
+    let centerText = isHoldParked ? "H" : dashboardSpeedText(s)
+    let digitCount = strLen(centerText)
+    let speedPt = isHoldParked
+        ? dClamp(r * 0.72, mSp(m, 88.0), mSp(m, 150.0))
+        : dClamp(digitCount >= 3 ? r * 0.56 : r * 0.74, mSp(m, 72.0), mSp(m, 154.0))
+
+    let topCenterLabel = isHold
+        ? "HILL HOLD"
+        : (isReverse ? "REVERSE · R" : (hasPower ? "POWER · kW" : "ACCEL · G"))
+    let topLabelCol = isHold || isReverse ? withAlpha(modeAccent, 0.94 * alpha) : rgba(154.0, 168.0, 188.0, alpha)
     canvas.drawText(
-        text: hasPower ? "POWER · kW" : "ACCEL · G",
+        text: topCenterLabel,
         x: cx, y: cy - labelOff,
         size: dClamp(r * 0.074, 12.5, 16.5), weight: DashFontWeight.bold,
-        color: rgba(154.0, 168.0, 188.0, alpha),
-        align: DashTextAlign.center, kern: 1.5
+        color: topLabelCol,
+        align: DashTextAlign.center, kern: 1.8
     )
-    canvas.drawGradientText(
-        text: speedText,
-        x: cx, y: cy, size: speedPt,
-        colors: [rgba(255.0, 255.0, 255.0, alpha), rgba(238.0, 244.0, 252.0, alpha), rgba(168.0, 182.0, 200.0, alpha)],
-        glowColor: rgba(0.0, 0.0, 0.0, 0.0),
-        skew: isSport ? 0.12 : 0.0,
-        align: DashTextAlign.center, kern: 0.0, horizontal: false
-    )
+
+    if isHoldParked {
+        canvas.setFontDesign(design: DashFontDesign.mecha)
+        canvas.drawGradientText(
+            text: "H",
+            x: cx, y: cy, size: speedPt,
+            colors: [rgba(240.0, 248.0, 255.0, alpha), rgba(142.0, 212.0, 255.0, alpha), rgba(56.0, 178.0, 255.0, alpha)],
+            glowColor: rgba(0.0, 0.0, 0.0, 0.0),
+            skew: 0.0, align: DashTextAlign.center, kern: 0.0, horizontal: false
+        )
+        canvas.setFontDesign(design: DashFontDesign.standard)
+    } else {
+        canvas.drawGradientText(
+            text: centerText,
+            x: cx, y: cy, size: speedPt,
+            colors: isReverse
+                ? [rgba(255.0, 250.0, 242.0, alpha), rgba(255.0, 214.0, 168.0, alpha), rgba(224.0, 134.0, 68.0, alpha)]
+                : [rgba(255.0, 255.0, 255.0, alpha), rgba(238.0, 244.0, 252.0, alpha), rgba(168.0, 182.0, 200.0, alpha)],
+            glowColor: rgba(0.0, 0.0, 0.0, 0.0),
+            skew: isSport ? 0.12 : (isReverse ? 0.06 : 0.0),
+            align: DashTextAlign.center, kern: 0.0, horizontal: false
+        )
+    }
     canvas.drawText(
-        text: "KM/H",
+        text: isHoldParked ? "LOCKED" : "KM/H",
         x: cx, y: cy + labelOff,
         size: dClamp(r * 0.090, 14.0, 20.0), weight: DashFontWeight.bold,
         color: withAlpha(modeAccent, alpha),
-        align: DashTextAlign.center, kern: 2.0
+        align: DashTextAlign.center, kern: 2.2
     )
 
     // 9. 6 O'Clock Frameless Mode Label
     if isSport {
         drawLmSportWordmark(canvas: canvas, m: m, cx: cx, cy: cy + r * 0.80, scale: 0.72, sportReveal: 1.0, alpha: alpha)
     } else {
-        let modeText = mode == 2 ? "ECO" : (mode == 3 ? "STREET" : (mode == 1 ? "ASSIST" : (mode == -1 ? "REVERSE" : "NEUTRAL")))
+        let modeText = mode == 2
+            ? "ECO"
+            : (mode == 3
+                ? "STREET"
+                : (mode == 1
+                    ? "ASSIST"
+                    : (mode == -1 ? "R · REVERSE" : "H · HOLD")))
         canvas.drawText(
             text: modeText,
             x: cx, y: cy + r * 0.80,
-            size: mode == 1 ? dClamp(r * 0.088, 13.5, 19.0) : dClamp(r * 0.112, 16.5, 24.5),
+            size: mode == 1 ? dClamp(r * 0.088, 13.5, 19.0) : dClamp(r * 0.110, 16.0, 24.0),
             weight: DashFontWeight.heavy,
             color: withAlpha(modeAccent, alpha),
             align: DashTextAlign.center,
-            skew: mode == 3 ? 0.08 : 0.0,
-            kern: mode == 1 ? 2.2 : 3.4
+            skew: mode == 3 ? 0.08 : (isReverse ? 0.10 : 0.0),
+            kern: mode == 1 ? 2.2 : 3.2
         )
     }
 }

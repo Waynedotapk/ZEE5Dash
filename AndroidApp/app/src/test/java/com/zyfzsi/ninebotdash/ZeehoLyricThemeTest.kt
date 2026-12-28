@@ -283,6 +283,20 @@ class ZeehoLyricThemeTest {
         assertTrue(cSportCinema.texts.any { it == "ZEEHO" })
         assertTrue(cSportCinema.texts.any { it == "SPORT" })
 
+        // R gear (Reverse -1) & H gear (Hill Hold 0)
+        val cRev = LyricTestCanvas()
+        assertNull(FluxRuntime.renderTheme(inst, pkg.manifest.id, cRev, powerFX, reactiveFX, snap.copy(speedKmh = 4.0, vehicleGear = VehicleGearReading.fromExternalControllerRaw(-1), timestampMs = 1_730_000_001_400L)))
+        assertEquals(0, cRev.saveDepth)
+        assertTrue(cRev.texts.any { it == "R · REVERSE" })
+        assertTrue(cRev.texts.any { it == "REVERSE · R" })
+
+        val cHold = LyricTestCanvas()
+        assertNull(FluxRuntime.renderTheme(inst, pkg.manifest.id, cHold, powerFX, reactiveFX, snap.copy(speedKmh = 0.0, vehicleGear = VehicleGearReading.fromExternalControllerRaw(0), timestampMs = 1_730_000_001_800L)))
+        assertEquals(0, cHold.saveDepth)
+        assertTrue(cHold.texts.any { it == "H · HOLD" })
+        assertTrue(cHold.texts.any { it == "HILL HOLD" })
+        assertTrue(cHold.texts.any { it == "LOCKED" })
+
         val nitroFX = NitroOverlayFXState()
         val nSnap = snap.copy(nitro = NitroReading(isEnabled = true, hasTank = true, isOpen = true, isActive = true, levelPercent = 82.0, intensity = 1.0))
         stepNitroOverlayFX(nitroFX, nSnap, pkg.manifest.id)
