@@ -627,8 +627,14 @@ fun ExternalControllerSettingsSheet(
                     if (cfg.kind.usesWheelGeometryForSpeed) {
                     Text("常用轮径快捷选择", color = DashColors.TextSecondary, fontSize = 12.sp)
                     Spacer(Modifier.height(6.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        ExternalControllerWheelPreset.entries.forEach { preset ->
+                    val wheelPresets = remember {
+                        listOf(
+                            ExternalControllerWheelPreset.INCH_10,
+                            ExternalControllerWheelPreset.INCH_12
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        wheelPresets.forEach { preset ->
                             val isSel = ExternalControllerWheelPreset.matching(cfg.wheelCircumferenceMeters) == preset
                             Surface(
                                 modifier = Modifier.weight(1f),
