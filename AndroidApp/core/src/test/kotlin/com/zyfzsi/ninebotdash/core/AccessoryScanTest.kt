@@ -509,6 +509,11 @@ class AccessoryScanTest {
         assertEquals(3, tel.gear)
         assertEquals(true, tel.brakeActive)
         assertTrue((tel.faultFlags ?: 0) != 0)
+
+        // Reverse bit (0x10) in 0xF1 maps to R (-1)
+        val revFrame = MockSuniuFrameBuilder.buildFuncGearReply(gearIndex = 1, reverse = true)
+        val revRes = driver.ingestNotification(revFrame, tel, cfg, nowMs + 200L, 10.7)
+        assertEquals(-1, revRes.telemetry.gear)
     }
 
     @Test

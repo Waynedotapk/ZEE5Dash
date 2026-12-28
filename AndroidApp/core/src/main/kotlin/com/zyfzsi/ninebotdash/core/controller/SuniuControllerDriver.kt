@@ -214,6 +214,8 @@ class SuniuControllerDriver : ExternalControllerDriver {
     private var cachedFaultFlags: Int = 0
     private var cachedBrakeActive = false
     private var lastDetectedLabel: String? = null
+    private var lastFuncGearSig: String? = null
+    private var lastFaultSig: String? = null
 
     override fun reset() {
         accumulator.reset()
@@ -225,6 +227,8 @@ class SuniuControllerDriver : ExternalControllerDriver {
         cachedFaultFlags = 0
         cachedBrakeActive = false
         lastDetectedLabel = null
+        lastFuncGearSig = null
+        lastFaultSig = null
     }
 
     override fun onWriteModeFlipped(uptimeSec: Double) {
@@ -365,14 +369,36 @@ class SuniuControllerDriver : ExternalControllerDriver {
                     cachedFaultFlags = (u or (q shl 3) or (w shl 11) or (e shl 13)) and 0xFFFF
                     cachedBrakeActive = ((data[2].toInt() and 0x40) != 0) || ((data[4].toInt() and 0x02) != 0)
                     t = t.copy(faultFlags = cachedFaultFlags, brakeActive = cachedBrakeActive)
+                    val f0Sig = String.format(
+                        Locale.US, "%02X %02X %02X %02X",
+                        data[1].toInt() and 0xFF, data[2].toInt() and 0xFF,
+                        data[3].toInt() and 0xFF, data[4].toInt() and 0xFF
+                    )
+                    if (lastFaultSig != f0Sig) {
+                        lastFaultSig = f0Sig
+                        if (diagMsg == null) diagMsg = "速牛 F0 状态帧：[$f0Sig]"
+                    }
                 }
                 SuniuBLEConstants.SUB_FUNC_GEAR -> {
                     if (data.size < 5) continue
                     validCount += 1
                     val p = data[2].toInt() and 0xFF
-                    val gearNum = (p and 0x07) + 1
+                    val isReverse = (p and 0x10) != 0
+                    val gearNum = if (isReverse) -1 else ((p and 0x07) + 1)
                     cachedGear = gearNum
                     t = t.copy(gear = gearNum)
+                    val f1Sig = String.format(
+                        Locale.US, "%02X %02X %02X %02X",
+                        data[1].toInt() and 0xFF, p,
+                        data[3].toInt() and 0xFF, data[4].toInt() and 0xFF
+                    )
+                    if (lastFuncGearSig != f1Sig) {
+                        lastFuncGearSig = f1Sig
+                        if (diagMsg == null) {
+                            val gearTag = if (isReverse) "R(-1)" else gearNum.toString()
+                            diagMsg = "速牛 F1 档位帧：[$f1Sig] -> gear=$gearTag"
+                        }
+                    }
                 }
                 SuniuBLEConstants.SUB_RUN_REALTIME -> {
                     if (data.size < 15) continue
