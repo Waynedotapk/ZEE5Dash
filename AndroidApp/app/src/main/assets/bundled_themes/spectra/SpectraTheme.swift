@@ -848,8 +848,10 @@ private func spDial(
     let k = radius / 215.0
     let white = rgba(255.0, 255.0, 255.0)
     let cyan = rgba(110.0, 232.0, 255.0)
-    let speed = dClamp(s.speedKmh, 0.0, 80.0)
-    let sweep = speed / 80.0 * 270.0
+    let scaleMax = dMax(25.0, s.maxScaleKmh)
+    let speed = dClamp(s.speedKmh, 0.0, scaleMax)
+    let frac = speed / scaleMax
+    let sweep = frac * 270.0
     let speedDeg = 135.0 + sweep
     let lean = dClamp(s.leanAngleDeg, -42.0, 42.0)
     let nm = dClamp(ctx.fx.nitroMix, 0.0, 1.0)
@@ -864,11 +866,12 @@ private func spDial(
     canvas.drawArc(cx: 0.0, cy: 0.0, radius: 205.0, startDeg: 135.0, endDeg: 405.0, color: withAlpha(accent, 0.42), lineWidth: 1.6, cap: DashLineCap.butt)
     canvas.drawArc(cx: 0.0, cy: 0.0, radius: 205.0, startDeg: 45.0, endDeg: 135.0, color: rgba(228.0, 238.0, 250.0, 0.16), lineWidth: 1.6, cap: DashLineCap.butt)
 
-    // 索引刻度（每 10 一格）
+    // 索引刻度（8 大格）
     var v = 0
     while v <= 80 {
-        let a = (135.0 + toDouble(v) * 3.375) * spRad
-        let passed = dClamp(toDouble(v), 0.0, 80.0) <= speed + 0.6
+        let tFrac = toDouble(v) / 80.0
+        let a = (135.0 + tFrac * 270.0) * spRad
+        let passed = tFrac <= frac + 0.008
         let major = v % 20 == 0
         let rIn = major ? 189.0 : 193.0
         let rOut = 199.0
@@ -904,7 +907,7 @@ private func spDial(
     while i < 64 {
         let ang = 135.0 + (toDouble(i) + 0.5) * step
         let a = ang * spRad
-        let kmh = (toDouble(i) + 0.5) * 80.0 / 64.0
+        let kmh = (toDouble(i) + 0.5) * scaleMax / 64.0
         let cs = dCos(a)
         let sn = dSin(a)
         if kmh <= speed + 0.35 {
@@ -938,19 +941,22 @@ private func spDial(
         spDot(canvas, cs * (150.0 + hh), sn * (150.0 + hh), 2.2, rgba(255.0, 255.0, 255.0, 0.98))
     }
 
-    // 数字
+    // 数字（动态适配 App 速度表满刻度）
+    let maxInt = roundInt(scaleMax)
+    let nStep = maxInt <= 30 ? 5 : (maxInt <= 105 ? 10 : 20)
+    let bigMod = maxInt <= 30 ? 5 : 20
     v = 0
-    while v <= 80 {
-        let a = (135.0 + toDouble(v) * 3.375) * spRad
-        let passed = dClamp(toDouble(v), 0.0, 80.0) <= speed + 0.6
-        if v % 20 == 0 {
+    while v <= maxInt {
+        let a = (135.0 + (toDouble(v) / scaleMax) * 270.0) * spRad
+        let passed = toDouble(v) <= speed + 0.6
+        if v % bigMod == 0 {
             let col = passed ? withAlpha(mixColor(accent, white, 0.22), 0.98) : rgba(200.0, 212.0, 230.0, 0.84)
             canvas.drawText(text: "\(v)", x: dCos(a) * 131.0, y: dSin(a) * 131.0, size: 16.0, weight: DashFontWeight.heavy, color: col, align: DashTextAlign.center, monoDigits: true, kern: 0.4)
         } else {
             let col = passed ? withAlpha(accent, 0.80) : rgba(150.0, 166.0, 190.0, 0.50)
             canvas.drawText(text: "\(v)", x: dCos(a) * 133.5, y: dSin(a) * 133.5, size: 9.0, weight: DashFontWeight.heavy, color: col, align: DashTextAlign.center, monoDigits: true, kern: 0.3)
         }
-        v = v + 10
+        v = v + nStep
     }
 
     // 内盘 r=112

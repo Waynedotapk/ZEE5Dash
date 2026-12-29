@@ -810,8 +810,10 @@ private func moDial(
 ) {
     let k = radius / 215.0
     let white = rgba(255.0, 255.0, 255.0)
-    let speed = dClamp(s.speedKmh, 0.0, 80.0)
-    let speedDeg = 135.0 + speed / 80.0 * 270.0
+    let scaleMax = dMax(25.0, s.maxScaleKmh)
+    let speed = dClamp(s.speedKmh, 0.0, scaleMax)
+    let frac = speed / scaleMax
+    let speedDeg = 135.0 + frac * 270.0
     let lean = dClamp(s.leanAngleDeg, -42.0, 42.0)
     let nitroMix = dClamp(ctx.fx.nitroMix, 0.0, 1.0)
     let nitroOn = nitroMix > 0.35
@@ -825,10 +827,10 @@ private func moDial(
     while i < 30 {
         let a0 = 135.0 + toDouble(i) * 9.0 + 0.9
         let a1 = 135.0 + toDouble(i + 1) * 9.0 - 0.9
-        let kmhMid = (toDouble(i) + 0.5) * 80.0 / 30.0
+        let kmhMid = (toDouble(i) + 0.5) * scaleMax / 30.0
         let passed = kmhMid <= speed + 0.15
         let dist = speed - kmhMid
-        let hot = passed ? dClamp(1.0 - dist / 9.0, 0.0, 1.0) : 0.0
+        let hot = passed ? dClamp(1.0 - dist / (scaleMax * 0.1125), 0.0, 1.0) : 0.0
         var cIn = rgba(10.0, 12.0, 17.0, 1.0)
         var cMid = rgba(16.0, 19.0, 26.0, 1.0)
         var cOut = rgba(22.0, 26.0, 35.0, 1.0)
@@ -858,8 +860,9 @@ private func moDial(
     // 内圈刻度 r 142..158
     var v = 0
     while v <= 80 {
-        let a = (135.0 + toDouble(v) * 3.375) * moRad
-        let passed = dClamp(toDouble(v), 0.0, 80.0) <= speed + 0.01
+        let tFrac = toDouble(v) / 80.0
+        let a = (135.0 + tFrac * 270.0) * moRad
+        let passed = tFrac <= frac + 0.001
         let major = v % 10 == 0
         let mid = v % 5 == 0 && !major
         let rIn = major ? 142.0 : (mid ? 148.0 : 152.0)
@@ -889,19 +892,22 @@ private func moDial(
         moDot(canvas, dCos(sa) * 135.0, dSin(sa) * 135.0, 2.2, rgba(255.0, 255.0, 255.0, 0.96))
     }
 
-    // 数字 r=121
+    // 数字 r=121（动态适配 App 速度表满刻度）
+    let maxInt = roundInt(scaleMax)
+    let nStep = maxInt <= 30 ? 5 : (maxInt <= 105 ? 10 : 20)
+    let bigMod = maxInt <= 30 ? 5 : 20
     v = 0
-    while v <= 80 {
-        let a = (135.0 + toDouble(v) * 3.375) * moRad
-        let passed = dClamp(toDouble(v), 0.0, 80.0) <= speed + 0.6
-        if v % 20 == 0 {
+    while v <= maxInt {
+        let a = (135.0 + (toDouble(v) / scaleMax) * 270.0) * moRad
+        let passed = toDouble(v) <= speed + 0.6
+        if v % bigMod == 0 {
             let col = passed ? withAlpha(mixColor(accent, white, 0.22), 0.98) : rgba(200.0, 212.0, 230.0, 0.84)
             canvas.drawText(text: "\(v)", x: dCos(a) * 121.0, y: dSin(a) * 121.0, size: 16.0, weight: DashFontWeight.bold, color: col, align: DashTextAlign.center, monoDigits: true, kern: 0.3)
         } else {
             let col = passed ? withAlpha(accent, 0.82) : rgba(150.0, 166.0, 190.0, 0.50)
             canvas.drawText(text: "\(v)", x: dCos(a) * 124.0, y: dSin(a) * 124.0, size: 9.0, weight: DashFontWeight.bold, color: col, align: DashTextAlign.center, monoDigits: true, kern: 0.3)
         }
-        v = v + 10
+        v = v + nStep
     }
 
     // 内盘 r=108
@@ -1083,12 +1089,13 @@ public func drawMonolithNitro(canvas: DashCanvas, ctx: NitroEffectContext) {
     canvas.save()
     canvas.translate(dx: dialCx, dy: dialCy)
     canvas.scale(sx: k, sy: k)
-    let speed = dClamp(ctx.s.speedKmh, 0.0, 80.0)
+    let scaleMaxN = dMax(25.0, ctx.s.maxScaleKmh)
+    let speed = dClamp(ctx.s.speedKmh, 0.0, scaleMaxN)
     var i = 0
     while i < 30 {
         let a0 = 135.0 + toDouble(i) * 9.0 + 0.9
         let a1 = 135.0 + toDouble(i + 1) * 9.0 - 0.9
-        let kmhMid = (toDouble(i) + 0.5) * 80.0 / 30.0
+        let kmhMid = (toDouble(i) + 0.5) * scaleMaxN / 30.0
         let passed = kmhMid <= speed + 0.15
         let rawPh = t * 1.1 - toDouble(i) * 0.05
         let fr = rawPh - toDouble(floorInt(rawPh))

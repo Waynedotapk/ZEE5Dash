@@ -509,22 +509,25 @@ private func tdTube(canvas: DashCanvas, _ acc: DashColor, _ tx0: Double, _ tx1: 
     }
 }
 
-// 潮位刻度 + 标签（0 / 20 / 40 / 60 / 80 km/h）
-private func tdTicks(canvas: DashCanvas, _ acc: DashColor, _ tx0: Double, _ tx1: Double) {
+// 潮位刻度 + 标签（动态映射 App 速度表满刻度）
+private func tdTicks(canvas: DashCanvas, _ acc: DashColor, _ tx0: Double, _ tx1: Double, _ scaleMax: Double) {
     let tw = tx1 - tx0
     canvas.setFontDesign(design: DashFontDesign.mecha)
     var i = 0
     while i < 5 {
-        let v = toDouble(i) * 20.0
-        let x = tx0 + tw * v / 80.0
+        let x = tx0 + tw * toDouble(i) / 4.0
         canvas.drawLine(x1: x, y1: 343.0, x2: x, y2: 351.0, color: withAlpha(acc, 0.42), width: 1.2, cap: DashLineCap.butt)
         i = i + 1
     }
+    let m1 = roundInt(scaleMax * 0.25)
+    let m2 = roundInt(scaleMax * 0.50)
+    let m3 = roundInt(scaleMax * 0.75)
+    let m4 = roundInt(scaleMax)
     canvas.drawText(text: "0", x: tx0, y: tdMid(372.0, 16.0), size: 16.0, weight: DashFontWeight.medium, color: rgba(111.0, 160.0, 172.0), align: DashTextAlign.center)
-    canvas.drawText(text: "20", x: tx0 + tw * 0.25, y: tdMid(372.0, 16.0), size: 16.0, weight: DashFontWeight.medium, color: rgba(111.0, 160.0, 172.0), align: DashTextAlign.center)
-    canvas.drawText(text: "40", x: tx0 + tw * 0.5, y: tdMid(372.0, 16.0), size: 16.0, weight: DashFontWeight.medium, color: rgba(111.0, 160.0, 172.0), align: DashTextAlign.center)
-    canvas.drawText(text: "60", x: tx0 + tw * 0.75, y: tdMid(372.0, 16.0), size: 16.0, weight: DashFontWeight.medium, color: rgba(111.0, 160.0, 172.0), align: DashTextAlign.center)
-    canvas.drawText(text: "80 km/h", x: tx1, y: tdMid(372.0, 16.0), size: 16.0, weight: DashFontWeight.medium, color: rgba(111.0, 160.0, 172.0), align: DashTextAlign.center)
+    canvas.drawText(text: "\(m1)", x: tx0 + tw * 0.25, y: tdMid(372.0, 16.0), size: 16.0, weight: DashFontWeight.medium, color: rgba(111.0, 160.0, 172.0), align: DashTextAlign.center)
+    canvas.drawText(text: "\(m2)", x: tx0 + tw * 0.5, y: tdMid(372.0, 16.0), size: 16.0, weight: DashFontWeight.medium, color: rgba(111.0, 160.0, 172.0), align: DashTextAlign.center)
+    canvas.drawText(text: "\(m3)", x: tx0 + tw * 0.75, y: tdMid(372.0, 16.0), size: 16.0, weight: DashFontWeight.medium, color: rgba(111.0, 160.0, 172.0), align: DashTextAlign.center)
+    canvas.drawText(text: "\(m4) km/h", x: tx1, y: tdMid(372.0, 16.0), size: 16.0, weight: DashFontWeight.medium, color: rgba(111.0, 160.0, 172.0), align: DashTextAlign.center)
 }
 
 // 巨型细体速度数字（右对齐锚定；左右两侧分别是数据与液面）
@@ -857,7 +860,7 @@ public func drawTideTheme(
 
     // 液面管 + 刻度
     tdTube(canvas, accent, tx0, tx1, frac, nm, t)
-    tdTicks(canvas, accent, tx0, tx1)
+    tdTicks(canvas, accent, tx0, tx1, dMax(25.0, s.maxScaleKmh))
 
     // 音乐态：左紧凑条 + 中歌词舞台
     let aM = smoothstep(dClamp(musicMix / 0.7, 0.0, 1.0))

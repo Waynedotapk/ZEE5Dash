@@ -1149,8 +1149,9 @@ private func drawNrDial(
     isSport: Bool
 ) {
     let k = radius / 215.0
-    let speedVal = dClamp(s.speedKmh, 0.0, nrMaxKmh)
-    let frac = speedVal / nrMaxKmh
+    let scaleMax = dMax(25.0, s.maxScaleKmh)
+    let speedVal = dClamp(s.speedKmh, 0.0, scaleMax)
+    let frac = speedVal / scaleMax
     let sweepDeg = frac * 270.0
     let speedDeg = 135.0 + sweepDeg
     let speedRad = speedDeg * nrRad
@@ -1234,14 +1235,14 @@ private func drawNrDial(
         canvas.fillCircle(cx: tx, cy: ty, radius: 3.3, color: rgba(255.0, 255.0, 255.0, 1.0))
     }
 
-    // 4. 0..80 km/h ticks (1 km/h fine, 5 mid, 10 major)
-    for v in 0..<81 {
-        let vd = toDouble(v)
-        let deg = 135.0 + vd * nrDegPerKmh
+    // 4. Dynamic 0..scaleMax km/h ticks (80 fine ticks, 10-step major, 5-step mid)
+    for ti in 0..<81 {
+        let tFrac = toDouble(ti) / 80.0
+        let deg = 135.0 + tFrac * 270.0
         let a = deg * nrRad
-        let major = v % 10 == 0
-        let mid = !major && v % 5 == 0
-        let passed = vd <= speedVal + 0.01
+        let major = ti % 10 == 0
+        let mid = !major && ti % 5 == 0
+        let passed = tFrac <= frac + 0.001
         let rIn = major ? 135.0 : (mid ? 140.5 : 144.5)
         var tw = 0.9
         if major { tw = 2.5 } else if mid { tw = 1.6 }
@@ -1262,20 +1263,24 @@ private func drawNrDial(
         )
     }
 
-    // 5. Scale numerals 0, 10 .. 80
-    for n in 0..<9 {
-        let vd = toDouble(n) * 10.0
-        let a = (135.0 + vd * nrDegPerKmh) * nrRad
+    // 5. Dynamic scale numerals (25/60/80/100/120 km/h)
+    let maxInt = roundInt(scaleMax)
+    let nStep = maxInt <= 30 ? 5 : (maxInt <= 105 ? 10 : 20)
+    var nv = 0
+    while nv <= maxInt {
+        let vd = toDouble(nv)
+        let a = (135.0 + (vd / scaleMax) * 270.0) * nrRad
         let passed = vd <= speedVal + 0.01
-        let numText = "\(n * 10)"
+        let numText = "\(nv)"
         canvas.drawText(
             text: numText, x: dCos(a) * 124.5, y: dSin(a) * 124.5,
-            size: 13.5, weight: DashFontWeight.bold,
+            size: maxInt >= 100 && nStep == 10 ? 11.8 : 13.5, weight: DashFontWeight.bold,
             color: passed
                 ? withAlpha(mixColor(accent, white, 0.35), 0.98)
                 : rgba(184.0, 198.0, 220.0, 0.72),
             align: DashTextAlign.center, monoDigits: true
         )
+        nv = nv + nStep
     }
 
     // 6. Inner dial plate

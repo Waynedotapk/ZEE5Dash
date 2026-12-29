@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -111,6 +112,7 @@ fun ExternalControllerSettingsSheet(
     var pinFeedbackError by remember { mutableStateOf(false) }
     var showScannerDialog by remember { mutableStateOf(false) }
     var showAllScannerDevices by remember { mutableStateOf(false) }
+    var showTireSpecPicker by remember { mutableStateOf(false) }
     var showGuide by remember { mutableStateOf(false) }
     var freshnessTickMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
@@ -625,66 +627,39 @@ fun ExternalControllerSettingsSheet(
                     }
 
                     if (cfg.kind.usesWheelGeometryForSpeed) {
-                    Text("常用轮径快捷选择", color = DashColors.TextSecondary, fontSize = 12.sp)
-                    Spacer(Modifier.height(6.dp))
-                    val wheelPresets = remember {
-                        listOf(
-                            ExternalControllerWheelPreset.INCH_10,
-                            ExternalControllerWheelPreset.INCH_12
-                        )
+                    val currentMm = (cfg.wheelCircumferenceMeters * 1000.0).roundToInt()
+                    val matchedTireSpec = remember(currentMm) {
+                        COMMON_TIRE_SPEC_OPTIONS.firstOrNull { kotlin.math.abs(it.circumferenceMm - currentMm) <= 5 }
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        wheelPresets.forEach { preset ->
-                            val isSel = ExternalControllerWheelPreset.matching(cfg.wheelCircumferenceMeters) == preset
-                            Surface(
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    val presetMm = (preset.circumferenceMeters * 1000.0).roundToInt()
-                                    onUpdateConfig(
-                                        if (isSuniuSimpleSpeed) {
-                                            cfg.copy(
-                                                wheelCircumferenceMeters = preset.circumferenceMeters,
-                                                gearRatio = 1.0,
-                                                speedCalibrationFactor = 1.0,
-                                                manualOverrideWheelCircumference = true
-                                            )
-                                        } else {
-                                            cfg.copy(
-                                                wheelCircumferenceMeters = preset.circumferenceMeters,
-                                                manualOverrideWheelCircumference = true
-                                            )
-                                        }
-                                    )
-                                    wheelCircDraft = if (isSuniuSimpleSpeed) {
-                                        presetMm.toString()
-                                    } else {
-                                        String.format(Locale.US, "%.2f", preset.circumferenceMeters)
-                                    }
-                                    feedbackText = if (isSuniuSimpleSpeed) {
-                                        "已设为 ${preset.displayName}（周长 $presetMm mm）"
-                                    } else {
-                                        String.format(
-                                            Locale.US,
-                                            "已设为 %s（周长 %.2f 米）",
-                                            preset.displayName,
-                                            preset.circumferenceMeters
-                                        )
-                                    }
-                                    feedbackError = false
-                                },
-                                color = if (isSel) DashColors.CyanMuted else Color(0x0AFFFFFF),
-                                border = BorderStroke(1.dp, if (isSel) DashColors.Cyan else DashColors.CardBorder),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { showTireSpecPicker = true },
+                        color = Color(0x0DFFFFFF),
+                        border = BorderStroke(1.dp, DashColors.Cyan.copy(alpha = 0.45f)),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("选择轮胎规格", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
                                 Text(
-                                    preset.displayName,
-                                    color = if (isSel) DashColors.Cyan else Color.White,
-                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 11.5.sp,
-                                    modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp),
-                                    maxLines = 1
+                                    matchedTireSpec?.let { "${it.spec}（${it.note} · ${it.circumferenceMm} mm）" }
+                                        ?: "当前自定义周长：$currentMm mm（点击按规格选择）",
+                                    color = DashColors.Cyan,
+                                    fontSize = 11.5.sp
                                 )
                             }
+                            Text(
+                                "选择 ›",
+                                color = DashColors.Cyan,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
                         }
                     }
 
@@ -1002,5 +977,145 @@ fun ExternalControllerSettingsSheet(
             }
         )
     }
+
+    if (showTireSpecPicker) {
+        val currentMm = (cfg.wheelCircumferenceMeters * 1000.0).roundToInt()
+        AlertDialog(
+            onDismissRequest = { showTireSpecPicker = false },
+            containerColor = DashColors.CardSurface,
+            title = {
+                Text(
+                    "选择轮胎规格",
+                    color = DashColors.TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(10 to "10 寸常见规格", 12 to "12 寸常见规格").forEach { (rimInch, header) ->
+                        Text(
+                            header,
+                            color = DashColors.Cyan,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(top = if (rimInch == 12) 6.dp else 0.dp)
+                        )
+                        COMMON_TIRE_SPEC_OPTIONS.filter { it.rimInch == rimInch }.forEach { opt ->
+                            val isSel = kotlin.math.abs(opt.circumferenceMm - currentMm) <= 5
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        val meters = opt.circumferenceMm / 1000.0
+                                        onUpdateConfig(
+                                            if (isSuniuSimpleSpeed) {
+                                                cfg.copy(
+                                                    wheelCircumferenceMeters = meters,
+                                                    gearRatio = 1.0,
+                                                    speedCalibrationFactor = 1.0,
+                                                    manualOverrideWheelCircumference = true
+                                                )
+                                            } else {
+                                                cfg.copy(
+                                                    wheelCircumferenceMeters = meters,
+                                                    manualOverrideWheelCircumference = true
+                                                )
+                                            }
+                                        )
+                                        wheelCircDraft = if (isSuniuSimpleSpeed) {
+                                            opt.circumferenceMm.toString()
+                                        } else {
+                                            String.format(Locale.US, "%.2f", meters)
+                                        }
+                                        feedbackText = "已选轮胎规格 ${opt.spec}（周长 ${opt.circumferenceMm} mm）"
+                                        feedbackError = false
+                                        showTireSpecPicker = false
+                                    },
+                                color = if (isSel) DashColors.CyanMuted else Color(0x0DFFFFFF),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSel) DashColors.Cyan else DashColors.CardBorder
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            opt.spec,
+                                            color = if (isSel) DashColors.Cyan else DashColors.TextPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 13.5.sp
+                                        )
+                                        Text(
+                                            opt.note,
+                                            color = DashColors.TextSecondary,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                    Text(
+                                        "${opt.circumferenceMm} mm",
+                                        color = if (isSel) DashColors.Cyan else DashColors.TextSecondary,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.5.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        "周长已按载重滚阻修正，如实测车速仍有细微偏差，可在外侧「轮胎周长」输入框微调 ±10 mm。",
+                        color = DashColors.TextTertiary,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTireSpecPicker = false }) {
+                    Text("取消", color = DashColors.TextSecondary)
+                }
+            }
+        )
+    }
 }
+
+private data class TireSpecOption(
+    val rimInch: Int,
+    val spec: String,
+    val note: String,
+    val circumferenceMm: Int
+)
+
+private val COMMON_TIRE_SPEC_OPTIONS = listOf(
+    TireSpecOption(10, "80/90-10", "10寸窄胎", 1230),
+    TireSpecOption(10, "3.00-10", "10寸标准英制胎", 1290),
+    TireSpecOption(10, "100/80-10", "10寸扁平运动胎", 1295),
+    TireSpecOption(10, "90/90-10", "10寸常见原厂胎（AE5i 等）", 1300),
+    TireSpecOption(10, "100/90-10", "10寸加宽胖胎（米其林等）", 1340),
+    TireSpecOption(10, "3.50-10", "10寸加厚英制胎", 1360),
+    TireSpecOption(10, "110/90-10", "10寸特宽胎", 1400),
+    TireSpecOption(12, "110/70-12", "12寸低扁平胎", 1435),
+    TireSpecOption(12, "100/80-12", "12寸常规胎", 1450),
+    TireSpecOption(12, "90/90-12", "12寸标准胎", 1460),
+    TireSpecOption(12, "120/70-12", "12寸宽扁运动胎", 1470),
+    TireSpecOption(12, "110/80-12", "12寸中宽胎", 1495),
+    TireSpecOption(12, "100/90-12", "12寸高胎壁胎", 1500),
+    TireSpecOption(12, "130/70-12", "12寸大宽胎", 1510),
+    TireSpecOption(12, "120/80-12", "12寸特宽厚胎", 1540)
+)
 

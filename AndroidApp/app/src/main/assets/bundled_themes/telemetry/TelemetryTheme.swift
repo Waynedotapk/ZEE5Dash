@@ -550,7 +550,7 @@ public func drawTelemetryTheme(
     let isRegen = hasPower && kw < -0.03
     let t = ctx.now
     let nm = dClamp(ctx.fx.nitroMix, 0.0, 1.0)
-    let sFrac = dClamp(s.speedKmh / 80.0, 0.0, 1.0)
+    let sFrac = dClamp(s.speedKmh / dMax(25.0, s.maxScaleKmh), 0.0, 1.0)
 
     canvas.fillRect(rect: DashRect(x: work.minX, y: work.minY, width: work.width, height: work.height), color: rgba(5.0, 6.0, 8.0))
     canvas.save()
@@ -720,7 +720,7 @@ private func tlLeft(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnaps
     canvas.fillRect(rect: DashRect(x: xL + 8.0, y: 396.0, width: 394.0, height: 1.0), color: rgba(26.0, 31.0, 35.0, alpha))
     canvas.fillRect(rect: DashRect(x: xL + 8.0, y: 364.0, width: 394.0, height: 1.0), color: rgba(22.0, 27.0, 31.0, alpha))
     canvas.drawText(text: "SPEED TRACE · 60S", x: xL + 10.0, y: 352.0, size: 9.5, weight: DashFontWeight.semibold, color: sub, align: DashTextAlign.left, kern: 2.2)
-    let sFrac = dClamp(s.speedKmh / 80.0, 0.0, 1.0)
+    let sFrac = dClamp(s.speedKmh / dMax(25.0, s.maxScaleKmh), 0.0, 1.0)
     tlTrace(canvas, sFrac, t, accent, alpha, xL + 10.0, 360.0, 388.0, 70.0, 46)
 
     // G 值圆盘（右下）

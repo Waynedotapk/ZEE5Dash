@@ -807,8 +807,9 @@ private func axDial(
 ) {
     let k = radius / 215.0
     let white = rgba(255.0, 255.0, 255.0)
-    let speed = dClamp(s.speedKmh, 0.0, 80.0)
-    let sweep = speed / 80.0 * 270.0
+    let scaleMax = dMax(25.0, s.maxScaleKmh)
+    let speed = dClamp(s.speedKmh, 0.0, scaleMax)
+    let sweep = speed / scaleMax * 270.0
     let speedDeg = 135.0 + sweep
     let lean = dClamp(s.leanAngleDeg, -42.0, 42.0)
     let nitroMix = dClamp(ctx.fx.nitroMix, 0.0, 1.0)
@@ -849,11 +850,13 @@ private func axDial(
         i = i + 1
     }
 
-    // 刻度 135→405
+    // 刻度 135→405（动态映射 App 速度表满刻度）
+    let frac = speed / scaleMax
     var v = 0
     while v <= 80 {
-        let a = (135.0 + toDouble(v) * 3.375) * axRad
-        let passed = dClamp(toDouble(v), 0.0, 80.0) <= speed + 0.01
+        let tFrac = toDouble(v) / 80.0
+        let a = (135.0 + tFrac * 270.0) * axRad
+        let passed = tFrac <= frac + 0.001
         let major = v % 10 == 0
         let mid = v % 5 == 0 && !major
         let rIn = major ? 150.0 : (mid ? 154.0 : 158.0)
@@ -873,14 +876,16 @@ private func axDial(
         v = v + 1
     }
 
-    // 数字 0/20/40/60/80
+    // 数字（动态适配 25/60/80/100/120）
+    let maxInt = roundInt(scaleMax)
+    let nStep = maxInt <= 30 ? 5 : (maxInt <= 65 ? 15 : 20)
     v = 0
-    while v <= 80 {
-        let a = (135.0 + toDouble(v) * 3.375) * axRad
-        let passed = dClamp(toDouble(v), 0.0, 80.0) <= speed + 0.01
+    while v <= maxInt {
+        let a = (135.0 + (toDouble(v) / scaleMax) * 270.0) * axRad
+        let passed = toDouble(v) <= speed + 0.01
         let col = passed ? withAlpha(accent, 0.98) : rgba(214.0, 224.0, 238.0, 0.72)
         canvas.drawText(text: "\(v)", x: dCos(a) * 131.0, y: dSin(a) * 131.0, size: 13.0, weight: DashFontWeight.semibold, color: col, align: DashTextAlign.center, monoDigits: true, kern: 1.5)
-        v = v + 20
+        v = v + nStep
     }
 
     // 速度弧

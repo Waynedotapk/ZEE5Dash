@@ -124,6 +124,40 @@ class BundledWayneThemesTest {
             }
             assertEquals(AndroidHotThemeStore.BUNDLED_AE5I_THEMES.size, store.installedThemes().size)
             assertEquals(28, store.installedThemes().size)
+
+            // Verify all speed-scale dial themes dynamically reflect App maxScaleKmh (60 & 120 km/h)
+            val dialSlugs = listOf(
+                "gt", "mini", "muscle", "rallye", "rocket", "walnut",
+                "night_rotor", "axiom", "monolith", "ronin", "spectra", "vanta", "tide"
+            )
+            for (slug in dialSlugs) {
+                val installId = "hot.waynedotapk.$slug"
+                val exec = store.executable(installId)!!
+                val c120 = TextCaptureCanvas()
+                val snap120 = TelemetrySnapshot(
+                    speedKmh = 64.0,
+                    maxScaleKmh = 120.0,
+                    vehicleGear = VehicleGearReading.fromExternalControllerRaw(3),
+                    dashboardConnected = true
+                )
+                assertNull("$slug [120] fault", FluxRuntime.renderTheme(exec, installId, c120, PowerFXState(), ReactiveThemeState(), snap120))
+                assertTrue(
+                    "$slug [maxScale=120] expected '120' on dial: ${c120.texts}",
+                    c120.texts.any { it.contains("120") }
+                )
+
+                val c60 = TextCaptureCanvas()
+                val snap60 = snap120.copy(speedKmh = 35.0, maxScaleKmh = 60.0)
+                assertNull("$slug [60] fault", FluxRuntime.renderTheme(exec, installId, c60, PowerFXState(), ReactiveThemeState(), snap60))
+                assertTrue(
+                    "$slug [maxScale=60] expected '60' on dial: ${c60.texts}",
+                    c60.texts.any { it == "60" || it == "60 km/h" }
+                )
+                assertTrue(
+                    "$slug [maxScale=60] must not draw '120' on dial: ${c60.texts}",
+                    c60.texts.none { it == "120" || it == "120 km/h" }
+                )
+            }
         } finally {
             tempDir.deleteRecursively()
         }

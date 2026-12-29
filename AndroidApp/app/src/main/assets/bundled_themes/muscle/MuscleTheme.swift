@@ -549,7 +549,7 @@ public func drawMuscleTheme(
     let isRegen = hasPower && kw < -0.03
     let t = ctx.now
     let nm = dClamp(ctx.fx.nitroMix, 0.0, 1.0)
-    let sFrac = dClamp(s.speedKmh / 80.0, 0.0, 1.0)
+    let sFrac = dClamp(s.speedKmh / dMax(25.0, s.maxScaleKmh), 0.0, 1.0)
 
     canvas.fillRect(rect: DashRect(x: work.minX, y: work.minY, width: work.width, height: work.height), color: rgba(5.0, 6.0, 8.0))
     canvas.save()
@@ -716,17 +716,20 @@ private func muDial(canvas: DashCanvas, s: TelemetrySnapshot, mode: Int, ds: Dou
         canvas.drawLine(x1: muX(cx, r1, dg), y1: muY(cy, r1, dg), x2: muX(cx, r2, dg), y2: muY(cy, r2, dg), color: withAlpha(col, (major ? 0.92 : 0.62) * alpha), width: w, cap: DashLineCap.butt)
         v = v + 5.0
     }
-    // 刻度数字
-    
+    // 刻度数字（动态映射 App 速度表满刻度）
+    let scaleMax = dMax(25.0, s.maxScaleKmh)
+    let maxInt = roundInt(scaleMax)
+    let nStep = maxInt <= 30 ? 5 : (maxInt <= 105 ? 10 : 20)
     var nv = 0
-    while nv <= 100 {
-        let dg = muAng(toDouble(nv))
+    while nv <= maxInt {
+        let pct = toDouble(nv) * 100.0 / scaleMax
+        let dg = muAng(pct)
         let nx = muX(cx, 142.0 * ds, dg)
         let ny = muY(cy, 142.0 * ds, dg)
-        let isRed = nv >= 90.0
+        let isRed = pct >= 90.0
         let col = isRed ? red : ink
         canvas.drawText(text: "\(nv)", x: nx, y: ny, size: 24.0 * ds, weight: DashFontWeight.bold, color: withAlpha(col, alpha), align: DashTextAlign.center)
-        nv = nv + 10
+        nv = nv + nStep
     }
     
     // 红区弧
@@ -745,7 +748,7 @@ private func muDial(canvas: DashCanvas, s: TelemetrySnapshot, mode: Int, ds: Dou
     canvas.drawText(text: "KM/H", x: cx, y: cy + 117.0 * ds, size: 12.0 * ds, weight: DashFontWeight.bold, color: red, align: DashTextAlign.center, kern: 5.0)
 
     // 指针
-    let frac = (mode >= 1 && mode <= 4) ? dClamp(s.speedKmh / 80.0, 0.0, 1.0) : 0.0
+    let frac = (mode >= 1 && mode <= 4) ? dClamp(s.speedKmh / scaleMax, 0.0, 1.0) : 0.0
     let ang = -135.0 + frac * 270.0 + nm * 1.8 * dSin(t * 47.0)
     let tipR = 180.0 * ds
     let tailR = -32.0 * ds

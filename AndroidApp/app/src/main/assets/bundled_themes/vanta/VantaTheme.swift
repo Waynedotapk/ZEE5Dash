@@ -868,8 +868,10 @@ private func vaDial(
     let md = vaMd(mode)
     let ml = vaMl(mode)
     let white = rgba(255.0, 255.0, 255.0)
-    let speed = dClamp(s.speedKmh, 0.0, 80.0)
-    let sweep = speed / 80.0 * 300.0
+    let scaleMax = dMax(25.0, s.maxScaleKmh)
+    let speed = dClamp(s.speedKmh, 0.0, scaleMax)
+    let frac = speed / scaleMax
+    let sweep = frac * 300.0
     let speedDeg = 120.0 + sweep
     let lean = dClamp(s.leanAngleDeg, -42.0, 42.0)
     let nitroMix = dClamp(ctx.fx.nitroMix, 0.0, 1.0)
@@ -887,10 +889,11 @@ private func vaDial(
     // 刻度
     var v = 0
     while v <= 80 {
-        let a = (120.0 + toDouble(v) * 3.75) * vaRad
+        let tFrac = toDouble(v) / 80.0
+        let a = (120.0 + tFrac * 300.0) * vaRad
         let major = v % 10 == 0
         let mid = v % 5 == 0 && !major
-        let passed = dClamp(toDouble(v), 0.0, 80.0) <= speed + 0.01
+        let passed = tFrac <= frac + 0.001
         let rIn = major ? 146.0 : (mid ? 152.5 : 157.5)
         let rOut = 164.0
         var col = rgba(150.0, 168.0, 194.0, 0.34)
@@ -908,19 +911,22 @@ private func vaDial(
         v = v + 1
     }
 
-    // 数字（偶数大号 0/20/40/60/80，奇数小号）
+    // 数字（动态适配 App 速度表满刻度）
+    let maxInt = roundInt(scaleMax)
+    let nStep = maxInt <= 30 ? 5 : (maxInt <= 105 ? 10 : 20)
+    let bigMod = maxInt <= 30 ? 5 : 20
     v = 0
-    while v <= 80 {
-        let a = (120.0 + toDouble(v) * 3.75) * vaRad
-        let passed = dClamp(toDouble(v), 0.0, 80.0) <= speed + 0.01
-        if v % 20 == 0 {
+    while v <= maxInt {
+        let a = (120.0 + (toDouble(v) / scaleMax) * 300.0) * vaRad
+        let passed = toDouble(v) <= speed + 0.01
+        if v % bigMod == 0 {
             let col = passed ? withAlpha(mixColor(accent, white, 0.30), 0.98) : rgba(196.0, 210.0, 228.0, 0.82)
             canvas.drawText(text: "\(v)", x: dCos(a) * 131.0, y: dSin(a) * 131.0, size: 22.0, weight: DashFontWeight.bold, color: col, align: DashTextAlign.center, monoDigits: true)
         } else {
             let col = passed ? withAlpha(accent, 0.82) : rgba(150.0, 166.0, 190.0, 0.52)
             canvas.drawText(text: "\(v)", x: dCos(a) * 134.0, y: dSin(a) * 134.0, size: 11.0, weight: DashFontWeight.bold, color: col, align: DashTextAlign.center, monoDigits: true)
         }
-        v = v + 10
+        v = v + nStep
     }
 
     // 速度弧 + 拖尾
@@ -1197,8 +1203,9 @@ public func drawVantaNitro(canvas: DashCanvas, ctx: NitroEffectContext) {
 
     // 速度弧上的氮气彗星
     let arcR = dialR * (174.0 / 215.0)
-    let speed = dClamp(ctx.s.speedKmh, 0.0, 80.0)
-    let sweep = speed / 80.0 * 300.0
+    let scaleMaxN = dMax(25.0, ctx.s.maxScaleKmh)
+    let speed = dClamp(ctx.s.speedKmh, 0.0, scaleMaxN)
+    let sweep = speed / scaleMaxN * 300.0
     var ci = 0
     while ci < 3 {
         let head = dRem(t * 240.0 + toDouble(ci) * 140.0, 300.0)

@@ -755,8 +755,10 @@ private func roDial(
 ) {
     let k = radius / 215.0
     let white = rgba(255.0, 255.0, 255.0)
-    let speed = dClamp(s.speedKmh, 0.0, 80.0)
-    let sweep = speed / 80.0 * 240.0
+    let scaleMax = dMax(25.0, s.maxScaleKmh)
+    let speed = dClamp(s.speedKmh, 0.0, scaleMax)
+    let frac = speed / scaleMax
+    let sweep = frac * 240.0
     let speedDeg = 150.0 + sweep
     let lean = dClamp(s.leanAngleDeg, -42.0, 42.0)
     let nitroMix = dClamp(ctx.fx.nitroMix, 0.0, 1.0)
@@ -822,8 +824,9 @@ private func roDial(
     // 刻度带 r 185..198
     var v = 0
     while v <= 80 {
-        let a = (150.0 + toDouble(v) * 3.0) * roRad
-        let passed = dClamp(toDouble(v), 0.0, 80.0) <= speed + 0.01
+        let tFrac = toDouble(v) / 80.0
+        let a = (150.0 + tFrac * 240.0) * roRad
+        let passed = tFrac <= frac + 0.001
         let major = v % 10 == 0
         let mid = v % 5 == 0 && !major
         let rIn = major ? 185.0 : (mid ? 190.0 : 194.0)
@@ -843,19 +846,22 @@ private func roDial(
         v = v + 1
     }
 
-    // 数字（斜体）
+    // 数字（斜体，动态适配 App 速度表满刻度）
+    let maxInt = roundInt(scaleMax)
+    let nStep = maxInt <= 30 ? 5 : (maxInt <= 105 ? 10 : 20)
+    let bigMod = maxInt <= 30 ? 5 : 20
     v = 0
-    while v <= 80 {
-        let a = (150.0 + toDouble(v) * 3.0) * roRad
-        let passed = dClamp(toDouble(v), 0.0, 80.0) <= speed + 0.6
-        if v % 20 == 0 {
+    while v <= maxInt {
+        let a = (150.0 + (toDouble(v) / scaleMax) * 240.0) * roRad
+        let passed = toDouble(v) <= speed + 0.6
+        if v % bigMod == 0 {
             let col = passed ? withAlpha(mixColor(accent, white, 0.25), 0.98) : rgba(200.0, 212.0, 230.0, 0.84)
             canvas.drawText(text: "\(v)", x: dCos(a) * 170.0, y: dSin(a) * 170.0, size: 16.0, weight: DashFontWeight.heavy, color: col, align: DashTextAlign.center, monoDigits: true, skew: 0.10, kern: 0.6)
         } else {
             let col = passed ? withAlpha(accent, 0.82) : rgba(150.0, 166.0, 190.0, 0.50)
             canvas.drawText(text: "\(v)", x: dCos(a) * 174.5, y: dSin(a) * 174.5, size: 9.5, weight: DashFontWeight.heavy, color: col, align: DashTextAlign.center, monoDigits: true, skew: 0.10, kern: 0.4)
         }
-        v = v + 10
+        v = v + nStep
     }
 
     // 精密细弧 r=152
@@ -1117,8 +1123,9 @@ public func drawRoninNitro(canvas: DashCanvas, ctx: NitroEffectContext) {
     canvas.drawArc(cx: dialCx, cy: dialCy, radius: rI, startDeg: a2d, endDeg: a2d + 64.0, color: withAlpha(base, 0.18 * mix), lineWidth: 10.0 * u, cap: DashLineCap.round)
     canvas.drawArc(cx: dialCx, cy: dialCy, radius: rI, startDeg: a2d, endDeg: a2d + 64.0, color: withAlpha(hi, 0.62 * mix), lineWidth: 1.8 * u, cap: DashLineCap.round)
     // 刃口充能
-    let speed = dClamp(ctx.s.speedKmh, 0.0, 80.0)
-    canvas.drawArc(cx: dialCx, cy: dialCy, radius: rO, startDeg: 150.0, endDeg: 150.0 + speed / 80.0 * 240.0, color: withAlpha(hi, 0.50 * mix * (0.5 + 0.5 * pulse)), lineWidth: 2.0 * u, cap: DashLineCap.round)
+    let scaleMaxN = dMax(25.0, ctx.s.maxScaleKmh)
+    let speed = dClamp(ctx.s.speedKmh, 0.0, scaleMaxN)
+    canvas.drawArc(cx: dialCx, cy: dialCy, radius: rO, startDeg: 150.0, endDeg: 150.0 + speed / scaleMaxN * 240.0, color: withAlpha(hi, 0.50 * mix * (0.5 + 0.5 * pulse)), lineWidth: 2.0 * u, cap: DashLineCap.round)
 
     // 四角斜切角标
     let cc = withAlpha(base, 0.85 * mix * pulse)

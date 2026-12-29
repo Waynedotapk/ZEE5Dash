@@ -550,7 +550,7 @@ public func drawTransitTheme(
     let isRegen = hasPower && kw < -0.03
     let t = ctx.now
     let nm = dClamp(ctx.fx.nitroMix, 0.0, 1.0)
-    let sFrac = dClamp(s.speedKmh / 80.0, 0.0, 1.0)
+    let sFrac = dClamp(s.speedKmh / dMax(25.0, s.maxScaleKmh), 0.0, 1.0)
 
     canvas.fillRect(rect: DashRect(x: work.minX, y: work.minY, width: work.width, height: work.height), color: rgba(5.0, 6.0, 8.0))
     canvas.save()
@@ -706,7 +706,7 @@ private func trNumeral(canvas: DashCanvas, s: TelemetrySnapshot, mode: Int, acce
     }
     // 速度刻度短线（右缘）
     let n = 14
-    let lit = roundInt(dClamp(s.speedKmh / 80.0, 0.0, 1.0) * toDouble(n))
+    let lit = roundInt(dClamp(s.speedKmh / dMax(25.0, s.maxScaleKmh), 0.0, 1.0) * toDouble(n))
     var i = 0
     while i < n {
         let hh = i < lit ? 12.0 : 7.0

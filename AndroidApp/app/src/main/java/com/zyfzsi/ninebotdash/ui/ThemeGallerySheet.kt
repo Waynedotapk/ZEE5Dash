@@ -429,7 +429,7 @@ fun ThemeGalleryPage(
     var isSimulatingRide by remember { mutableStateOf(false) }
     var showSimulatorPlayground by remember { mutableStateOf(false) }
     var showKeepoutGuides by remember { mutableStateOf(false) }
-    val galleryMaxScaleKmh = if (maxScaleKmh == 25.0) 25.0 else 80.0
+    val galleryMaxScaleKmh = maxScaleKmh.takeIf { it.isFinite() && it >= 25.0 } ?: 80.0
     var previewBitmap by remember(galleryMaxScaleKmh) { mutableStateOf<Bitmap?>(null) }
     var showDetailSheet by remember { mutableStateOf(false) }
     var showMarketSheet by remember { mutableStateOf(false) }
