@@ -24,7 +24,10 @@ data class ZeehoRideRecord(
     val rideWhPerKm: Double?,
     val endSocPercent: Int?,
     val endRangeKm: Double?,
-    val endReason: String
+    val endReason: String,
+    val hardAccelCount: Int = 0,
+    val hardBrakeCount: Int = 0,
+    val peakAccelG: Double? = null
 )
 
 data class ZeehoRideTotals(
@@ -85,6 +88,15 @@ object ZeehoRideRecordCodec {
         if (r.endRangeKm != null && r.endRangeKm.isFinite()) {
             sb.append(",\"endRangeKm\":").append(fmtNum(r.endRangeKm))
         }
+        if (r.hardAccelCount > 0) {
+            sb.append(",\"hardAccelCount\":").append(r.hardAccelCount)
+        }
+        if (r.hardBrakeCount > 0) {
+            sb.append(",\"hardBrakeCount\":").append(r.hardBrakeCount)
+        }
+        if (r.peakAccelG != null && r.peakAccelG.isFinite() && r.peakAccelG > 0.0) {
+            sb.append(",\"peakAccelG\":").append(fmtNum(r.peakAccelG))
+        }
         sb.append(",\"endReason\":\"").append(escapeJson(r.endReason)).append('"')
         sb.append('}')
         return sb.toString()
@@ -111,7 +123,10 @@ object ZeehoRideRecordCodec {
                 rideWhPerKm = fields["rideWhPerKm"]?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 },
                 endSocPercent = fields["endSocPercent"]?.toIntOrNull()?.coerceIn(0, 100),
                 endRangeKm = fields["endRangeKm"]?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 },
-                endReason = fields["endReason"].orEmpty()
+                endReason = fields["endReason"].orEmpty(),
+                hardAccelCount = fields["hardAccelCount"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+                hardBrakeCount = fields["hardBrakeCount"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
+                peakAccelG = fields["peakAccelG"]?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
             )
         }.getOrNull()
     }

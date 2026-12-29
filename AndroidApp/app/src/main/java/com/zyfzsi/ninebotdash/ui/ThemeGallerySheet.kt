@@ -2224,6 +2224,12 @@ private fun ThemeSimulatorPlaygroundOverlay(
 
     val currentGear = SIM_GEAR_OPTIONS[gearIndex.coerceIn(0, SIM_GEAR_OPTIONS.lastIndex)]
     val nitroColorId = remember(runtime) { runtime.uiState.value.nitroColorPreset.rawValue }
+    val simBatteryCfg = remember(runtime) { runtime.uiState.value.batterySettings }
+    val simNominalVolts = simBatteryCfg.resolvedNominalVoltageOrNull ?: 72
+    val simCapacityAh = simBatteryCfg.batteryCapacityAh
+    val simPackLabel = simBatteryCfg.packSpecLabel
+    val simFullRangeKm = ((simNominalVolts * simCapacityAh * 0.94) / runtime.uiState.value.learnedWhPerKm.coerceIn(14.0, 75.0))
+        .coerceIn(20.0, 600.0)
 
     fun selectGearIndex(nextIdx: Int) {
         val clamped = nextIdx.coerceIn(0, SIM_GEAR_OPTIONS.lastIndex)
@@ -2316,8 +2322,8 @@ private fun ThemeSimulatorPlaygroundOverlay(
             }
 
             val soc = batteryPercent.coerceIn(5, 100)
-            val packVolts = 64.0 + (soc / 100.0) * 19.6
-            val estRange = (soc / 100.0) * 235.0
+            val packVolts = simNominalVolts * (0.89 + (soc / 100.0) * 0.27)
+            val estRange = (soc / 100.0) * simFullRangeKm
             val lyricIdx = ((elapsedSec / 3.2).toInt()) % SIM_DEMO_LYRICS.size
             val media = if (musicEnabled) {
                 MediaReading(
@@ -2367,7 +2373,7 @@ private fun ThemeSimulatorPlaygroundOverlay(
                 vehicleBatteryPercent = soc,
                 vehicleBatteryVoltage = packVolts,
                 batterySourceKind = BatterySourceKind.SMART_BMS,
-                batteryNominalVoltage = 72,
+                batteryNominalVoltage = simNominalVolts,
                 vehicleRangeKm = estRange,
                 vehicleMainPowerOn = true,
                 bleConnected = true,
@@ -2755,7 +2761,7 @@ private fun ThemeSimulatorPlaygroundOverlay(
                         }
                     )
                     SimSliderRow(
-                        label = "电池电量 (72V 100Ah)",
+                        label = "电池电量 ($simPackLabel)",
                         valueText = "$batteryPercent%",
                         value = batteryPercent.toFloat(),
                         range = 5f..100f,

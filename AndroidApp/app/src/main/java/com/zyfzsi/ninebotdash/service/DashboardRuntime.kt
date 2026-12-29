@@ -738,6 +738,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
 
         loadStoredBleConfig()
         loadStoredNavigationConfig()
+        bootstrapRangeModelFromRideHistoryIfNeeded()
         navEngine.setNorthUp(_uiState.value.navNorthUp)
         voiceCoach.isEnabled = _uiState.value.navVoiceEnabled
         voiceCoach.volume = _uiState.value.navVoiceVolume
@@ -1176,17 +1177,21 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         prefs.edit().putString("nd_smart_bms_config", j.toString()).apply()
     }
 
-    private fun loadStoredBatterySettings(): BatterySettingsConfig = BatterySettingsConfig(
-        xiaohaEnabled = prefs.getBoolean("nd_bat_xiaoha_enabled", false),
-        xiaohaBoundPrefix = prefs.getString("nd_bat_xiaoha_prefix", null),
-        xiaohaBoundDeviceID = prefs.getString("nd_bat_xiaoha_device_id", null),
-        xiaohaScanIntervalSec = prefs.getFloat("nd_bat_xiaoha_interval", 20f).toDouble(),
-        voltagePlatform = BatteryVoltagePlatform.fromRaw(prefs.getString("nd_bat_volt_platform", null)),
-        batteryChemistry = BatteryChemistry.fromRaw(prefs.getString("nd_bat_chemistry", null)),
-        batteryCapacityAh = prefs.getFloat("nd_bat_capacity_ah", 32f).toDouble(),
-        forceVoltageSimulation = prefs.getBoolean("nd_bat_force_volt_sim", false),
-        preferIntegratedSOC = prefs.getBoolean("nd_bat_prefer_integrated_soc", false)
-    ).normalized()
+    private fun loadStoredBatterySettings(): BatterySettingsConfig {
+        val rawCustomV = prefs.getInt("nd_bat_custom_nominal_v", -1)
+        return BatterySettingsConfig(
+            xiaohaEnabled = prefs.getBoolean("nd_bat_xiaoha_enabled", false),
+            xiaohaBoundPrefix = prefs.getString("nd_bat_xiaoha_prefix", null),
+            xiaohaBoundDeviceID = prefs.getString("nd_bat_xiaoha_device_id", null),
+            xiaohaScanIntervalSec = prefs.getFloat("nd_bat_xiaoha_interval", 20f).toDouble(),
+            voltagePlatform = BatteryVoltagePlatform.fromRaw(prefs.getString("nd_bat_volt_platform", null)),
+            customNominalVoltage = if (rawCustomV > 0) rawCustomV else null,
+            batteryChemistry = BatteryChemistry.fromRaw(prefs.getString("nd_bat_chemistry", null)),
+            batteryCapacityAh = prefs.getFloat("nd_bat_capacity_ah", 32f).toDouble(),
+            forceVoltageSimulation = prefs.getBoolean("nd_bat_force_volt_sim", false),
+            preferIntegratedSOC = prefs.getBoolean("nd_bat_prefer_integrated_soc", false)
+        ).normalized()
+    }
 
     private fun observeP2pState() {
         // Bridge P2P StateFlow updates into DashboardUiState on a lightweight collector thread
@@ -3047,12 +3052,52 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             energyTracker.learnedWhPerKm to energyTracker.snapshotModel()
         }
         prefs.edit()
+            .putBoolean("zeeho_range_model_v2_bootstrapped", true)
             .putFloat("zeeho_learned_wh_per_km", resetVal.toFloat())
             .putFloat("zeeho_learned_total_km", 0f)
             .remove("zeeho_range_model_v2")
             .apply()
         _uiState.update { it.copy(learnedWhPerKm = resetVal, rangeModelSnapshot = snap) }
         appendLog("已重置双层自学习续航模型与 20 km 滚动窗口", "SYS")
+    }
+
+    private fun bootstrapRangeModelFromRideHistoryIfNeeded() {
+        if (prefs.getBoolean("zeeho_range_model_v2_bootstrapped", false)) return
+        val hasV2 = !prefs.getString("zeeho_range_model_v2", null).isNullOrBlank()
+        if (hasV2) {
+            prefs.edit().putBoolean("zeeho_range_model_v2_bootstrapped", true).apply()
+            return
+        }
+        val existingRides = rideHistory.reloadSync()
+        val bootstrapped = synchronized(energyTrackerLock) {
+            if (energyTracker.bootstrapFromRideHistory(existingRides)) {
+                energyTracker.markPersisted()
+                Quad4(
+                    energyTracker.learnedWhPerKm,
+                    energyTracker.learnedTotalKm,
+                    energyTracker.exportSerializedState(),
+                    energyTracker.snapshotModel()
+                )
+            } else {
+                null
+            }
+        }
+        if (bootstrapped != null) {
+            val (rate, km, ser, modelSnap) = bootstrapped
+            prefs.edit()
+                .putBoolean("zeeho_range_model_v2_bootstrapped", true)
+                .putFloat("zeeho_learned_wh_per_km", rate.toFloat())
+                .putFloat("zeeho_learned_total_km", km.toFloat())
+                .putString("zeeho_range_model_v2", ser)
+                .apply()
+            _uiState.update { it.copy(learnedWhPerKm = rate, rangeModelSnapshot = modelSnap) }
+            appendLog(
+                "已从 ${existingRides.size} 条历史骑行记录初始化 20 km 续航窗口（${String.format(Locale.US, "%.1f", rate)} Wh/km）",
+                "SYS"
+            )
+        } else {
+            prefs.edit().putBoolean("zeeho_range_model_v2_bootstrapped", true).apply()
+        }
     }
 
     fun dismissLastRideSummary() {
@@ -3093,7 +3138,10 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                 startedAtEpochMs = o.optLong("startedAtEpochMs", 0L),
                 endedAtEpochMs = o.optLong("endedAtEpochMs", 0L),
                 endSocPercent = if (o.has("endSocPercent") && !o.isNull("endSocPercent")) o.optInt("endSocPercent") else null,
-                endRangeKm = if (o.has("endRangeKm") && !o.isNull("endRangeKm")) o.optDouble("endRangeKm") else null
+                endRangeKm = if (o.has("endRangeKm") && !o.isNull("endRangeKm")) o.optDouble("endRangeKm") else null,
+                hardAccelCount = o.optInt("hardAccelCount", 0).coerceAtLeast(0),
+                hardBrakeCount = o.optInt("hardBrakeCount", 0).coerceAtLeast(0),
+                peakAccelG = if (o.has("peakAccelG") && !o.isNull("peakAccelG")) o.optDouble("peakAccelG") else null
             ).takeIf { it.distanceKm >= ZeehoEnergyAndRideTracker.MIN_SUMMARY_DISTANCE_KM }
         }.getOrNull()
     }
@@ -3138,6 +3186,9 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                 put("endedAtEpochMs", summary.endedAtEpochMs)
                 if (summary.endSocPercent != null) put("endSocPercent", summary.endSocPercent)
                 if (summary.endRangeKm != null) put("endRangeKm", summary.endRangeKm)
+                if (summary.hardAccelCount > 0) put("hardAccelCount", summary.hardAccelCount)
+                if (summary.hardBrakeCount > 0) put("hardBrakeCount", summary.hardBrakeCount)
+                if (summary.peakAccelG != null) put("peakAccelG", summary.peakAccelG)
             }.toString()
             prefs.edit().putString("zeeho_last_ride_summary_json", json).apply()
             if (!_uiState.value.isDemoMode) {
@@ -3984,6 +4035,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             .putString("nd_bat_xiaoha_device_id", cfg.xiaohaBoundDeviceID)
             .putFloat("nd_bat_xiaoha_interval", cfg.xiaohaScanIntervalSec.toFloat())
             .putString("nd_bat_volt_platform", cfg.voltagePlatform.rawValue)
+            .putInt("nd_bat_custom_nominal_v", cfg.customNominalVoltage ?: -1)
             .putString("nd_bat_chemistry", cfg.batteryChemistry.rawValue)
             .putFloat("nd_bat_capacity_ah", cfg.batteryCapacityAh.toFloat())
             .putBoolean("nd_bat_force_volt_sim", cfg.forceVoltageSimulation)
@@ -4327,11 +4379,12 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                     tripDurationSec = snap.displayedTripDurationSec,
                     speedKmh = snap.speedKmh,
                     powerWatts = snap.vehiclePowerWatts,
-                    nominalVolts = resolvedBat.nominalVoltage,
+                    nominalVolts = resolvedBat.nominalVoltage ?: state.batterySettings.resolvedNominalVoltageOrNull,
                     packVolts = resolvedBat.voltageVolts,
                     bmsConnected = state.bmsConfig.enabled && smartBMSClient.state.isConnected,
                     bmsTelemetry = smartBMSClient.telemetry,
-                    epochMs = System.currentTimeMillis()
+                    epochMs = System.currentTimeMillis(),
+                    configuredCapacityAh = state.batterySettings.batteryCapacityAh
                 )
                 if (energyTracker.persistenceDirty) {
                     energyTracker.markPersisted()

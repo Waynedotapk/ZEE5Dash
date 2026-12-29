@@ -112,7 +112,10 @@ data class ZeehoRideSummary(
     val startedAtEpochMs: Long = 0L,
     val endedAtEpochMs: Long = 0L,
     val endSocPercent: Int? = null,
-    val endRangeKm: Double? = null
+    val endRangeKm: Double? = null,
+    val hardAccelCount: Int = 0,
+    val hardBrakeCount: Int = 0,
+    val peakAccelG: Double? = null
 ) {
     fun toRecord(endReason: String): ZeehoRideRecord {
         val ts = if (endedAtEpochMs > 0L) endedAtEpochMs else System.currentTimeMillis()
@@ -129,7 +132,10 @@ data class ZeehoRideSummary(
             rideWhPerKm = rideWhPerKm,
             endSocPercent = endSocPercent,
             endRangeKm = endRangeKm,
-            endReason = endReason
+            endReason = endReason,
+            hardAccelCount = hardAccelCount,
+            hardBrakeCount = hardBrakeCount,
+            peakAccelG = peakAccelG
         )
     }
 }
@@ -287,6 +293,15 @@ class ZeehoEnergyAndRideTracker(
     private var lastSocPercent: Int? = null
     private var smoothedRangeKm: Double? = null
 
+    // Controller-speed-derived riding dynamics (100% accurate even when phone is in pocket)
+    private var sessionHardAccelCount: Int = 0
+    private var sessionHardBrakeCount: Int = 0
+    private var sessionPeakAccelG: Double = 0.0
+    private var dynRefUptimeSec: Double = Double.NaN
+    private var dynRefSpeedKmh: Double = 0.0
+    private var lastHardAccelUptimeSec: Double = Double.NEGATIVE_INFINITY
+    private var lastHardBrakeUptimeSec: Double = Double.NEGATIVE_INFINITY
+
     // Micro-segment accumulator for live 0.2 km commits
     private var segKm: Double = 0.0
     private var segWh: Double = 0.0
@@ -323,6 +338,44 @@ class ZeehoEnergyAndRideTracker(
         smoothedRangeKm = null
         resetSegmentBuffer()
         persistenceDirty = true
+    }
+
+    /**
+     * One-time upgrade bootstrap: seeds the recent 20 km rolling window and learned distance counter
+     * from existing archived [ZeehoRideRecord] entries (oldest -> newest), without polluting the
+     * fine-grained 10-band SOC `km/Ah` table (which is reserved for live 0.2 km BMS sampling).
+     */
+    fun bootstrapFromRideHistory(records: List<ZeehoRideRecord>): Boolean {
+        if (rollingWindowKm >= MIN_LEARN_DISTANCE_KM || records.isEmpty()) return false
+        val valid = records
+            .asSequence()
+            .filter { it.distanceKm >= MIN_SUMMARY_DISTANCE_KM && (it.consumedWh > 1.0 || (it.rideWhPerKm != null && it.rideWhPerKm > 1.0)) }
+            .sortedBy { it.endedAtEpochMs }
+            .toList()
+        if (valid.isEmpty()) return false
+
+        var totalHistoricalKm = 0.0
+        for (r in valid) {
+            val km = r.distanceKm.coerceIn(MIN_SUMMARY_DISTANCE_KM, 500.0)
+            val rawWh = if (r.consumedWh > 1.0) r.consumedWh else (r.rideWhPerKm!! * km)
+            val clampedRate = (rawWh / km).coerceIn(MIN_WH_PER_KM, MAX_WH_PER_KM)
+            val sanitizedWh = clampedRate * km
+            val band = r.endSocPercent?.let { socToBand(it.toDouble()) } ?: 5
+
+            // Split long rides into <=0.5 km chunks so recency weighting across the 20 km window stays smooth
+            val chunks = max(1, kotlin.math.ceil(km / 0.5).toInt())
+            val chunkKm = km / chunks
+            val chunkWh = sanitizedWh / chunks
+            repeat(chunks) {
+                appendRollingSegment(band, chunkKm, chunkWh)
+            }
+            totalHistoricalKm += km
+        }
+        if (rollingWindowKm < MIN_LEARN_DISTANCE_KM) return false
+        learnedTotalKm = max(learnedTotalKm, totalHistoricalKm)
+        recomputeLearnedBaseline()
+        persistenceDirty = true
+        return true
     }
 
     fun snapshotModel(): ZeehoRangeModelSnapshot {
@@ -421,22 +474,24 @@ class ZeehoEnergyAndRideTracker(
         packVolts: Double?,
         bmsConnected: Boolean,
         bmsTelemetry: BMSTelemetry,
-        epochMs: Long = 0L
+        epochMs: Long = 0L,
+        configuredCapacityAh: Double? = null
     ): Double? {
         if (isSimulated) return null
 
-        val refVolts = nominalVolts?.takeIf { it in 24..120 }?.toDouble()
-            ?: packVolts?.takeIf { it.isFinite() && it in 20.0..130.0 }
-            ?: bmsTelemetry.packVoltageVolts?.takeIf { it.isFinite() && it in 20.0..130.0 }
+        val refVolts = nominalVolts?.takeIf { it in 24..144 }?.toDouble()
+            ?: packVolts?.takeIf { it.isFinite() && it in 20.0..150.0 }
+            ?: bmsTelemetry.packVoltageVolts?.takeIf { it.isFinite() && it in 20.0..150.0 }
 
-        val livePackVolts = packVolts?.takeIf { it.isFinite() && it in 20.0..140.0 }
-            ?: bmsTelemetry.packVoltageVolts?.takeIf { it.isFinite() && it in 20.0..140.0 }
+        val livePackVolts = packVolts?.takeIf { it.isFinite() && it in 20.0..160.0 }
+            ?: bmsTelemetry.packVoltageVolts?.takeIf { it.isFinite() && it in 20.0..160.0 }
             ?: refVolts
 
+        val fallbackCapAh = configuredCapacityAh?.takeIf { it.isFinite() && it in 5.0..500.0 }
         val designAh = if (bmsConnected) {
-            bmsTelemetry.designCapacityAh?.takeIf { it.isFinite() && it in 1.0..500.0 }
+            bmsTelemetry.designCapacityAh?.takeIf { it.isFinite() && it in 1.0..500.0 } ?: fallbackCapAh
         } else {
-            null
+            fallbackCapAh
         }
 
         val remAh = if (bmsConnected) {
@@ -476,6 +531,13 @@ class ZeehoEnergyAndRideTracker(
             startRemainingWh = rawRemainingWh
             lastRemainingWh = rawRemainingWh
             lastStepUptimeSec = uptimeSec
+            sessionHardAccelCount = 0
+            sessionHardBrakeCount = 0
+            sessionPeakAccelG = 0.0
+            dynRefUptimeSec = uptimeSec
+            dynRefSpeedKmh = max(0.0, speedKmh)
+            lastHardAccelUptimeSec = Double.NEGATIVE_INFINITY
+            lastHardBrakeUptimeSec = Double.NEGATIVE_INFINITY
             resetSegmentBuffer()
             if (remAh != null) {
                 segStartRemAh = remAh
@@ -500,6 +562,39 @@ class ZeehoEnergyAndRideTracker(
             sessionDurationSec = max(sessionDurationSec, max(0.0, tripDurationSec - startDurationSec))
             sessionMaxSpeedKmh = max(sessionMaxSpeedKmh, speedKmh)
             sessionPeakPowerWatts = max(sessionPeakPowerWatts, effectivePower)
+            if (dynRefUptimeSec.isFinite()) {
+                val dynDt = uptimeSec - dynRefUptimeSec
+                if (dynDt in 0.45..1.8) {
+                    val dvMs = (speedKmh - dynRefSpeedKmh) / 3.6
+                    val accelMs2 = dvMs / dynDt
+                    if (accelMs2 in 0.2..11.5) {
+                        val g = accelMs2 / 9.80665
+                        if (g > sessionPeakAccelG && speedKmh >= 6.0) {
+                            sessionPeakAccelG = g
+                        }
+                    }
+                    val powerSupportsAccel = (powerWatts == null && !bmsConnected) || effectivePower >= 1800.0
+                    if (speedKmh >= 8.0 && accelMs2 >= 2.2 && powerSupportsAccel &&
+                        (uptimeSec - lastHardAccelUptimeSec) >= 5.0
+                    ) {
+                        sessionHardAccelCount++
+                        lastHardAccelUptimeSec = uptimeSec
+                    } else if (dynRefSpeedKmh >= 12.0 && accelMs2 <= -3.2 &&
+                        (uptimeSec - lastHardBrakeUptimeSec) >= 4.0
+                    ) {
+                        sessionHardBrakeCount++
+                        lastHardBrakeUptimeSec = uptimeSec
+                    }
+                    dynRefUptimeSec = uptimeSec
+                    dynRefSpeedKmh = max(0.0, speedKmh)
+                } else if (dynDt > 1.8 || dynDt < 0.0) {
+                    dynRefUptimeSec = uptimeSec
+                    dynRefSpeedKmh = max(0.0, speedKmh)
+                }
+            } else {
+                dynRefUptimeSec = uptimeSec
+                dynRefSpeedKmh = max(0.0, speedKmh)
+            }
             if (rawRemainingWh != null) {
                 if (startRemainingWh == null) startRemainingWh = rawRemainingWh
                 lastRemainingWh = rawRemainingWh
@@ -551,6 +646,9 @@ class ZeehoEnergyAndRideTracker(
         val consumedWh = effectiveSessionConsumedWh()
         val endSoc = lastSocPercent
         val endRange = smoothedRangeKm
+        val hardAccels = sessionHardAccelCount
+        val hardBrakes = sessionHardBrakeCount
+        val peakG = sessionPeakAccelG.takeIf { it >= 0.05 }
 
         val dirtyBefore = persistenceDirty
         // Commit any trailing micro-segment >= 0.05 km if the trip itself was meaningful
@@ -598,7 +696,10 @@ class ZeehoEnergyAndRideTracker(
             startedAtEpochMs = startEpoch,
             endedAtEpochMs = endedAtEpochMs,
             endSocPercent = endSoc,
-            endRangeKm = endRange
+            endRangeKm = endRange,
+            hardAccelCount = hardAccels,
+            hardBrakeCount = hardBrakes,
+            peakAccelG = peakG
         )
         return summary to (learnedUpdated || persistenceDirty != dirtyBefore)
     }
@@ -845,6 +946,13 @@ class ZeehoEnergyAndRideTracker(
         netConsumedWh = 0.0
         startRemainingWh = null
         lastRemainingWh = null
+        sessionHardAccelCount = 0
+        sessionHardBrakeCount = 0
+        sessionPeakAccelG = 0.0
+        dynRefUptimeSec = Double.NaN
+        dynRefSpeedKmh = 0.0
+        lastHardAccelUptimeSec = Double.NEGATIVE_INFINITY
+        lastHardBrakeUptimeSec = Double.NEGATIVE_INFINITY
         resetSegmentBuffer()
     }
 

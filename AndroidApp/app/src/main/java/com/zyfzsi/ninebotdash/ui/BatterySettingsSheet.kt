@@ -85,6 +85,9 @@ fun BatterySettingsSheet(
 ) {
     val cfg = state.batterySettings
     val bmsCfg = state.bmsConfig
+    var voltDraft by remember(cfg.customNominalVoltage, cfg.voltagePlatform) {
+        mutableStateOf(cfg.resolvedNominalVoltageOrNull?.toString() ?: "")
+    }
     var capDraft by remember(cfg.batteryCapacityAh) {
         val rounded = cfg.batteryCapacityAh.roundToInt().toDouble()
         mutableStateOf(
@@ -529,28 +532,57 @@ fun BatterySettingsSheet(
 
             // No-metering-module voltage + Ah simulated SOC section
             DashCard {
-                Text("无原厂电量显示：实时电压估算电量", color = DashColors.Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("实时电压估算与电池参数", color = DashColors.Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "车辆无原厂电量显示（始终为 0%）时，自动读取实车电压并在仪表显示；自动识别 48V / 60V / 72V 平台（亦可手动指定），结合电池容量智能估算平滑电量。若在上方 BMS 中开启「用 App 能量积分估算电量」，也会使用这里的平台、类型与容量参数。",
+                    "填写的电压平台与容量除用于无原厂电量时的电压估算与 BMS 能量积分外，还会同步用于双层续航模型容量兜底、氮气功率基准与模拟骑行预览。",
                     color = DashColors.TextSecondary,
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp
                 )
                 Spacer(Modifier.height(10.dp))
 
-                Text("电压平台", color = Color.White, fontSize = 12.5.sp)
-                Spacer(Modifier.height(4.dp))
-                BatteryChipRow(
-                    options = listOf(
-                        BatteryVoltagePlatform.AUTO_48_OR_72 to "自动",
-                        BatteryVoltagePlatform.V48 to "48V",
-                        BatteryVoltagePlatform.V60 to "60V",
-                        BatteryVoltagePlatform.V72 to "72V"
-                    ),
-                    selected = cfg.voltagePlatform,
-                    onSelect = { onUpdateSettings(cfg.copy(voltagePlatform = it), true) }
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = voltDraft,
+                        onValueChange = { voltDraft = it.filter { ch -> ch.isDigit() }.take(3) },
+                        label = { Text("电压平台 (V，留空自动识别)") },
+                        placeholder = { Text("如 72 / 84 / 96", color = DashColors.TextTertiary) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            val parsed = voltDraft.trim().toIntOrNull()?.coerceIn(24, 144)
+                            if (parsed != null) {
+                                voltDraft = parsed.toString()
+                                val mappedPlatform = when (parsed) {
+                                    48 -> BatteryVoltagePlatform.V48
+                                    60 -> BatteryVoltagePlatform.V60
+                                    72 -> BatteryVoltagePlatform.V72
+                                    else -> BatteryVoltagePlatform.AUTO_48_OR_72
+                                }
+                                onUpdateSettings(
+                                    cfg.copy(voltagePlatform = mappedPlatform, customNominalVoltage = parsed),
+                                    true
+                                )
+                            } else {
+                                voltDraft = ""
+                                onUpdateSettings(
+                                    cfg.copy(
+                                        voltagePlatform = BatteryVoltagePlatform.AUTO_48_OR_72,
+                                        customNominalVoltage = null
+                                    ),
+                                    true
+                                )
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = DashColors.Cyan, contentColor = Color.Black)
+                    ) {
+                        Text("应用", fontWeight = FontWeight.Bold)
+                    }
+                }
 
                 Spacer(Modifier.height(10.dp))
                 Text("电池化学曲线", color = Color.White, fontSize = 12.5.sp)
@@ -586,15 +618,6 @@ fun BatterySettingsSheet(
                         Text("应用", fontWeight = FontWeight.Bold)
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                BatteryChipRow(
-                    options = listOf(20.0 to "20Ah", 24.0 to "24Ah", 32.0 to "32Ah", 45.0 to "45Ah", 50.0 to "50Ah", 60.0 to "60Ah", 100.0 to "100Ah"),
-                    selected = cfg.batteryCapacityAh,
-                    onSelect = { ah ->
-                        capDraft = ah.toInt().toString()
-                        onUpdateSettings(cfg.copy(batteryCapacityAh = ah), false)
-                    }
-                )
 
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

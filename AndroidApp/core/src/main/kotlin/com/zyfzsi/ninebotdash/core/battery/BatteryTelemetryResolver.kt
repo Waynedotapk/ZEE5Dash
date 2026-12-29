@@ -118,13 +118,14 @@ class BatteryTelemetryResolver(
             } else {
                 freshBms.socPercent?.coerceIn(0, 100)
             }
-            val nominal = if (integratedEstimate != null) {
-                integratedEstimate.nominalVoltage
-            } else {
-                resolvedVoltage?.let {
-                    VoltageBatteryEstimator.detectNominalVoltage(it, config.batteryChemistry)
-                } ?: voltageEstimate?.nominalVoltage
-            }
+            val nominal = config.resolvedNominalVoltageOrNull
+                ?: if (integratedEstimate != null) {
+                    integratedEstimate.nominalVoltage
+                } else {
+                    resolvedVoltage?.let {
+                        VoltageBatteryEstimator.detectNominalVoltage(it, config.batteryChemistry)
+                    } ?: voltageEstimate?.nominalVoltage
+                }
             return ResolvedBatteryState(
                 percent = resolvedPercent,
                 voltageVolts = resolvedVoltage,

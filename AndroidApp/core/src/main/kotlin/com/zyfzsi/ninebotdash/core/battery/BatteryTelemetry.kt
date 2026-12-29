@@ -53,15 +53,31 @@ data class BatterySettingsConfig(
     val xiaohaBoundDeviceID: String? = null,
     val xiaohaScanIntervalSec: Double = 20.0,
     val voltagePlatform: BatteryVoltagePlatform = BatteryVoltagePlatform.AUTO_48_OR_72,
+    val customNominalVoltage: Int? = null,
     val batteryChemistry: BatteryChemistry = BatteryChemistry.TERNARY_LITHIUM,
     val batteryCapacityAh: Double = 32.0,
     val forceVoltageSimulation: Boolean = false,
     val preferIntegratedSOC: Boolean = false
 ) {
+    val resolvedNominalVoltageOrNull: Int?
+        get() = customNominalVoltage?.coerceIn(24, 144) ?: voltagePlatform.fixedNominalVoltage
+
+    val packSpecLabel: String
+        get() {
+            val ahText = if (kotlin.math.abs(batteryCapacityAh - kotlin.math.round(batteryCapacityAh)) < 0.05) {
+                batteryCapacityAh.toInt().toString()
+            } else {
+                String.format(Locale.US, "%.1f", batteryCapacityAh)
+            }
+            val nom = resolvedNominalVoltageOrNull
+            return if (nom != null) "${nom}V ${ahText}Ah" else "${ahText}Ah"
+        }
+
     fun normalized(): BatterySettingsConfig = copy(
         xiaohaBoundPrefix = xiaohaBoundPrefix?.trim()?.uppercase()?.takeIf { it.isNotEmpty() },
         xiaohaBoundDeviceID = xiaohaBoundDeviceID?.trim()?.takeIf { it.isNotEmpty() },
         xiaohaScanIntervalSec = xiaohaScanIntervalSec.coerceIn(15.0, 60.0),
+        customNominalVoltage = customNominalVoltage?.coerceIn(24, 144),
         batteryCapacityAh = batteryCapacityAh.coerceIn(5.0, 300.0)
     )
 

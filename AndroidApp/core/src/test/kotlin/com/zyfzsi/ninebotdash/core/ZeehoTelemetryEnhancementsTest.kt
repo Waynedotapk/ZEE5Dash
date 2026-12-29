@@ -3,6 +3,9 @@
 
 package com.zyfzsi.ninebotdash.core
 
+import com.zyfzsi.ninebotdash.core.battery.BatteryChemistry
+import com.zyfzsi.ninebotdash.core.battery.BatterySettingsConfig
+import com.zyfzsi.ninebotdash.core.battery.VoltageBatteryEstimator
 import com.zyfzsi.ninebotdash.core.ble.VehicleBLETelemetry
 import com.zyfzsi.ninebotdash.core.bms.BMSTelemetry
 import com.zyfzsi.ninebotdash.core.controller.ExternalControllerTelemetry
@@ -12,7 +15,9 @@ import com.zyfzsi.ninebotdash.core.telemetry.VehicleGearSource
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoEnergyAndRideTracker
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoPowertrainAlertConfig
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoPowertrainAlertEvaluator
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideCommentTone
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideEndDetector
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideGrader
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideRecord
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideRecordCodec
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideStats
@@ -239,6 +244,46 @@ class ZeehoTelemetryEnhancementsTest {
     }
 
     @Test
+    fun bootstrapFromRideHistorySeeds20KmRollingWindowWithoutPollutingSocBands() {
+        val tracker = ZeehoEnergyAndRideTracker()
+        val older = ZeehoRideRecord(
+            id = 1_730_000_000_000L,
+            startedAtEpochMs = 1_729_999_000_000L,
+            endedAtEpochMs = 1_730_000_000_000L,
+            distanceKm = 18.0,
+            durationSec = 1800.0,
+            avgSpeedKmh = 36.0,
+            maxSpeedKmh = 58.0,
+            peakPowerWatts = 3200.0,
+            consumedWh = 18.0 * 24.0,
+            rideWhPerKm = 24.0,
+            endSocPercent = 82,
+            endRangeKm = 180.0,
+            endReason = "锁车归档"
+        )
+        val newer = older.copy(
+            id = 1_730_000_500_000L,
+            endedAtEpochMs = 1_730_000_500_000L,
+            distanceKm = 12.0,
+            consumedWh = 12.0 * 36.0,
+            rideWhPerKm = 36.0,
+            endSocPercent = 74
+        )
+
+        // Pass newest-first (as stored by RideHistoryRepository); bootstrap sorts chronologically
+        assertTrue(tracker.bootstrapFromRideHistory(listOf(newer, older)))
+        val snap = tracker.snapshotModel()
+        assertEquals(20.0, snap.recentWindowKm, 0.2)
+        assertEquals(30.0, snap.totalLearnedKm, 0.1)
+        assertEquals(0, snap.coveredBandCount) // SOC bands remain untouched for fine-grained BMS Ah sampling
+        // Window contains newest 12 km @ 36 Wh/km + older 8 km @ 24 Wh/km -> recency-weighted rate > 31 Wh/km
+        assertTrue(snap.recentWhPerKm > 31.0 && snap.recentWhPerKm < 36.0)
+
+        // Idempotent: second bootstrap call must not duplicate or overwrite
+        assertFalse(tracker.bootstrapFromRideHistory(listOf(newer, older)))
+    }
+
+    @Test
     fun powertrainAlertEvaluatorRespectsCustomAndNullableThresholds() {
         // Default config has all null thresholds -> completely silent without forced recommended defaults
         val blankCfg = ZeehoPowertrainAlertConfig(enabled = true)
@@ -332,5 +377,58 @@ class ZeehoTelemetryEnhancementsTest {
         // Fallback stationary archive when head-unit BLE was never observed
         assertNull(det.evaluate(nowMs = 100_000L, hasEligibleActiveRide = true, isStreaming = false, speedKmh = 0.0, headUnitBleLastSeenMs = 0L))
         assertEquals("驻车归档", det.evaluate(nowMs = 281_000L, hasEligibleActiveRide = true, isStreaming = false, speedKmh = 0.0, headUnitBleLastSeenMs = 0L))
+    }
+
+    @Test
+    fun rideGraderHardAccelBrakeAndCustomBatteryVoltageWorkEndToEnd() {
+        // 1. Custom 84V / 96V nominal voltage & packSpecLabel
+        val cfg84 = BatterySettingsConfig(
+            customNominalVoltage = 84,
+            batteryChemistry = BatteryChemistry.TERNARY_LITHIUM,
+            batteryCapacityAh = 100.0
+        ).normalized()
+        assertEquals(84, cfg84.resolvedNominalVoltageOrNull)
+        assertEquals("84V 100Ah", cfg84.packSpecLabel)
+        val est84 = VoltageBatteryEstimator().update(92.0, 0.0, cfg84, uptimeSec = 10.0)
+        assertEquals(84, est84.nominalVoltage)
+        assertTrue(est84.percent in 70..100)
+
+        // 2. Hard accel + hard brake detection from controller speed & power
+        val tracker = ZeehoEnergyAndRideTracker()
+        val bms = BMSTelemetry(socPercent = 85, packVoltageVolts = 79.0, remainingCapacityAh = 85.0)
+        tracker.step(10.0, false, 0.0, 0.0, 10.0, 500.0, 72, 79.0, true, bms, configuredCapacityAh = 100.0)
+        // Burst +18 km/h in 1.0 s -> +5.0 m/s^2 (~0.51G) @ 4500 W -> 1 hard accel
+        tracker.step(11.0, false, 0.25, 1.0, 28.0, 4500.0, 72, 78.2, true, bms, configuredCapacityAh = 100.0)
+        // Cruise
+        tracker.step(16.0, false, 0.60, 6.0, 48.0, 1800.0, 72, 78.5, true, bms, configuredCapacityAh = 100.0)
+        // Hard brake -20 km/h in 1.0 s -> -5.55 m/s^2 -> 1 hard brake
+        tracker.step(17.0, false, 0.65, 7.0, 28.0, -700.0, 72, 79.2, true, bms, configuredCapacityAh = 100.0)
+        val (summary, _) = tracker.finishRideSession("22:30 锁车归档", endedAtEpochMs = 1_730_000_000_000L)
+        assertNotNull(summary)
+        assertEquals(1, summary!!.hardAccelCount)
+        assertEquals(1, summary.hardBrakeCount)
+        assertNotNull(summary.peakAccelG)
+        assertTrue(summary.peakAccelG!! > 0.35)
+
+        // Round-trip encode/decode preserves hardAccel/hardBrake/peakAccelG
+        val rec = summary.toRecord("锁车归档")
+        val decoded = ZeehoRideRecordCodec.decodeOrNull(ZeehoRideRecordCodec.encode(rec))
+        assertEquals(rec, decoded)
+
+        // 3. Dual-tone emotional ride grader supports both KNIGHT and HUMOR with packSpecLabel
+        val ecoGrade = ZeehoRideGrader.evaluate(
+            distanceKm = 14.0,
+            maxSpeedKmh = 48.0,
+            peakPowerWatts = 2100.0,
+            rideWhPerKm = 21.0,
+            baselineWhPerKm = 28.0,
+            hardAccelCount = 0,
+            hardBrakeCount = 0,
+            packSpecLabel = "72V 100Ah"
+        )
+        assertTrue(ecoGrade.score in 90..99)
+        assertEquals("黄金右手", ecoGrade.titleFor(ZeehoRideCommentTone.KNIGHT))
+        assertEquals("移动省电奇迹", ecoGrade.titleFor(ZeehoRideCommentTone.HUMOR))
+        assertTrue(ecoGrade.commentFor(ZeehoRideCommentTone.HUMOR).contains("72V 100Ah"))
     }
 }

@@ -317,6 +317,7 @@ fun MainScreen(
                     LastRideSummaryCard(
                         summary = pinnedRide,
                         totalHistoryCount = rideRecords.size,
+                        packSpecLabel = state.batterySettings.packSpecLabel,
                         onOpenHistory = { showRideHistory = true },
                         onDismiss = { runtime.dismissLastRideSummary() }
                     )
@@ -610,6 +611,7 @@ fun MainScreen(
         RideHistorySheet(
             records = rideRecords,
             learnedWhPerKm = state.learnedWhPerKm,
+            packSpecLabel = state.batterySettings.packSpecLabel,
             onDeleteRecord = { runtime.rideHistory.delete(it) },
             onClearAll = { runtime.rideHistory.clearAll() },
             onDismiss = { showRideHistory = false }
@@ -2309,9 +2311,13 @@ private fun WelcomeNoticeDialog(
 private fun LastRideSummaryCard(
     summary: ZeehoRideSummary,
     totalHistoryCount: Int,
+    packSpecLabel: String,
     onOpenHistory: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val grade = remember(summary, packSpecLabel) {
+        com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideGrader.evaluate(summary, packSpecLabel = packSpecLabel)
+    }
     GroupCard {
         Column(
             modifier = Modifier
@@ -2388,6 +2394,8 @@ private fun LastRideSummaryCard(
                 }
             }
 
+            RideGradeBanner(grade = grade)
+
             if (summary.endSocPercent != null || summary.endRangeKm != null) {
                 Row(
                     modifier = Modifier
@@ -2459,6 +2467,30 @@ private fun LastRideSummaryCard(
                     accent = DashColors.Green,
                     modifier = Modifier.weight(1f)
                 )
+            }
+            if (summary.hardAccelCount > 0 || summary.hardBrakeCount > 0 || summary.peakAccelG != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val accelText = if (summary.peakAccelG != null) {
+                        "${summary.hardAccelCount} 次 · ${String.format(Locale.US, "%.2fG", summary.peakAccelG)}"
+                    } else {
+                        "${summary.hardAccelCount} 次"
+                    }
+                    RideSummaryStatCell(
+                        label = "急加速 / 推背",
+                        value = accelText,
+                        accent = DashColors.Purple,
+                        modifier = Modifier.weight(1f)
+                    )
+                    RideSummaryStatCell(
+                        label = "急刹",
+                        value = "${summary.hardBrakeCount} 次",
+                        accent = if (summary.hardBrakeCount >= 3) DashColors.Red else DashColors.Green,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
             val rideRateText = summary.rideWhPerKm?.let { String.format(Locale.US, "%.1f Wh/km", it) } ?: "--"

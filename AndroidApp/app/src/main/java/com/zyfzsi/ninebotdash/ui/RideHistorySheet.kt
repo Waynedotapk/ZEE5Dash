@@ -30,6 +30,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySnapshot
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideCommentTone
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideGrade
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideGradeAccent
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideGrader
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideRecord
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideStats
 import java.text.SimpleDateFormat
@@ -42,6 +46,7 @@ import kotlin.math.max
 fun RideHistorySheet(
     records: List<ZeehoRideRecord>,
     learnedWhPerKm: Double,
+    packSpecLabel: String = "",
     onDeleteRecord: (Long) -> Unit,
     onClearAll: () -> Unit,
     onDismiss: () -> Unit
@@ -156,6 +161,8 @@ fun RideHistorySheet(
                     item(key = "pinned_${pinned.id}") {
                         PinnedLatestRideCard(
                             record = pinned,
+                            baselineWhPerKm = learnedWhPerKm,
+                            packSpecLabel = packSpecLabel,
                             onDelete = { pendingDeleteId = pinned.id }
                         )
                     }
@@ -184,6 +191,8 @@ fun RideHistorySheet(
                         items(items = historyItems, key = { it.id }) { rec ->
                             HistoryRideRowCard(
                                 record = rec,
+                                baselineWhPerKm = learnedWhPerKm,
+                                packSpecLabel = packSpecLabel,
                                 expanded = expandedId == rec.id,
                                 onToggleExpand = {
                                     expandedId = if (expandedId == rec.id) null else rec.id
@@ -246,11 +255,125 @@ fun RideHistorySheet(
     }
 }
 
+private fun gradeAccentColor(accent: ZeehoRideGradeAccent): Color = when (accent) {
+    ZeehoRideGradeAccent.CYAN -> DashColors.Cyan
+    ZeehoRideGradeAccent.PURPLE -> DashColors.Purple
+    ZeehoRideGradeAccent.GREEN -> DashColors.Green
+    ZeehoRideGradeAccent.SLATE -> DashColors.TextSecondary
+}
+
+@Composable
+internal fun RideGradeBanner(
+    grade: ZeehoRideGrade,
+    modifier: Modifier = Modifier
+) {
+    var tone by remember(grade) { mutableStateOf(grade.defaultTone) }
+    val accent = gradeAccentColor(grade.accent)
+    Surface(
+        color = accent.copy(alpha = 0.11f),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.38f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable {
+                tone = if (tone == ZeehoRideCommentTone.KNIGHT) {
+                    ZeehoRideCommentTone.HUMOR
+                } else {
+                    ZeehoRideCommentTone.KNIGHT
+                }
+            }
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(accent),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        grade.grade,
+                        color = Color(0xFF070A0F),
+                        fontWeight = FontWeight.Black,
+                        fontSize = 15.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                    Text(
+                        "${grade.score}分",
+                        color = Color(0xFF070A0F).copy(alpha = 0.88f),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 9.5.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            grade.titleFor(tone),
+                            color = DashColors.TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.5.sp
+                        )
+                        Surface(
+                            color = Color.White.copy(alpha = 0.08f),
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Text(
+                                grade.subTag,
+                                color = accent,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        "爆发 ${grade.perfScore} · 控电 ${grade.effScore} · 从容 ${grade.smoothScore}",
+                        color = DashColors.TextSecondary,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                Text(
+                    if (tone == ZeehoRideCommentTone.KNIGHT) "切整活" else "切热血",
+                    color = accent.copy(alpha = 0.85f),
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Text(
+                "“${grade.commentFor(tone)}”",
+                color = DashColors.TextPrimary.copy(alpha = 0.92f),
+                fontSize = 12.5.sp,
+                lineHeight = 18.sp
+            )
+        }
+    }
+}
+
 @Composable
 private fun PinnedLatestRideCard(
     record: ZeehoRideRecord,
+    baselineWhPerKm: Double,
+    packSpecLabel: String,
     onDelete: () -> Unit
 ) {
+    val rideGrade = remember(record, baselineWhPerKm, packSpecLabel) {
+        ZeehoRideGrader.evaluate(record, baselineWhPerKm = baselineWhPerKm, packSpecLabel = packSpecLabel)
+    }
     Surface(
         color = DashColors.CardSurface,
         shape = RoundedCornerShape(14.dp),
@@ -306,6 +429,8 @@ private fun PinnedLatestRideCard(
                 }
             }
 
+            RideGradeBanner(grade = rideGrade)
+
             // Prominent End SOC & Estimated Remaining Range (pinned latest ride only)
             if (record.endSocPercent != null || record.endRangeKm != null) {
                 Row(
@@ -359,6 +484,25 @@ private fun PinnedLatestRideCard(
                 RideMetricTile("峰值功率", TelemetrySnapshot.formatPower(record.peakPowerWatts, compact = true), DashColors.Amber, Modifier.weight(1f))
                 val rateText = record.rideWhPerKm?.let { String.format(Locale.US, "%.1f Wh/km", it) } ?: "--"
                 RideMetricTile("电耗", rateText, DashColors.Green, Modifier.weight(1f))
+            }
+            if (record.hardAccelCount > 0 || record.hardBrakeCount > 0 || record.peakAccelG != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val accelVal = if (record.peakAccelG != null) {
+                        "${record.hardAccelCount} 次 · ${String.format(Locale.US, "%.2fG", record.peakAccelG)}"
+                    } else {
+                        "${record.hardAccelCount} 次"
+                    }
+                    RideMetricTile("急加速 / 推背", accelVal, DashColors.Purple, Modifier.weight(1f))
+                    RideMetricTile(
+                        "急刹",
+                        "${record.hardBrakeCount} 次",
+                        if (record.hardBrakeCount >= 3) DashColors.Red else DashColors.Green,
+                        Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -421,10 +565,16 @@ private fun CumulativeTotalsCard(
 @Composable
 private fun HistoryRideRowCard(
     record: ZeehoRideRecord,
+    baselineWhPerKm: Double,
+    packSpecLabel: String,
     expanded: Boolean,
     onToggleExpand: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val grade = remember(record, baselineWhPerKm, packSpecLabel) {
+        ZeehoRideGrader.evaluate(record, baselineWhPerKm = baselineWhPerKm, packSpecLabel = packSpecLabel)
+    }
+    val accent = gradeAccentColor(grade.accent)
     Surface(
         color = DashColors.CardSurface,
         shape = DashShapes.Small,
@@ -441,14 +591,38 @@ private fun HistoryRideRowCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        formatRideDateTime(record.endedAtEpochMs),
-                        color = DashColors.TextPrimary,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFamily = FontFamily.Monospace
-                    )
-                    Spacer(Modifier.height(3.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Surface(
+                            color = accent.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(1.dp, accent.copy(alpha = 0.42f))
+                        ) {
+                            Text(
+                                "${grade.grade} ${grade.score}",
+                                color = accent,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                            )
+                        }
+                        Text(
+                            grade.titleFor(grade.defaultTone),
+                            color = DashColors.TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            formatRideDateTime(record.endedAtEpochMs),
+                            color = DashColors.TextTertiary,
+                            fontSize = 11.5.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
                     val whRate = record.rideWhPerKm?.let { String.format(Locale.US, "%.1f Wh/km", it) } ?: "--"
                     Text(
                         "${String.format(Locale.US, "%.1f km", record.distanceKm)}  ·  ${formatRideDuration(record.durationSec)}  ·  均速 ${String.format(Locale.US, "%.1f", record.avgSpeedKmh)}  ·  $whRate",
@@ -466,7 +640,11 @@ private fun HistoryRideRowCard(
             }
 
             AnimatedVisibility(visible = expanded) {
-                Column(modifier = Modifier.padding(top = 10.dp)) {
+                Column(
+                    modifier = Modifier.padding(top = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    RideGradeBanner(grade = grade)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -475,10 +653,27 @@ private fun HistoryRideRowCard(
                         RideMetricTile("峰值功率", TelemetrySnapshot.formatPower(record.peakPowerWatts, compact = true), DashColors.Amber, Modifier.weight(1f))
                         RideMetricTile("消耗能量", String.format(Locale.US, "%.0f Wh", record.consumedWh), DashColors.Green, Modifier.weight(1f))
                     }
+                    if (record.hardAccelCount > 0 || record.hardBrakeCount > 0 || record.peakAccelG != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val accelVal = if (record.peakAccelG != null) {
+                                "${record.hardAccelCount} 次 · ${String.format(Locale.US, "%.2fG", record.peakAccelG)}"
+                            } else {
+                                "${record.hardAccelCount} 次"
+                            }
+                            RideMetricTile("急加速 / 推背", accelVal, DashColors.Purple, Modifier.weight(1f))
+                            RideMetricTile(
+                                "急刹",
+                                "${record.hardBrakeCount} 次",
+                                if (record.hardBrakeCount >= 3) DashColors.Red else DashColors.Green,
+                                Modifier.weight(1f)
+                            )
+                        }
+                    }
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {

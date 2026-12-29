@@ -30,6 +30,7 @@ class VoltageBatteryEstimator {
     private var restSinceUptime: Double? = null
     private var lastChemistry: BatteryChemistry? = null
     private var lastPlatform: BatteryVoltagePlatform? = null
+    private var lastCustomNominalVoltage: Int? = null
 
     val detectedNominalVoltage: Int? get() = lockedAutoNominalVoltage
 
@@ -47,13 +48,17 @@ class VoltageBatteryEstimator {
         config: BatterySettingsConfig,
         uptimeSec: Double
     ): Estimate {
-        if (lastPlatform != config.voltagePlatform || lastChemistry != config.batteryChemistry) {
+        if (lastPlatform != config.voltagePlatform ||
+            lastCustomNominalVoltage != config.customNominalVoltage ||
+            lastChemistry != config.batteryChemistry
+        ) {
             reset()
             lastPlatform = config.voltagePlatform
+            lastCustomNominalVoltage = config.customNominalVoltage
             lastChemistry = config.batteryChemistry
         }
 
-        val clampedV = voltageVolts.coerceIn(20.0, 120.0)
+        val clampedV = voltageVolts.coerceIn(20.0, 160.0)
         val dt = if (lastUpdateUptime > 0.0) (uptimeSec - lastUpdateUptime).coerceIn(0.0, 2.5) else 0.0
         lastUpdateUptime = uptimeSec
 
@@ -66,7 +71,7 @@ class VoltageBatteryEstimator {
         }
         val restDuration = restSinceUptime?.let { uptimeSec - it } ?: 0.0
 
-        val nominal = resolveNominalVoltage(clampedV, config.voltagePlatform, config.batteryChemistry, isLowLoad)
+        val nominal = resolveNominalVoltage(clampedV, config, isLowLoad)
 
         val prevV = filteredVoltage
         val filtV = if (prevV != null && dt > 0.0) {
@@ -134,14 +139,14 @@ class VoltageBatteryEstimator {
 
     private fun resolveNominalVoltage(
         voltage: Double,
-        platform: BatteryVoltagePlatform,
-        chemistry: BatteryChemistry,
+        config: BatterySettingsConfig,
         isLowLoad: Boolean
     ): Int {
-        platform.fixedNominalVoltage?.let { fixed ->
+        config.resolvedNominalVoltageOrNull?.let { fixed ->
             lockedAutoNominalVoltage = fixed
             return fixed
         }
+        val chemistry = config.batteryChemistry
         val (lowCut, highCut) = autoThresholds(chemistry)
         val locked = lockedAutoNominalVoltage
         if (locked != null) {
@@ -219,17 +224,20 @@ class VoltageBatteryEstimator {
                 BatteryChemistry.TERNARY_LITHIUM -> when {
                     nominalVoltage <= 52 -> 0.095
                     nominalVoltage <= 64 -> 0.120
-                    else -> 0.145
+                    nominalVoltage <= 76 -> 0.145
+                    else -> 0.145 * (nominalVoltage / 72.0)
                 }
                 BatteryChemistry.LFP -> when {
                     nominalVoltage <= 52 -> 0.085
                     nominalVoltage <= 64 -> 0.105
-                    else -> 0.130
+                    nominalVoltage <= 76 -> 0.130
+                    else -> 0.130 * (nominalVoltage / 72.0)
                 }
                 BatteryChemistry.LEAD_ACID -> when {
                     nominalVoltage <= 52 -> 0.180
                     nominalVoltage <= 64 -> 0.225
-                    else -> 0.270
+                    nominalVoltage <= 76 -> 0.270
+                    else -> 0.270 * (nominalVoltage / 72.0)
                 }
             }
             return baseAt24Ah * (24.0 / max(10.0, capacityAh))
@@ -238,28 +246,31 @@ class VoltageBatteryEstimator {
         private fun voltageBreakpoints(nominalVoltage: Int, chemistry: BatteryChemistry): DoubleArray {
             return when (chemistry) {
                 BatteryChemistry.TERNARY_LITHIUM -> {
-                    val cells = when {
-                        nominalVoltage <= 52 -> 13.0
-                        nominalVoltage <= 64 -> 16.0
-                        else -> 20.0
+                    val cells = when (nominalVoltage) {
+                        in 44..52 -> 13.0
+                        in 56..64 -> 16.0
+                        in 68..76 -> 20.0
+                        else -> max(7.0, (nominalVoltage / 3.65).roundToInt().toDouble())
                     }
                     doubleArrayOf(3.20, 3.48, 3.58, 3.63, 3.67, 3.72, 3.78, 3.86, 3.95, 4.06, 4.20)
                         .map { it * cells }.toDoubleArray()
                 }
                 BatteryChemistry.LFP -> {
-                    val cells = when {
-                        nominalVoltage <= 52 -> 16.0
-                        nominalVoltage <= 64 -> 20.0
-                        else -> 24.0
+                    val cells = when (nominalVoltage) {
+                        in 44..52 -> 16.0
+                        in 56..64 -> 20.0
+                        in 68..76 -> 24.0
+                        else -> max(8.0, (nominalVoltage / 3.20).roundToInt().toDouble())
                     }
                     doubleArrayOf(2.85, 3.12, 3.20, 3.23, 3.25, 3.27, 3.29, 3.31, 3.33, 3.36, 3.50)
                         .map { it * cells }.toDoubleArray()
                 }
                 BatteryChemistry.LEAD_ACID -> {
-                    val blocks = when {
-                        nominalVoltage <= 52 -> 4.0
-                        nominalVoltage <= 64 -> 5.0
-                        else -> 6.0
+                    val blocks = when (nominalVoltage) {
+                        in 44..52 -> 4.0
+                        in 56..64 -> 5.0
+                        in 68..76 -> 6.0
+                        else -> max(2.0, (nominalVoltage / 12.0).roundToInt().toDouble())
                     }
                     doubleArrayOf(10.50, 11.40, 11.75, 11.98, 12.16, 12.32, 12.48, 12.64, 12.80, 12.98, 13.20)
                         .map { it * blocks }.toDoubleArray()
