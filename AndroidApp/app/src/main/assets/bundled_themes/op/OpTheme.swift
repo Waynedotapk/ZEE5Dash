@@ -341,14 +341,14 @@ private func opBiBarSkew(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Doub
 // ===========================================================================
 
 private func opC1(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(40, 40, 38) }
-    if (mode == 0 || mode == 5) { return rgba(255, 59, 31) }
-    if mode == -1 { return rgba(255, 150, 40) }
-    if mode == 1 { return rgba(80, 80, 74) }
-    if mode == 2 { return rgba(255, 120, 40) }
-    if mode == 3 { return rgba(255, 59, 31) }
-    if mode == 4 { return rgba(24, 24, 22) }
-    return rgba(255, 59, 31)
+    if mode == -2 { return rgba(54, 58, 66) }       // P / PARK: graphite slate
+    if (mode == 0 || mode == 5) { return rgba(38, 122, 198) } // H / HOLD: glacier blue
+    if mode == -1 { return rgba(214, 124, 34) }     // R / REVERSE: copper amber
+    if mode == 1 { return rgba(92, 94, 88) }        // ASSIST: warm stone
+    if mode == 2 { return rgba(18, 138, 114) }      // ECO: bauhaus jade teal
+    if mode == 3 { return rgba(24, 82, 214) }       // STREET: Yves Klein cobalt blue
+    if mode == 4 { return rgba(18, 20, 22) }        // SPORT: deep obsidian ink
+    return rgba(24, 82, 214)
 }
 
 private func opC2(_ mode: Int) -> DashColor {
@@ -358,7 +358,7 @@ private func opC2(_ mode: Int) -> DashColor {
     if mode == 1 { return rgba(12, 12, 12) }
     if mode == 2 { return rgba(12, 12, 12) }
     if mode == 3 { return rgba(12, 12, 12) }
-    if mode == 4 { return rgba(255, 59, 31) }
+    if mode == 4 { return rgba(24, 82, 214) }
     return rgba(12, 12, 12)
 }
 
@@ -706,7 +706,7 @@ private func opLeft(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnaps
         }
         i = i + 1
     }
-    canvas.drawText(text: "OPTICAL ART · 53 KM/H", x: xL, y: 444.0, size: 10.5, weight: DashFontWeight.bold, color: rgba(85.0, 85.0, 78.0, alpha), align: DashTextAlign.left, kern: 3.2)
+    canvas.drawText(text: "OPTICAL ART · \(dashboardSpeedText(s)) KM/H", x: xL, y: 444.0, size: 10.5, weight: DashFontWeight.bold, color: rgba(85.0, 85.0, 78.0, alpha), align: DashTextAlign.left, kern: 3.2)
 }
 
 private func opLineRow(canvas: DashCanvas, _ xl: Double, _ xr: Double, _ y: Double, _ label: String, _ value: String, _ labCol: DashColor, _ valCol: DashColor, _ alpha: Double) {
@@ -725,7 +725,7 @@ private func opLyric(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnap
 // ---------- SPORT 过场（1.2s）：波纹加速 → 中央圆盘放大 + ZEEHO SPORT → 圆盘吞没画面 ----------
 private func opCinema(canvas: DashCanvas, _ el: Double) {
     let ivory = rgba(243.0, 239.0, 227.0)
-    let red = rgba(255.0, 59.0, 31.0)
+    let cobalt = rgba(24.0, 82.0, 214.0)
     let ink = rgba(12.0, 12.0, 12.0)
     let a = smoothstep(dClamp(el / 0.1, 0.0, 1.0))
     canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0), color: rgba(243.0, 239.0, 227.0, a))
@@ -736,7 +736,7 @@ private func opCinema(canvas: DashCanvas, _ el: Double) {
     let pOut = smoothstep(dClamp((el - 1.0) / 0.2, 0.0, 1.0))
     let rr = 236.0 * p1 + 900.0 * pOut * pOut
     canvas.fillCircle(cx: 512.0 + 8.0, cy: 240.0 + 10.0, radius: rr, color: rgba(12.0, 12.0, 12.0, 0.12))
-    canvas.fillCircle(cx: 512.0, cy: 240.0, radius: rr, color: red)
+    canvas.fillCircle(cx: 512.0, cy: 240.0, radius: rr, color: cobalt)
     canvas.drawArc(cx: 512.0, cy: 240.0, radius: rr, startDeg: 0.0, endDeg: 360.0, color: ink, lineWidth: 6.0, cap: DashLineCap.butt)
     // 文字
     let p2 = smoothstep(dClamp((el - 0.14) / 0.2, 0.0, 1.0)) * (1.0 - smoothstep(dClamp((el - 0.98) / 0.12, 0.0, 1.0)))
