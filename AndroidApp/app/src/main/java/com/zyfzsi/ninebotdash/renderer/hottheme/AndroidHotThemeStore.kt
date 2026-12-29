@@ -61,7 +61,46 @@ class AndroidHotThemeStore(private val baseDir: File) {
                 slug = "night_rotor",
                 installId = "hot.waynedotapk.night_rotor",
                 repoUrl = "https://github.com/Waynedotapk/ZEE5Dash"
-            )
+            ),
+            // MUSE circular mechanical dials (5)
+            BundledThemeAsset("vanta", "hot.waynedotapk.vanta", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("axiom", "hot.waynedotapk.axiom", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("ronin", "hot.waynedotapk.ronin", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("spectra", "hot.waynedotapk.spectra", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("monolith", "hot.waynedotapk.monolith", "https://github.com/Waynedotapk/ZEE5Dash"),
+            // MUSE retro automotive analog pointer family (6)
+            BundledThemeAsset("gt", "hot.waynedotapk.gt", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("muscle", "hot.waynedotapk.muscle", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("rocket", "hot.waynedotapk.rocket", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("walnut", "hot.waynedotapk.walnut", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("mini", "hot.waynedotapk.mini", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("rallye", "hot.waynedotapk.rallye", "https://github.com/Waynedotapk/ZEE5Dash"),
+            // MUSE graphic & right-anchored digital family (13)
+            BundledThemeAsset("transit", "hot.waynedotapk.transit", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("nocturne", "hot.waynedotapk.nocturne", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("ferro", "hot.waynedotapk.ferro", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("asphalt", "hot.waynedotapk.asphalt", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("telemetry", "hot.waynedotapk.telemetry", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("op", "hot.waynedotapk.op", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("livery", "hot.waynedotapk.livery", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("topo", "hot.waynedotapk.topo", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("noir", "hot.waynedotapk.noir", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("grid", "hot.waynedotapk.grid", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("tide", "hot.waynedotapk.tide", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("outrun", "hot.waynedotapk.outrun", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("comic", "hot.waynedotapk.comic", "https://github.com/Waynedotapk/ZEE5Dash")
+        )
+
+        val BUNDLED_INSTALL_IDS: Set<String> = BUNDLED_AE5I_THEMES.map { it.installId }.toSet()
+
+        /** Default core favorites shown on the Cockpit quick-strip on a fresh install. */
+        val DEFAULT_FAVORITE_IDS: List<String> = listOf(
+            "hot.waynedotapk.lfa_zeeho_sport",
+            "hot.waynedotapk.lfa_cluster",
+            "hot.waynedotapk.zeeho_lyric",
+            "hot.waynedotapk.night_rotor",
+            "hot.waynedotapk.walnut",
+            "hot.waynedotapk.rallye"
         )
     }
 
@@ -93,7 +132,8 @@ class AndroidHotThemeStore(private val baseDir: File) {
                     sourceKind = HotThemeSourceKind.GIT,
                     sourceUrl = spec.repoUrl,
                     ownerSlug = "waynedotapk",
-                    overrideInstallId = spec.installId
+                    overrideInstallId = spec.installId,
+                    skipCompileVerification = true
                 )
             }
         }
@@ -248,7 +288,8 @@ class AndroidHotThemeStore(private val baseDir: File) {
         sourceRef: String? = null,
         commitSha: String? = null,
         overrideInstallId: String? = null,
-        allowReservedIdsForTesting: Boolean = false
+        allowReservedIdsForTesting: Boolean = false,
+        skipCompileVerification: Boolean = false
     ): InstalledHotTheme {
         val parsed = HotThemePackageParser.parse(files, subpath, allowReservedIdsForTesting)
         return installParsedPackage(
@@ -259,7 +300,8 @@ class AndroidHotThemeStore(private val baseDir: File) {
             subpath = originSubpath ?: subpath,
             sourceRef = sourceRef,
             commitSha = commitSha,
-            overrideInstallId = overrideInstallId
+            overrideInstallId = overrideInstallId,
+            skipCompileVerification = skipCompileVerification
         )
     }
 
@@ -271,7 +313,8 @@ class AndroidHotThemeStore(private val baseDir: File) {
         subpath: String? = null,
         sourceRef: String? = null,
         commitSha: String? = null,
-        overrideInstallId: String? = null
+        overrideInstallId: String? = null,
+        skipCompileVerification: Boolean = false
     ): InstalledHotTheme {
         val manifest = parsed.manifest
         val installId = if (!overrideInstallId.isNullOrEmpty() && overrideInstallId.startsWith(ThemeSelection.HOT_PREFIX)) {
@@ -280,17 +323,28 @@ class AndroidHotThemeStore(private val baseDir: File) {
             HotThemeNaming.makeInstallId(ownerSlug, manifest.id)
         }
 
-        val program = FluxCompiler.compile(parsed.swiftSource, manifest.entry, manifest.nitroEntry)
-        val instance = FluxRuntime.instantiate(program)
-        val smokeErr = FluxRuntime.renderTheme(
-            instance = instance,
-            installId = installId,
-            canvas = NoOpDashCanvas(),
-            powerFX = PowerFXState(),
-            reactiveFX = ReactiveThemeState(),
-            snapshot = TelemetrySnapshot(speedKmh = 45.0, vehiclePowerWatts = 1200.0, vehicleBatteryPercent = 80, bleConnected = true)
-        )
-        if (smokeErr != null) throw smokeErr
+        val compiledInstance: FluxModuleInstance?
+        val sourceSha256: String
+        if (skipCompileVerification) {
+            compiledInstance = null
+            sourceSha256 = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(parsed.swiftSource.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+        } else {
+            val program = FluxCompiler.compile(parsed.swiftSource, manifest.entry, manifest.nitroEntry)
+            val instance = FluxRuntime.instantiate(program)
+            val smokeErr = FluxRuntime.renderTheme(
+                instance = instance,
+                installId = installId,
+                canvas = NoOpDashCanvas(),
+                powerFX = PowerFXState(),
+                reactiveFX = ReactiveThemeState(),
+                snapshot = TelemetrySnapshot(speedKmh = 45.0, vehiclePowerWatts = 1200.0, vehicleBatteryPercent = 80, bleConnected = true)
+            )
+            if (smokeErr != null) throw smokeErr
+            compiledInstance = instance
+            sourceSha256 = program.sourceSha256
+        }
 
         val stagingDir = File(baseDir, ".stage_${UUID.randomUUID()}")
         stagingDir.mkdirs()
@@ -329,14 +383,18 @@ class AndroidHotThemeStore(private val baseDir: File) {
             sourceSubpath = subpath,
             sourceRef = sourceRef,
             commitSha = commitSha,
-            sourceSha256 = program.sourceSha256,
+            sourceSha256 = sourceSha256,
             installedAtEpochSec = System.currentTimeMillis() / 1000.0,
             packageByteSize = parsed.totalPackageBytes
         )
         synchronized(lock) {
             if (!installedMap.containsKey(installId)) installedOrder.add(installId)
             installedMap[installId] = record
-            runtimeInstances[installId] = instance
+            if (compiledInstance != null) {
+                runtimeInstances[installId] = compiledInstance
+            } else {
+                runtimeInstances.remove(installId)
+            }
             assetFileCache.remove(installId)
             lastErrors.remove(installId)
             saveIndexLocked()

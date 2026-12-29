@@ -871,7 +871,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         val allDescs = hotThemeStore.allDescriptors()
         val rawFavs = prefs.getString(ThemeFavorites.STORAGE_KEY, null)
         val baseFavoriteIds = if (rawFavs == null) {
-            AndroidHotThemeStore.BUNDLED_AE5I_THEMES.map { it.installId }.toSet().also { defaults ->
+            AndroidHotThemeStore.DEFAULT_FAVORITE_IDS.toSet().also { defaults ->
                 prefs.edit()
                     .putString(ThemeFavorites.STORAGE_KEY, ThemeFavorites.encodeIds(defaults, allDescs.map { it.id }))
                     .apply()

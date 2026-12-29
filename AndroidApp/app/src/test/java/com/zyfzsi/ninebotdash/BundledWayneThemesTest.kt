@@ -123,7 +123,7 @@ class BundledWayneThemesTest {
                 }
             }
             assertEquals(AndroidHotThemeStore.BUNDLED_AE5I_THEMES.size, store.installedThemes().size)
-            assertEquals(4, store.installedThemes().size)
+            assertEquals(28, store.installedThemes().size)
         } finally {
             tempDir.deleteRecursively()
         }

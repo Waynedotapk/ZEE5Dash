@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "id": "outrun",
+  "version": "1.0.0",
+  "minAppVersion": "1.6.8",
+  "name": "OUTRUN",
+  "shortTag": "OUTRUN",
+  "subtitle": "合成波霓虹网格 · 条纹夕阳 · 巨型铬字右锚 · 霓虹百叶过场 · 耀斑氮气",
+  "description": "极核 AE5i (1024×480) 1980s 合成波复古仪表：地平线上的条纹夕阳（48 分带渐变 + 4 道经典切口）、青色霓虹山脊、洋红透视网格地面（横线随车速与氮气加速滚动、纵线消失点随倾角左右轻摆）。巨型铬金渐变大字速度数字始终右对齐锚定，骑行态 330px，背后衬 7 档主色辉光（ASSIST 银 / ECO 薄荷 / STREET 洋红 / ZEEHO SPORT 炽红 / H 坡道青 / N 空档青 / P 驻车冰紫 / R 倒车橙）。骑行态左栏为斜体档位大字 + 4 格斜切档位条 + 霓虹数据卡（BATTERY / RANGE / POWER / VOLT / TRIP）。放歌时巨型字缩至 90%（297px）仍居右，左紧凑条保留电量% / 续航 km / 功率 / 电压 / 行程 / 信号律动 / 时钟，中栏为封面 + 霓虹大字歌词舞台与进度条。切入 SPORT 触发 1.20s 幻彩百叶过场（洋红/青色百叶交错合拢 → 夕阳下的 ZEEHO SPORT 铬字重影收敛 → 百叶退场）。氮气为夕阳耀斑 + 视平线爆亮 + 18 条霓虹速度线 + 铬字青/品红色散 + 上下霓虹边线 + 四角括号 + 档位色脉冲（零灯柱）。",
+  "author": "MUSE",
+  "authorUrl": "https://github.com/zyfzsi/NinebotDash",
+  "license": "GPL-3.0-only",
+  "appearance": "dark",
+  "brands": [
+    "all"
+  ],
+  "screens": [
+    "all"
+  ],
+  "tags": [
+    "retro",
+    "synthwave",
+    "neon",
+    "gear",
+    "music"
+  ],
+  "entryFile": "OutrunTheme.swift",
+  "entry": "drawOutrunTheme",
+  "nitroEntry": "drawOutrunNitro",
+  "preview": "preview.jpg",
+  "assets": [],
+  "capabilities": {
+    "reactive": true,
+    "navigation": false,
+    "mapBackdrop": false,
+    "continuousDynamic": false,
+    "fullScreenMap": false,
+    "requiresNinebotBLE": false,
+    "usesGear": true,
+    "nitroOpaqueTakeover": false,
+    "customWallpaper": false
+  },
+  "mirrors": []
+}

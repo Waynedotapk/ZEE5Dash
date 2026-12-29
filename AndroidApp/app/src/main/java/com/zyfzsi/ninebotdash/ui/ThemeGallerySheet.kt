@@ -6,6 +6,7 @@
 package com.zyfzsi.ninebotdash.ui
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
@@ -139,6 +140,7 @@ import com.zyfzsi.ninebotdash.core.telemetry.TirePressureReading
 import com.zyfzsi.ninebotdash.core.telemetry.VehicleGearReading
 import com.zyfzsi.ninebotdash.renderer.AndroidDashboardRenderer
 import com.zyfzsi.ninebotdash.renderer.DashScreenProfile
+import com.zyfzsi.ninebotdash.renderer.hottheme.AndroidHotThemeStore
 import com.zyfzsi.ninebotdash.storage.AndroidCustomWallpaperStore
 import java.util.Calendar
 import kotlin.math.max
@@ -151,10 +153,83 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private enum class GalleryCategory(val label: String) {
-    INSTALLED("已安装");
+    ALL("全部"),
+    FAVORITES("常用"),
+    MECHANICAL("机械圆盘"),
+    RETRO_POINTER("复古指针"),
+    GRAPHIC("平面先锋"),
+    LYRIC("歌词专场"),
+    IMPORTED("自导入");
 
-    fun filter(all: List<AnyThemeDescriptor>, favoriteIds: Set<String>): List<AnyThemeDescriptor> = all
+    companion object {
+        private val MECHANICAL_SLUGS = setOf(
+            "lfa_zeeho_sport", "lfa_cluster", "night_rotor",
+            "vanta", "axiom", "ronin", "spectra", "monolith"
+        )
+        private val RETRO_POINTER_SLUGS = setOf(
+            "gt", "muscle", "rocket", "walnut", "mini", "rallye"
+        )
+        private val GRAPHIC_SLUGS = setOf(
+            "transit", "nocturne", "ferro", "asphalt", "telemetry",
+            "op", "livery", "topo", "noir", "grid", "tide", "outrun", "comic"
+        )
+        private val LYRIC_SLUGS = setOf("zeeho_lyric")
+
+        fun slugOf(desc: AnyThemeDescriptor): String =
+            desc.id.substringAfterLast('.').lowercase()
+
+        fun familyOf(desc: AnyThemeDescriptor): GalleryCategory {
+            if (desc.isHotLoaded && desc.id !in AndroidHotThemeStore.BUNDLED_INSTALL_IDS) {
+                return IMPORTED
+            }
+            val slug = slugOf(desc)
+            return when {
+                slug in RETRO_POINTER_SLUGS -> RETRO_POINTER
+                slug in MECHANICAL_SLUGS -> MECHANICAL
+                slug in LYRIC_SLUGS -> LYRIC
+                slug in GRAPHIC_SLUGS -> GRAPHIC
+                else -> GRAPHIC
+            }
+        }
+    }
+
+    fun filter(all: List<AnyThemeDescriptor>, favoriteIds: Set<String>): List<AnyThemeDescriptor> = when (this) {
+        ALL -> all
+        FAVORITES -> all.filter { it.id in favoriteIds }
+        MECHANICAL -> all.filter { slugOf(it) in MECHANICAL_SLUGS }
+        RETRO_POINTER -> all.filter { slugOf(it) in RETRO_POINTER_SLUGS }
+        GRAPHIC -> all.filter { slugOf(it) in GRAPHIC_SLUGS }
+        LYRIC -> all.filter { slugOf(it) in LYRIC_SLUGS }
+        IMPORTED -> all.filter { it.isHotLoaded && it.id !in AndroidHotThemeStore.BUNDLED_INSTALL_IDS }
+    }
 }
+
+private enum class GalleryAppearanceFilter(val label: String) {
+    ALL("全部"),
+    DARK("暗色"),
+    LIGHT("浅色");
+
+    fun matches(desc: AnyThemeDescriptor): Boolean = when (this) {
+        ALL -> true
+        DARK -> !desc.isLightAppearance
+        LIGHT -> desc.isLightAppearance
+    }
+}
+
+private fun decodePreviewThumbBitmap(file: java.io.File, targetW: Int, targetH: Int): Bitmap? = runCatching {
+    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, opts)
+    if (opts.outWidth <= 0 || opts.outHeight <= 0) return null
+    var sample = 1
+    while (opts.outWidth / (sample * 2) >= targetW && opts.outHeight / (sample * 2) >= targetH) {
+        sample *= 2
+    }
+    val decodeOpts = BitmapFactory.Options().apply {
+        inSampleSize = sample
+        inPreferredConfig = Bitmap.Config.RGB_565
+    }
+    BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
+}.getOrNull()
 
 private enum class GalleryPreviewScenario(val label: String) {
     BLE_POWER("控制器/BMS 功率"),
@@ -387,8 +462,8 @@ fun ThemeGalleryPage(
     }
 
     var inspectedSelection by remember { mutableStateOf(activeSelection) }
-    var selectedCategory by remember { mutableStateOf(GalleryCategory.INSTALLED) }
-    var selectedStyleTag by remember { mutableStateOf<ThemeStyleTag?>(null) }
+    var selectedCategory by remember { mutableStateOf(GalleryCategory.ALL) }
+    var selectedAppearance by remember { mutableStateOf(GalleryAppearanceFilter.ALL) }
     var previewScenario by remember { mutableStateOf(GalleryPreviewScenario.BLE_POWER) }
     var previewScreen by remember { mutableStateOf(GalleryPreviewScreen.fromModel(currentDashboardModel)) }
     var isSimulatingRide by remember { mutableStateOf(false) }
@@ -521,7 +596,11 @@ fun ThemeGalleryPage(
             val key = GalleryThumbnailKey(desc.id, screen, scenario, galleryMaxScaleKmh)
             if (thumbCache.get(key) != null) continue
             val bmp = withContext(Dispatchers.Default) {
-                thumbMutex.withLock {
+                // Prefer pre-rendered preview.jpg for instant zero-jank scrolling across 28+ themes.
+                val preRendered = if (desc.isHotLoaded && scenario == GalleryPreviewScenario.BLE_POWER) {
+                    runtime.hotThemeStore.previewFile(desc.id)?.let { decodePreviewThumbBitmap(it, thumbW, thumbH) }
+                } else null
+                preRendered ?: thumbMutex.withLock {
                     bindWallpaperLocked(thumbRenderer, desc, trackLiveCache = false)
                     val full = thumbRenderer.renderFrame(
                         snapshot = refSnap,
@@ -543,10 +622,19 @@ fun ThemeGalleryPage(
         }
     }
 
-    val filteredThemes = remember(selectedCategory, selectedStyleTag, favoriteThemeIds, allDescriptors) {
-        val base = selectedCategory.filter(allDescriptors, favoriteThemeIds)
-        val tag = selectedStyleTag
-        if (tag == null) base else base.filter { tag in it.styleTags }
+    val visibleCategories = remember(allDescriptors, favoriteThemeIds) {
+        GalleryCategory.entries.filter { cat ->
+            cat == GalleryCategory.ALL ||
+                cat == GalleryCategory.FAVORITES ||
+                cat.filter(allDescriptors, favoriteThemeIds).isNotEmpty()
+        }
+    }
+    val categoryCounts = remember(allDescriptors, favoriteThemeIds) {
+        GalleryCategory.entries.associateWith { it.filter(allDescriptors, favoriteThemeIds).size }
+    }
+    val filteredThemes = remember(selectedCategory, selectedAppearance, favoriteThemeIds, allDescriptors) {
+        selectedCategory.filter(allDescriptors, favoriteThemeIds)
+            .filter { selectedAppearance.matches(it) }
     }
     val inspectedIndex = filteredThemes.indexOfFirst { it.selection == inspectedDescriptor.selection }
 
@@ -563,21 +651,20 @@ fun ThemeGalleryPage(
     }
     val selectCategory: (GalleryCategory) -> Unit = { cat ->
         selectedCategory = cat
-        val base = cat.filter(allDescriptors, favoriteThemeIds)
-        val tag = selectedStyleTag
-        alignInspection(if (tag == null) base else base.filter { tag in it.styleTags })
+        val next = cat.filter(allDescriptors, favoriteThemeIds).filter { selectedAppearance.matches(it) }
+        alignInspection(next)
     }
-    val selectStyleTag: (ThemeStyleTag?) -> Unit = { tag ->
-        selectedStyleTag = tag
-        val base = selectedCategory.filter(allDescriptors, favoriteThemeIds)
-        alignInspection(if (tag == null) base else base.filter { tag in it.styleTags })
+    val selectAppearance: (GalleryAppearanceFilter) -> Unit = { app ->
+        selectedAppearance = app
+        val next = selectedCategory.filter(allDescriptors, favoriteThemeIds).filter { app.matches(it) }
+        alignInspection(next)
     }
     val toggleFavorite: (AnyThemeDescriptor) -> Unit = { desc ->
         onToggleFavoriteId(desc.id)
     }
 
     val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = inspectedIndex.coerceAtLeast(0))
-    LaunchedEffect(inspectedSelection, selectedCategory, selectedStyleTag) {
+    LaunchedEffect(inspectedSelection, selectedCategory, selectedAppearance) {
         val idx = filteredThemes.indexOfFirst { it.selection == inspectedDescriptor.selection }
         if (idx < 0) return@LaunchedEffect
         withFrameNanos { }
@@ -650,7 +737,9 @@ fun ThemeGalleryPage(
                     },
                     onToggleFavorite = { toggleFavorite(inspectedDescriptor) },
                     onShowDetails = { showDetailSheet = true },
-                    onRequestUninstall = if (inspectedDescriptor.isHotLoaded) ({ confirmDeleteInspected = true }) else null,
+                    onRequestUninstall = if (inspectedDescriptor.isHotLoaded && inspectedDescriptor.id !in AndroidHotThemeStore.BUNDLED_INSTALL_IDS) {
+                        { confirmDeleteInspected = true }
+                    } else null,
                     isSimulatingRide = isSimulatingRide,
                     onToggleSimulateRide = { isSimulatingRide = it },
                     screen = previewScreen,
@@ -669,10 +758,14 @@ fun ThemeGalleryPage(
 
             val filterBar: @Composable (Dp) -> Unit = { horizontalPadding ->
                 GalleryFilterSection(
-                    installedCount = allDescriptors.size,
-                    updateCount = availableHotThemeUpdates.size,
+                    categories = visibleCategories,
+                    selectedCategory = selectedCategory,
+                    categoryCounts = categoryCounts,
+                    selectedAppearance = selectedAppearance,
                     horizontalPadding = horizontalPadding,
-                    onOpenMarket = { showMarketSheet = true }
+                    onSelectCategory = selectCategory,
+                    onSelectAppearance = selectAppearance,
+                    onOpenImport = { showMarketSheet = true }
                 )
             }
 
@@ -703,7 +796,15 @@ fun ThemeGalleryPage(
                                 isActive = desc.selection == activeSelection,
                                 isFavorite = desc.id in favoriteThemeIds,
                                 isCompatible = desc.compatibility.supports(currentDashboardModel),
-                                onClick = { inspectedSelection = desc.selection },
+                                onClick = {
+                                    if (desc.selection == inspectedDescriptor.selection && desc.selection != activeSelection) {
+                                        // Second tap on an already-previewed card applies immediately!
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onApplySelection(desc.selection)
+                                    } else {
+                                        inspectedSelection = desc.selection
+                                    }
+                                },
                                 onToggleFavorite = { toggleFavorite(desc) }
                             )
                         }
@@ -786,7 +887,7 @@ fun ThemeGalleryPage(
                     runtime.installHotThemeFromRegistry(entry, activate = false)
                 }
             },
-            onUninstallHotTheme = if (inspectedDescriptor.isHotLoaded) {
+            onUninstallHotTheme = if (inspectedDescriptor.isHotLoaded && inspectedDescriptor.id !in AndroidHotThemeStore.BUNDLED_INSTALL_IDS) {
                 {
                     val targetId = inspectedDescriptor.id
                     runtime.uninstallHotTheme(targetId)
@@ -997,9 +1098,8 @@ private fun GalleryPreviewStage(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        if (descriptor.isHotLoaded) {
-                            Pill("热加载 v${descriptor.version ?: "1.0"}", DashColors.Purple)
-                        }
+                        val family = GalleryCategory.familyOf(descriptor)
+                        Pill(family.label, if (descriptor.isLightAppearance) DashColors.Amber else DashColors.Cyan)
                         if (isActive) {
                             Pill("使用中", DashColors.Green)
                         }
@@ -1220,72 +1320,107 @@ private fun GalleryPreviewStage(
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Simplified two-tab bar: 已安装 / 市场                                      */
+/*  Categorized family filter bar + Dark/Light toggle + Import .nd action      */
 /* -------------------------------------------------------------------------- */
 
 @Composable
 private fun GalleryFilterSection(
-    installedCount: Int,
-    updateCount: Int,
+    categories: List<GalleryCategory>,
+    selectedCategory: GalleryCategory,
+    categoryCounts: Map<GalleryCategory, Int>,
+    selectedAppearance: GalleryAppearanceFilter,
     horizontalPadding: Dp = 0.dp,
-    onOpenMarket: () -> Unit
+    onSelectCategory: (GalleryCategory) -> Unit,
+    onSelectAppearance: (GalleryAppearanceFilter) -> Unit,
+    onOpenImport: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = horizontalPadding),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Surface(
-            color = DashColors.Cyan.copy(alpha = 0.18f),
-            shape = DashShapes.Small,
-            border = BorderStroke(1.dp, DashColors.Cyan.copy(alpha = 0.55f)),
-            modifier = Modifier.weight(1f)
+        // Row 1: Style-family category tabs with counts
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = horizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    "已安装 ($installedCount)",
-                    color = DashColors.Cyan,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
+            items(categories, key = { it.name }) { cat ->
+                val selected = cat == selectedCategory
+                val count = categoryCounts[cat] ?: 0
+                val label = if (cat == GalleryCategory.FAVORITES) "★ ${cat.label} ($count)" else "${cat.label} ($count)"
+                Surface(
+                    color = if (selected) DashColors.Cyan.copy(alpha = 0.20f) else DashColors.CardSurfaceHigh,
+                    shape = DashShapes.Pill,
+                    border = BorderStroke(
+                        1.dp,
+                        if (selected) DashColors.Cyan.copy(alpha = 0.65f) else DashColors.CardBorder
+                    ),
+                    modifier = Modifier
+                        .clip(DashShapes.Pill)
+                        .clickable { onSelectCategory(cat) }
+                ) {
+                    Text(
+                        text = label,
+                        color = if (selected) DashColors.Cyan else DashColors.TextSecondary,
+                        fontSize = 12.5.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
             }
         }
 
-        val marketTint = if (updateCount > 0) DashColors.Purple else DashColors.TextPrimary
-        Surface(
-            color = if (updateCount > 0) DashColors.Purple.copy(alpha = 0.18f) else DashColors.CardSurfaceHigh,
-            shape = DashShapes.Small,
-            border = BorderStroke(1.dp, if (updateCount > 0) DashColors.Purple.copy(alpha = 0.55f) else DashColors.CardBorder),
+        // Row 2: Compact Dark/Light filter pills + Import .nd button
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .clip(DashShapes.Small)
-                .clickable(onClick = onOpenMarket)
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    if (updateCount > 0) Icons.Default.Refresh else Icons.Default.AddCircle,
-                    contentDescription = null,
-                    tint = marketTint,
-                    modifier = Modifier.size(15.dp)
-                )
-                Text(
-                    if (updateCount > 0) "市场 · 可更新($updateCount)" else "市场",
-                    color = marketTint,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
+                GalleryAppearanceFilter.entries.forEach { app ->
+                    val sel = app == selectedAppearance
+                    GalleryStyleChip(
+                        label = app.label,
+                        selected = sel,
+                        onClick = { onSelectAppearance(app) }
+                    )
+                }
+            }
+
+            Surface(
+                color = DashColors.CardSurfaceHigh,
+                shape = DashShapes.Pill,
+                border = BorderStroke(1.dp, DashColors.CardBorder),
+                modifier = Modifier
+                    .clip(DashShapes.Pill)
+                    .clickable(onClick = onOpenImport)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        Icons.Default.AddCircle,
+                        contentDescription = null,
+                        tint = DashColors.Cyan,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        "导入 .nd",
+                        color = DashColors.TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -1334,15 +1469,25 @@ private fun GalleryThemeGridCard(
     onToggleFavorite: () -> Unit
 ) {
     val borderColor by animateColorAsState(
-        if (isInspected) DashColors.Cyan else DashColors.CardBorder,
+        when {
+            isActive -> DashColors.Green
+            isInspected -> DashColors.Cyan
+            else -> DashColors.CardBorder
+        },
         label = "galleryGridBorder"
     )
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(DashShapes.Inner)
-            .background(if (isInspected) DashColors.Cyan.copy(alpha = 0.08f) else DashColors.CardSurface)
-            .border(if (isInspected) 1.8.dp else 1.dp, borderColor, DashShapes.Inner)
+            .background(
+                when {
+                    isActive -> DashColors.Green.copy(alpha = 0.08f)
+                    isInspected -> DashColors.Cyan.copy(alpha = 0.08f)
+                    else -> DashColors.CardSurface
+                }
+            )
+            .border(if (isActive || isInspected) 1.8.dp else 1.dp, borderColor, DashShapes.Inner)
             .clickable(onClick = onClick)
     ) {
         Box(
@@ -1374,15 +1519,22 @@ private fun GalleryThemeGridCard(
                 }
             }
 
-            if (descriptor.isHotLoaded) {
+            val isUserImported = descriptor.isHotLoaded && descriptor.id !in AndroidHotThemeStore.BUNDLED_INSTALL_IDS
+            val topLeftBadge: Pair<String, Color>? = when {
+                isActive -> "使用中" to DashColors.Green
+                descriptor.isLightAppearance -> "浅色" to DashColors.Amber
+                isUserImported -> "自导入" to DashColors.Purple
+                else -> null
+            }
+            if (topLeftBadge != null) {
                 Surface(
-                    color = (if (descriptor.hasUpdate) DashColors.Amber else DashColors.Purple).copy(alpha = 0.88f),
+                    color = topLeftBadge.second.copy(alpha = 0.90f),
                     shape = CircleShape,
                     modifier = Modifier.align(Alignment.TopStart).padding(5.dp)
                 ) {
                     Text(
-                        if (descriptor.hasUpdate) "有更新" else "热加载",
-                        color = Color.White,
+                        topLeftBadge.first,
+                        color = if (topLeftBadge.second == DashColors.Amber) Color(0xFF14120A) else Color.White,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -1431,13 +1583,13 @@ private fun GalleryThemeGridCard(
                 )
                 when {
                     isActive -> Text(
-                        "使用中",
+                        "当前",
                         color = DashColors.Green,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     isInspected -> Text(
-                        "预览中",
+                        "再点应用",
                         color = DashColors.Cyan,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
@@ -1451,11 +1603,11 @@ private fun GalleryThemeGridCard(
                 }
             }
 
-            val styleLabel = descriptor.primaryStyleTag?.displayName ?: descriptor.shortTag
+            val familyLabel = GalleryCategory.familyOf(descriptor).label
             Text(
-                "$styleLabel · ${descriptor.author}",
+                "$familyLabel · ${descriptor.subtitle}",
                 color = DashColors.TextSecondary,
-                fontSize = 11.5.sp,
+                fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
