@@ -6,11 +6,16 @@ package com.zyfzsi.ninebotdash
 
 import com.zyfzsi.ninebotdash.core.hottheme.HotThemePackageParser
 import com.zyfzsi.ninebotdash.core.hottheme.HotThemeSourceKind
+import com.zyfzsi.ninebotdash.core.telemetry.MediaReading
+import com.zyfzsi.ninebotdash.core.telemetry.NitroReading
 import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySnapshot
 import com.zyfzsi.ninebotdash.core.telemetry.VehicleGearReading
 import com.zyfzsi.ninebotdash.renderer.*
+import com.zyfzsi.ninebotdash.renderer.generated.NitroOverlayFXState
 import com.zyfzsi.ninebotdash.renderer.generated.PowerFXState
 import com.zyfzsi.ninebotdash.renderer.generated.ReactiveThemeState
+import com.zyfzsi.ninebotdash.renderer.generated.beginReactiveThemeFrame
+import com.zyfzsi.ninebotdash.renderer.generated.makeNitroEffectContext
 import com.zyfzsi.ninebotdash.renderer.hottheme.AndroidHotThemeStore
 import com.zyfzsi.ninebotdash.renderer.hottheme.FluxRuntime
 import org.junit.Assert.assertEquals
@@ -123,12 +128,13 @@ class BundledWayneThemesTest {
                 }
             }
             assertEquals(AndroidHotThemeStore.BUNDLED_AE5I_THEMES.size, store.installedThemes().size)
-            assertEquals(28, store.installedThemes().size)
+            assertEquals(36, store.installedThemes().size)
 
             // Verify all speed-scale dial themes dynamically reflect App maxScaleKmh (60 & 120 km/h)
             val dialSlugs = listOf(
                 "gt", "mini", "muscle", "rallye", "rocket", "walnut",
-                "night_rotor", "axiom", "monolith", "ronin", "spectra", "vanta", "tide"
+                "night_rotor", "axiom", "monolith", "ronin", "spectra", "vanta", "tide",
+                "gulf_gt40", "martini_917", "alitalia_stratos", "veilside_rx7", "bayside_r34", "rally_555"
             )
             for (slug in dialSlugs) {
                 val installId = "hot.waynedotapk.$slug"
@@ -158,8 +164,114 @@ class BundledWayneThemesTest {
                     c60.texts.none { it == "120" || it == "120 km/h" }
                 )
             }
+
+            // Smoke test all 8 new motorsport/livery themes in Music, Sport, Regen, and Nitro modes
+            val newSlugs = listOf(
+                "gulf_gt40", "martini_917", "jps_lotus72", "alitalia_stratos",
+                "marlboro_mp4", "veilside_rx7", "bayside_r34", "rally_555"
+            )
+            for (slug in newSlugs) {
+                val installId = "hot.waynedotapk.$slug"
+                val exec = store.executable(installId)!!
+                val musicSnap = TelemetrySnapshot(
+                    speedKmh = 68.0,
+                    maxScaleKmh = 100.0,
+                    vehiclePowerWatts = -1800.0,
+                    vehicleBatteryPercent = 78,
+                    vehicleBatteryVoltage = 78.4,
+                    vehicleRangeKm = 184.0,
+                    vehicleGear = VehicleGearReading.fromExternalControllerRaw(4),
+                    media = MediaReading(
+                        isPlaying = true,
+                        title = "Tokyo Drift",
+                        artist = "Teriyaki Boyz",
+                        album = "Tokyo Drift",
+                        progress = 0.55,
+                        durationSec = 250.0,
+                        hasAlbumArt = false
+                    ),
+                    nitro = NitroReading(isEnabled = true, isActive = true, intensity = 1.0),
+                    dashboardConnected = true
+                )
+                val cMus = TextCaptureCanvas()
+                val rxState = ReactiveThemeState().apply {
+                    mediaMix = 1.0
+                    gearShiftElapsedSec = 0.45
+                    nitroMix = 1.0
+                    rotorPhase = 0.35
+                }
+                val pFx = PowerFXState()
+                val err = FluxRuntime.renderTheme(exec, installId, cMus, pFx, rxState, musicSnap)
+                assertNull("$slug [music+sport+regen] fault: ${err?.message}", err)
+
+                val nitroFx = NitroOverlayFXState().apply {
+                    activeMix = 1.0
+                    effectTime = 0.65
+                }
+                val nitroCtx = makeNitroEffectContext(cMus, nitroFx, pFx, rxState, musicSnap, false)
+                val nitroErr = FluxRuntime.renderNitro(exec, installId, cMus, nitroCtx)
+                assertNull("$slug [nitro] fault: ${nitroErr?.message}", nitroErr)
+            }
         } finally {
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun wheelAndRotorPhaseLinkToPowerStationaryAtZeroAndReverseOnRegen() {
+        val canvas = TextCaptureCanvas()
+        val powerFx = PowerFXState()
+        val state = ReactiveThemeState()
+
+        // Frame 0: snap baseline at 0 W
+        val s0 = TelemetrySnapshot(
+            speedKmh = 45.0,
+            vehiclePowerWatts = 0.0,
+            vehicleGear = VehicleGearReading.fromExternalControllerRaw(3),
+            dashboardConnected = true
+        )
+        beginReactiveThemeFrame("veilside_rx7", canvas, state, powerFx, s0)
+        val w0 = state.wheelPhase
+        val r0 = state.rotorPhase
+
+        // Force small dt frames: 0 W coasting must remain completely stationary!
+        state.lastStamp -= 0.05
+        beginReactiveThemeFrame("veilside_rx7", canvas, state, powerFx, s0)
+        assertEquals("wheelPhase must be stationary at 0W", w0, state.wheelPhase, 1e-6)
+        assertEquals("rotorPhase must be stationary at 0W", r0, state.rotorPhase, 1e-6)
+
+        // Positive drive power (4500W): both spin forward, rotor much faster than 46-blade turbine
+        state.powerDialWattsSmooth = 4500.0
+        state.lastStamp -= 0.05
+        beginReactiveThemeFrame("veilside_rx7", canvas, state, powerFx, s0.copy(vehiclePowerWatts = 4500.0))
+        val wPos = state.wheelPhase
+        val rPos = state.rotorPhase
+        assertTrue("wheelPhase should advance forward on +4500W: $wPos", wPos > 0.005)
+        assertTrue("rotorPhase should advance rapidly forward on +4500W: $rPos", rPos > 0.08)
+        assertTrue("rotorPhase should spin significantly faster than wheelPhase", rPos > wPos * 5.0)
+
+        // Negative regen power (-2000W): both MUST reverse!
+        state.powerDialWattsSmooth = -2000.0
+        state.wheelPhase = 0.50
+        state.rotorPhase = 0.50
+        state.lastStamp -= 0.05
+        beginReactiveThemeFrame("veilside_rx7", canvas, state, powerFx, s0.copy(vehiclePowerWatts = -2000.0))
+        assertTrue("wheelPhase must reverse (<0.50) during regen: ${state.wheelPhase}", state.wheelPhase < 0.495)
+        assertTrue("rotorPhase must reverse (<0.50) during regen: ${state.rotorPhase}", state.rotorPhase < 0.44)
+
+        // Hill Hold (H = -2) with 150W hold draw: both MUST remain stationary!
+        state.powerDialWattsSmooth = 150.0
+        val wHold = state.wheelPhase
+        val rHold = state.rotorPhase
+        state.lastStamp -= 0.05
+        beginReactiveThemeFrame(
+            "veilside_rx7",
+            canvas,
+            state,
+            powerFx,
+            s0.copy(speedKmh = 0.0, vehiclePowerWatts = 150.0, vehicleGear = VehicleGearReading.fromExternalControllerRaw(-2))
+        )
+        assertEquals("wheelPhase must stay stationary in Hill Hold", wHold, state.wheelPhase, 1e-6)
+        assertEquals("rotorPhase must stay stationary in Hill Hold", rHold, state.rotorPhase, 1e-6)
     }
 }

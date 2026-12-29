@@ -88,7 +88,16 @@ class AndroidHotThemeStore(private val baseDir: File) {
             BundledThemeAsset("grid", "hot.waynedotapk.grid", "https://github.com/Waynedotapk/ZEE5Dash"),
             BundledThemeAsset("tide", "hot.waynedotapk.tide", "https://github.com/Waynedotapk/ZEE5Dash"),
             BundledThemeAsset("outrun", "hot.waynedotapk.outrun", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("comic", "hot.waynedotapk.comic", "https://github.com/Waynedotapk/ZEE5Dash")
+            BundledThemeAsset("comic", "hot.waynedotapk.comic", "https://github.com/Waynedotapk/ZEE5Dash"),
+            // Iconic Motorsport Livery & Performance Cluster family (8)
+            BundledThemeAsset("gulf_gt40", "hot.waynedotapk.gulf_gt40", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("martini_917", "hot.waynedotapk.martini_917", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("jps_lotus72", "hot.waynedotapk.jps_lotus72", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("alitalia_stratos", "hot.waynedotapk.alitalia_stratos", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("marlboro_mp4", "hot.waynedotapk.marlboro_mp4", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("veilside_rx7", "hot.waynedotapk.veilside_rx7", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("bayside_r34", "hot.waynedotapk.bayside_r34", "https://github.com/Waynedotapk/ZEE5Dash"),
+            BundledThemeAsset("rally_555", "hot.waynedotapk.rally_555", "https://github.com/Waynedotapk/ZEE5Dash")
         )
 
         val BUNDLED_INSTALL_IDS: Set<String> = BUNDLED_AE5I_THEMES.map { it.installId }.toSet()

@@ -98,8 +98,8 @@ class ZeehoLyricThemeTest {
         val pkg = HotThemePackageParser.parse(files)
         val manifest = pkg.manifest
         assertEquals("zeeho_lyric", manifest.id)
-        assertEquals("ZEEHO LYRIC", manifest.name)
-        assertEquals("2.1.0", manifest.version)
+        assertEquals("Zeeho Lyric", manifest.name)
+        assertEquals("2.1.1", manifest.version)
         assertTrue(manifest.resolvedCapabilities.usesGear)
         assertTrue(manifest.resolvedCapabilities.hasCustomNitroEffect)
 

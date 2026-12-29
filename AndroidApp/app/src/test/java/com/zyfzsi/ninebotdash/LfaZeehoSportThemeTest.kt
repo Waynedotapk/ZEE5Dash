@@ -94,7 +94,7 @@ class LfaZeehoSportThemeTest {
         val pkg = HotThemePackageParser.parse(files)
         val manifest = pkg.manifest
         assertEquals("lfa_zeeho_sport", manifest.id)
-        assertEquals("ZEEHO GEAR", manifest.name)
+        assertEquals("Zeeho Gear", manifest.name)
         assertTrue(manifest.resolvedCapabilities.usesGear)
 
         val prog = FluxCompiler.compile(pkg.swiftSource, manifest.entry, manifest.nitroEntry)

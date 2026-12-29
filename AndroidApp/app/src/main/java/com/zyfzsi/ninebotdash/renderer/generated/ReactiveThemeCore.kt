@@ -165,6 +165,7 @@ class ReactiveThemeState {
     var gPeakStamp: Double = 0.0
     var ambientPhase: Double = 0.0
     var wheelPhase: Double = 0.0
+    var rotorPhase: Double = 0.0
 
     // Continuous 3D shuttle / starfield channels shared across dynamic themes
     var warpPhase: Double = 0.0
@@ -383,6 +384,7 @@ fun beginReactiveThemeFrame(themeKey: String, canvas: DashCanvas, state: Reactiv
         state.headingSmooth = headingNorm
         state.ambientPhase = 0.0
         state.wheelPhase = 0.0
+        state.rotorPhase = 0.0
         val seed = dAbs(s.displayedTripDistanceKm * 3.17 + speed * 0.037 + dAbs(now) * 0.07)
         state.warpPhase = dRem(seed, 1.0)
         state.starPhase = dRem(seed * 1.43 + 0.27, 1.0)
@@ -535,23 +537,38 @@ fun beginReactiveThemeFrame(themeKey: String, canvas: DashCanvas, state: Reactiv
         }
         state.lastHeading = headingNorm
         state.ambientPhase = dRem(state.ambientPhase + dt * (0.65 + targetOut * 1.85), 1.0)
-        if (speed >= 0.3) {
-            val wheelDir = if (s.vehicleGear.rawValue == -1 || s.vehicleGear.label == "R") -1.0 else 1.0
-            val revPerSec = if (s.vehiclePowerWatts != null) {
+        val rawGearVal = s.vehicleGear.rawValue
+        val isParkedOrHold = rawGearVal == -3 || rawGearVal == -2 ||
+            s.vehicleGear.label == "P" || s.vehicleGear.label == "H"
+        if (!isParkedOrHold) {
+            val isRevGear = rawGearVal == -1 || s.vehicleGear.label == "R"
+            val driveDir = if (isRevGear) -1.0 else 1.0
+            if (s.vehiclePowerWatts != null) {
                 val smoothW = state.powerDialWattsSmooth
-                if (smoothW >= 0.0) {
-                    val pFrac = dClamp((smoothW / 1000.0) / 6.5, 0.0, 1.0)
-                    // 0 kW coast -> 0.025 rev/s (9 deg/s); 1.5 kW -> 50 deg/s; 5 kW -> 97 deg/s; 6.5+ kW -> 113 deg/s (< 3.91 deg/frame Nyquist ceiling)
-                    0.025 + 0.290 * (0.35 * pFrac + 0.65 * kotlin.math.sqrt(pFrac))
-                } else {
-                    val rFrac = dClamp((-smoothW) / 1500.0, 0.0, 1.0)
-                    0.025 + 0.075 * rFrac
+                if (smoothW > 50.0) {
+                    val pFracW = dClamp((smoothW / 1000.0) / 6.5, 0.0, 1.0)
+                    val wheelRps = (0.04 + 0.275 * (0.35 * pFracW + 0.65 * kotlin.math.sqrt(pFracW))) * driveDir
+                    state.wheelPhase = ((state.wheelPhase + dt * wheelRps) % 1.0 + 1.0) % 1.0
+
+                    val pFracR = dClamp((smoothW / 1000.0) / 6.0, 0.0, 1.0)
+                    val rotorRps = (0.45 + 2.95 * (0.45 * pFracR + 0.55 * kotlin.math.sqrt(pFracR))) * driveDir
+                    state.rotorPhase = ((state.rotorPhase + dt * rotorRps) % 1.0 + 1.0) % 1.0
+                } else if (smoothW < -50.0) {
+                    val rFrac = dClamp((-smoothW / 1000.0) / 3.0, 0.0, 1.0)
+                    val wheelRps = -(0.05 + 0.22 * (0.40 * rFrac + 0.60 * kotlin.math.sqrt(rFrac)))
+                    state.wheelPhase = ((state.wheelPhase + dt * wheelRps) % 1.0 + 1.0) % 1.0
+
+                    val rotorRps = -(0.50 + 2.10 * (0.45 * rFrac + 0.55 * kotlin.math.sqrt(rFrac)))
+                    state.rotorPhase = ((state.rotorPhase + dt * rotorRps) % 1.0 + 1.0) % 1.0
                 }
-            } else {
-                dClamp(speed / 260.0, 0.02, 0.315)
+                // |smoothW| <= 50W (0 kW): completely stationary!
+            } else if (speed >= 0.3) {
+                val wheelRps = dClamp(speed / 260.0, 0.02, 0.315) * driveDir
+                state.wheelPhase = ((state.wheelPhase + dt * wheelRps) % 1.0 + 1.0) % 1.0
+
+                val rotorRps = dClamp(speed / 28.0, 0.40, 3.20) * driveDir
+                state.rotorPhase = ((state.rotorPhase + dt * rotorRps) % 1.0 + 1.0) % 1.0
             }
-            val nextWheel = state.wheelPhase + dt * revPerSec * wheelDir
-            state.wheelPhase = ((nextWheel % 1.0) + 1.0) % 1.0
         }
         state.powerDialGSmooth = reactiveExpEase(state.powerDialGSmooth, gRaw, dt, 0.22)
         state.powerDialGearHoldSec = dMin(99.0, state.powerDialGearHoldSec + dt)
