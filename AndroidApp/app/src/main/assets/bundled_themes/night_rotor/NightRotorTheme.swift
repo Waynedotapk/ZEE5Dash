@@ -1168,7 +1168,7 @@ private func drawNrDial(
         locations: [0.55, 1.0]
     )
 
-    // 2. Rotating 46-blade turbine ring (stationary at 0 km/h, spins strictly proportional to speed)
+    // 2. Rotating 46-blade turbine ring (stationary at 0 km/h, spins proportional to live power)
     let rotDeg = ctx.fx.wheelPhase * 360.0
     let bladeStep = 360.0 / 46.0
     for i in 0..<46 {

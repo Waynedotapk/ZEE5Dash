@@ -537,8 +537,20 @@ fun beginReactiveThemeFrame(themeKey: String, canvas: DashCanvas, state: Reactiv
         state.ambientPhase = dRem(state.ambientPhase + dt * (0.65 + targetOut * 1.85), 1.0)
         if (speed >= 0.3) {
             val wheelDir = if (s.vehicleGear.rawValue == -1 || s.vehicleGear.label == "R") -1.0 else 1.0
-            // 0..80 km/h maps linearly to 0..110.8 deg/s (< 3.91 deg/frame at 30 FPS -> zero wagon-wheel aliasing for 46-blade rotors)
-            val nextWheel = state.wheelPhase + dt * (speed / 260.0) * wheelDir
+            val revPerSec = if (s.vehiclePowerWatts != null) {
+                val smoothW = state.powerDialWattsSmooth
+                if (smoothW >= 0.0) {
+                    val pFrac = dClamp((smoothW / 1000.0) / 6.5, 0.0, 1.0)
+                    // 0 kW coast -> 0.025 rev/s (9 deg/s); 1.5 kW -> 50 deg/s; 5 kW -> 97 deg/s; 6.5+ kW -> 113 deg/s (< 3.91 deg/frame Nyquist ceiling)
+                    0.025 + 0.290 * (0.35 * pFrac + 0.65 * kotlin.math.sqrt(pFrac))
+                } else {
+                    val rFrac = dClamp((-smoothW) / 1500.0, 0.0, 1.0)
+                    0.025 + 0.075 * rFrac
+                }
+            } else {
+                dClamp(speed / 260.0, 0.02, 0.315)
+            }
+            val nextWheel = state.wheelPhase + dt * revPerSec * wheelDir
             state.wheelPhase = ((nextWheel % 1.0) + 1.0) % 1.0
         }
         state.powerDialGSmooth = reactiveExpEase(state.powerDialGSmooth, gRaw, dt, 0.22)
