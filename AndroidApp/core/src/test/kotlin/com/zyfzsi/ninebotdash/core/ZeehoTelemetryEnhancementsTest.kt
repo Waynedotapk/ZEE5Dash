@@ -70,12 +70,13 @@ class ZeehoTelemetryEnhancementsTest {
     }
 
     @Test
-    fun energyTrackerComputesRangeFromBmsAhAndLearnsPersistedWhPerKm() {
+    fun energyTrackerComputesRangeFromBmsAhAndLearns20KmRollingAndSocBands() {
         val tracker = ZeehoEnergyAndRideTracker(initialLearnedWhPerKm = 28.0)
         val bms = BMSTelemetry(
             socPercent = 80,
             packVoltageVolts = 74.0,
-            remainingCapacityAh = 30.0
+            remainingCapacityAh = 30.0,
+            designCapacityAh = 37.5
         )
 
         // Cold-start range: 30Ah * 72V * 0.94 / 28.0 Wh/km = 72.51 km
@@ -97,9 +98,11 @@ class ZeehoTelemetryEnhancementsTest {
         // Simulate a 2.0 km ride at 36 km/h (200 seconds) drawing 1440 W -> 80 Wh consumed -> 40 Wh/km
         var t = 100.0
         var dist = 0.0
+        var remAh = 30.0
         repeat(200) {
             t += 1.0
             dist += 0.01
+            remAh -= 0.0054 // ~1.08 Ah over 2 km at 74V (~80 Wh)
             tracker.step(
                 uptimeSec = t,
                 isSimulated = false,
@@ -108,9 +111,9 @@ class ZeehoTelemetryEnhancementsTest {
                 speedKmh = 36.0,
                 powerWatts = 1440.0,
                 nominalVolts = 72,
-                packVolts = 73.2,
+                packVolts = 74.0,
                 bmsConnected = true,
-                bmsTelemetry = bms
+                bmsTelemetry = bms.copy(remainingCapacityAh = remAh)
             )
         }
 
@@ -125,8 +128,16 @@ class ZeehoTelemetryEnhancementsTest {
         assertEquals(1_730_000_500_000L, summary.endedAtEpochMs)
         // Idempotent second finish call returns null
         assertNull(tracker.finishRideSession("duplicate", endedAtEpochMs = 1_730_000_501_000L).first)
-        // EMA moved upward from 28.0 toward 40.0 (alpha = 2 / 10 = 0.20 -> 30.4 Wh/km)
-        assertEquals(30.4, tracker.learnedWhPerKm, 0.2)
+        // Rolling 20 km window now has 2.0 km at 40 Wh/km
+        assertEquals(40.0, tracker.learnedWhPerKm, 0.6)
+
+        // Serialization round-trip preserves both SOC bands and rolling window with O(1) bounded size
+        val exported = tracker.exportSerializedState()
+        assertTrue(exported.length < 4096)
+        val restored = ZeehoEnergyAndRideTracker(initialSerializedState = exported)
+        assertEquals(tracker.learnedWhPerKm, restored.learnedWhPerKm, 0.2)
+        assertEquals(tracker.snapshotModel().coveredBandCount, restored.snapshotModel().coveredBandCount)
+        assertEquals(2.0, restored.snapshotModel().recentWindowKm, 0.05)
 
         // Micro-trip (<0.15 km) must not overwrite summary or pollute learned baseline
         val before = tracker.learnedWhPerKm
@@ -161,39 +172,121 @@ class ZeehoTelemetryEnhancementsTest {
     }
 
     @Test
-    fun powertrainAlertEvaluatorRespectsCustomThresholdsAndIsSilentWhenNormal() {
-        val customCfg = ZeehoPowertrainAlertConfig(
+    fun dualLayerModelDistinguishesHighVsLowSocStagesAndCaps20KmWindowFor72V100Ah() {
+        val tracker = ZeehoEnergyAndRideTracker()
+        // 72V 100Ah pack: ride 15 km in band 9 (90-100%, 80V) at ~26 Wh/km, then 15 km in band 1 (10-20%, 67V) at ~38 Wh/km
+        var t = 10.0
+        var dist = 0.0
+        var remAhHigh = 98.0
+        repeat(1500) { // 15 km
+            t += 1.0
+            dist += 0.01
+            remAhHigh -= 0.00325 // ~4.875 Ah over 15 km -> ~3.08 km/Ah
+            tracker.step(
+                uptimeSec = t,
+                isSimulated = false,
+                tripDistanceKm = dist,
+                tripDurationSec = t - 10.0,
+                speedKmh = 36.0,
+                powerWatts = 936.0, // 26 Wh/km
+                nominalVolts = 72,
+                packVolts = 80.0,
+                bmsConnected = true,
+                bmsTelemetry = BMSTelemetry(
+                    socPercent = 95,
+                    packVoltageVolts = 80.0,
+                    remainingCapacityAh = remAhHigh,
+                    designCapacityAh = 100.0
+                )
+            )
+        }
+        var remAhLow = 19.0
+        repeat(1500) { // another 15 km (total 30 km -> rolling window capped at 20 km!)
+            t += 1.0
+            dist += 0.01
+            remAhLow -= 0.00567 // ~8.5 Ah over 15 km -> ~1.76 km/Ah
+            tracker.step(
+                uptimeSec = t,
+                isSimulated = false,
+                tripDistanceKm = dist,
+                tripDurationSec = t - 10.0,
+                speedKmh = 36.0,
+                powerWatts = 1368.0, // 38 Wh/km
+                nominalVolts = 72,
+                packVolts = 67.0,
+                bmsConnected = true,
+                bmsTelemetry = BMSTelemetry(
+                    socPercent = 15,
+                    packVoltageVolts = 67.0,
+                    remainingCapacityAh = remAhLow,
+                    designCapacityAh = 100.0
+                )
+            )
+        }
+
+        val snap = tracker.snapshotModel()
+        assertEquals(20.0, snap.recentWindowKm, 0.25)
+        assertTrue(snap.coveredBandCount >= 2)
+        val band9KmPerAh = snap.bands[9].kmPerAh
+        val band1KmPerAh = snap.bands[1].kmPerAh
+        assertNotNull(band9KmPerAh)
+        assertNotNull(band1KmPerAh)
+        assertTrue("High SOC band should yield more km/Ah than low SOC band", band9KmPerAh!! > band1KmPerAh!! + 0.5)
+        // Recency-weighted recent 20 km (15 km newest @ 38 + 5 km older @ 26) must weight 38 Wh/km heavily (>35)
+        assertTrue(snap.recentWhPerKm > 35.0)
+        // Serialized payload remains compact even after 30 km of micro-segments
+        assertTrue(tracker.exportSerializedState().length < 4096)
+    }
+
+    @Test
+    fun powertrainAlertEvaluatorRespectsCustomAndNullableThresholds() {
+        // Default config has all null thresholds -> completely silent without forced recommended defaults
+        val blankCfg = ZeehoPowertrainAlertConfig(enabled = true)
+        assertFalse(blankCfg.hasAnyThreshold)
+        assertNull(
+            ZeehoPowertrainAlertEvaluator.evaluate(
+                config = blankCfg,
+                controllerConnected = true,
+                controllerTelemetry = ExternalControllerTelemetry(controllerTempC = 110, motorTempC = 135),
+                bmsConnected = true,
+                bmsTelemetry = BMSTelemetry(temperaturesC = listOf(65.0), deltaCellMillivolts = 180)
+            )
+        )
+
+        // Custom thresholds only trigger on user-populated fields
+        val partialCfg = ZeehoPowertrainAlertConfig(
             enabled = true,
             controllerTempWarnC = 80,
-            motorTempWarnC = 105,
+            motorTempWarnC = null,
             batteryTempWarnC = 50,
             cellDeltaWarnMv = 80
         )
 
         val normalAlert = ZeehoPowertrainAlertEvaluator.evaluate(
-            config = customCfg,
+            config = partialCfg,
             controllerConnected = true,
-            controllerTelemetry = ExternalControllerTelemetry(controllerTempC = 72, motorTempC = 90),
+            controllerTelemetry = ExternalControllerTelemetry(controllerTempC = 72, motorTempC = 140),
             bmsConnected = true,
             bmsTelemetry = BMSTelemetry(temperaturesC = listOf(38.0, 41.0), deltaCellMillivolts = 35)
         )
         assertNull(normalAlert)
 
         val hotAlert = ZeehoPowertrainAlertEvaluator.evaluate(
-            config = customCfg,
+            config = partialCfg,
             controllerConnected = true,
-            controllerTelemetry = ExternalControllerTelemetry(controllerTempC = 94, motorTempC = 98),
+            controllerTelemetry = ExternalControllerTelemetry(controllerTempC = 94, motorTempC = 140),
             bmsConnected = true,
             bmsTelemetry = BMSTelemetry(temperaturesC = listOf(42.0, 52.0), deltaCellMillivolts = 115)
         )
         assertNotNull(hotAlert)
         assertTrue(hotAlert!!.isCritical)
         assertTrue(hotAlert.text.contains("控温 94°C"))
+        assertFalse(hotAlert.text.contains("电机"))
         assertTrue(hotAlert.text.contains("电池 52°C"))
         assertTrue(hotAlert.text.contains("压差 115mV"))
 
         val disabledAlert = ZeehoPowertrainAlertEvaluator.evaluate(
-            config = customCfg.copy(enabled = false),
+            config = partialCfg.copy(enabled = false),
             controllerConnected = true,
             controllerTelemetry = ExternalControllerTelemetry(controllerTempC = 110),
             bmsConnected = true,

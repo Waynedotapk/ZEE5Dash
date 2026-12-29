@@ -54,12 +54,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Info
@@ -72,6 +79,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -81,6 +91,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -132,6 +143,7 @@ import com.zyfzsi.ninebotdash.core.telemetry.CustomWallpaperConfig
 import com.zyfzsi.ninebotdash.core.telemetry.DashboardTheme
 import com.zyfzsi.ninebotdash.core.telemetry.DemoRideSimulator
 import com.zyfzsi.ninebotdash.core.telemetry.MediaReading
+import com.zyfzsi.ninebotdash.core.telemetry.NitroReading
 import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySnapshot
 import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySource
 import com.zyfzsi.ninebotdash.core.telemetry.ThemeFavorites
@@ -143,8 +155,11 @@ import com.zyfzsi.ninebotdash.renderer.DashScreenProfile
 import com.zyfzsi.ninebotdash.renderer.hottheme.AndroidHotThemeStore
 import com.zyfzsi.ninebotdash.storage.AndroidCustomWallpaperStore
 import java.util.Calendar
+import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -412,6 +427,7 @@ fun ThemeGalleryPage(
     var previewScenario by remember { mutableStateOf(GalleryPreviewScenario.BLE_POWER) }
     var previewScreen by remember { mutableStateOf(GalleryPreviewScreen.fromModel(currentDashboardModel)) }
     var isSimulatingRide by remember { mutableStateOf(false) }
+    var showSimulatorPlayground by remember { mutableStateOf(false) }
     var showKeepoutGuides by remember { mutableStateOf(false) }
     val galleryMaxScaleKmh = if (maxScaleKmh == 25.0) 25.0 else 80.0
     var previewBitmap by remember(galleryMaxScaleKmh) { mutableStateOf<Bitmap?>(null) }
@@ -480,10 +496,10 @@ fun ThemeGalleryPage(
         }
     }
 
-    // Live / static pinned preview renderer (strictly paused whenever tab is hidden or app paused).
-    val shouldAnimate = isActiveTab && isSimulatingRide && isResumed
-    LaunchedEffect(inspectedDescriptor, previewScenario, previewScreen, showKeepoutGuides, shouldAnimate, isActiveTab, wallpaperChangeCounter, hotThemeChangeCounter, galleryMaxScaleKmh) {
-        if (!isActiveTab) return@LaunchedEffect
+    // Live / static pinned preview renderer (strictly paused whenever tab is hidden, playground open, or app paused).
+    val shouldAnimate = isActiveTab && isSimulatingRide && isResumed && !showSimulatorPlayground
+    LaunchedEffect(inspectedDescriptor, previewScenario, previewScreen, showKeepoutGuides, shouldAnimate, isActiveTab, showSimulatorPlayground, wallpaperChangeCounter, hotThemeChangeCounter, galleryMaxScaleKmh) {
+        if (!isActiveTab || showSimulatorPlayground) return@LaunchedEffect
         if (shouldAnimate) {
             var lastNs = System.nanoTime()
             while (isActive) {
@@ -607,7 +623,9 @@ fun ThemeGalleryPage(
         }
     }
 
-    BackHandler(enabled = isActiveTab && isZoomed) { isZoomed = false }
+    BackHandler(enabled = isActiveTab && (isZoomed || showSimulatorPlayground)) {
+        if (showSimulatorPlayground) showSimulatorPlayground = false else isZoomed = false
+    }
 
     val previewAspect = (previewScreen.profile.width / previewScreen.profile.height.coerceAtLeast(1.0)).toFloat()
     val isPreviewCovered = previewScreen.profile.isCoveredBy(inspectedDescriptor.compatibility)
@@ -777,6 +795,10 @@ fun ThemeGalleryPage(
                     descriptor = inspectedDescriptor,
                     currentModel = currentDashboardModel,
                     isAlreadyActive = inspectedDescriptor.selection == activeSelection,
+                    onOpenSimulator = {
+                        isSimulatingRide = false
+                        showSimulatorPlayground = true
+                    },
                     onApply = {
                         if (inspectedDescriptor.selection != activeSelection) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -785,6 +807,27 @@ fun ThemeGalleryPage(
                     }
                 )
             }
+        }
+
+        if (showSimulatorPlayground) {
+            ThemeSimulatorPlaygroundOverlay(
+                runtime = runtime,
+                descriptor = inspectedDescriptor,
+                screenProfile = previewScreen.profile,
+                aspect = previewAspect,
+                maxScaleKmh = galleryMaxScaleKmh,
+                isAlreadyActive = inspectedDescriptor.selection == activeSelection,
+                canStep = filteredThemes.size > 1,
+                onPrevTheme = { stepTheme(-1) },
+                onNextTheme = { stepTheme(1) },
+                onApply = {
+                    if (inspectedDescriptor.selection != activeSelection) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onApplySelection(inspectedDescriptor.selection)
+                    }
+                },
+                onClose = { showSimulatorPlayground = false }
+            )
         }
 
         if (isZoomed) {
@@ -1045,25 +1088,6 @@ private fun GalleryPreviewStage(
                     onClick = onToggleFavorite,
                     size = 30.dp
                 )
-                Surface(
-                    color = if (isSimulatingRide) DashColors.Cyan.copy(alpha = 0.18f) else DashColors.CardSurfaceHigh,
-                    shape = DashShapes.Pill,
-                    border = BorderStroke(
-                        1.dp,
-                        if (isSimulatingRide) DashColors.Cyan.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.10f)
-                    ),
-                    modifier = Modifier
-                        .clip(DashShapes.Pill)
-                        .clickable { onToggleSimulateRide(!isSimulatingRide) }
-                ) {
-                    Text(
-                        if (isSimulatingRide) "模拟中" else "模拟",
-                        color = if (isSimulatingRide) DashColors.Cyan else DashColors.TextSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                    )
-                }
                 if (onRequestUninstall != null) {
                     Box(
                         modifier = Modifier
@@ -1317,23 +1341,51 @@ private fun GalleryApplyBar(
     descriptor: AnyThemeDescriptor,
     currentModel: NinebotDashboardModel,
     isAlreadyActive: Boolean,
+    onOpenSimulator: () -> Unit,
     onApply: () -> Unit
 ) {
     val isBlockedByBrand = descriptor.capabilities.requiresNinebotBLE &&
         !descriptor.compatibility.supports(currentModel.brand)
     val isDisabled = isAlreadyActive || isBlockedByBrand
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(DashColors.BgObsidian)
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        OutlinedButton(
+            onClick = onOpenSimulator,
+            modifier = Modifier.weight(0.88f).height(52.dp),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, DashColors.Cyan.copy(alpha = 0.48f)),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = DashColors.Cyan.copy(alpha = 0.08f),
+                contentColor = DashColors.Cyan
+            ),
+            contentPadding = PaddingValues(horizontal = 12.dp)
+        ) {
+            Icon(
+                Icons.Default.PlayArrow,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                "模拟骑行",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+                maxLines = 1
+            )
+        }
+
         Button(
             onClick = onApply,
             enabled = !isDisabled,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.weight(1.12f).height(52.dp),
+            shape = RoundedCornerShape(16.dp),
             border = when {
                 isBlockedByBrand -> BorderStroke(1.dp, DashColors.Amber.copy(alpha = 0.42f))
                 isAlreadyActive -> BorderStroke(1.dp, DashColors.CardBorder)
@@ -1344,31 +1396,32 @@ private fun GalleryApplyBar(
                 contentColor = DashColors.OnCyan,
                 disabledContainerColor = DashColors.CardSurfaceHigh,
                 disabledContentColor = if (isBlockedByBrand) DashColors.Amber else DashColors.TextSecondary
-            )
+            ),
+            contentPadding = PaddingValues(horizontal = 12.dp)
         ) {
             if (isBlockedByBrand) {
                 Icon(
                     Icons.Default.Warning,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(17.dp)
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
             } else if (isAlreadyActive) {
                 Icon(
                     Icons.Default.CheckCircle,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(17.dp)
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
             }
             Text(
                 when {
-                    isBlockedByBrand -> "仅支持ZEEHO蓝牙车型，不支持${currentModel.brand.displayName}"
-                    isAlreadyActive -> "当前已使用「${descriptor.displayName}」"
-                    else -> "应用「${descriptor.displayName}」"
+                    isBlockedByBrand -> "不支持${currentModel.brand.displayName}"
+                    isAlreadyActive -> "已使用"
+                    else -> "应用主题"
                 },
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 15.5.sp,
+                fontSize = 15.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -2104,6 +2157,710 @@ private fun GalleryOverlayTag(text: String, dotColor: Color, modifier: Modifier 
     ) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
         Text(text, color = Color.White.copy(alpha = 0.92f), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Dedicated Interactive Theme Simulator Playground                           */
+/* -------------------------------------------------------------------------- */
+
+private data class SimGearOption(
+    val raw: Int,
+    val badge: String,
+    val name: String,
+    val accent: Color
+)
+
+private val SIM_GEAR_OPTIONS = listOf(
+    SimGearOption(-3, "P", "PARK 驻车", Color(0xFF94A3B8)),
+    SimGearOption(-2, "H", "HOLD 坡道", Color(0xFF38BDF8)),
+    SimGearOption(-1, "R", "REV 倒车", Color(0xFFF59E0B)),
+    SimGearOption(1, "1", "ASSIST", Color(0xFF22D3EE)),
+    SimGearOption(2, "2", "ECO", Color(0xFF34D399)),
+    SimGearOption(3, "3", "STREET", Color(0xFF38BDF8)),
+    SimGearOption(4, "S", "ZEEHO SPORT", Color(0xFFFF4D5A))
+)
+
+private val SIM_DEMO_LYRICS = listOf(
+    "风吹过空旷的公路尽头",
+    "城市霓虹在后视镜里倒退",
+    "拧下电门听见电流轻啸",
+    "夜色与仪表光轨并肩同行",
+    "无需目的地只管向前巡航"
+)
+
+@Composable
+private fun ThemeSimulatorPlaygroundOverlay(
+    runtime: DashboardRuntime,
+    descriptor: AnyThemeDescriptor,
+    screenProfile: DashScreenProfile,
+    aspect: Float,
+    maxScaleKmh: Double,
+    isAlreadyActive: Boolean,
+    canStep: Boolean,
+    onPrevTheme: () -> Unit,
+    onNextTheme: () -> Unit,
+    onApply: () -> Unit,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val simRenderer = remember(context, runtime) {
+        AndroidDashboardRenderer(context.applicationContext, hotThemeStore = runtime.hotThemeStore).apply {
+            setDynamicMediaAlbumArt(runtime.demoAlbumArtBitmap())
+        }
+    }
+    val simMutex = remember { Mutex() }
+
+    // Interactive simulator controls
+    var gearIndex by remember { mutableIntStateOf(5) } // Default: 3 (STREET)
+    var musicEnabled by remember { mutableStateOf(false) }
+    var nitroEnabled by remember { mutableStateOf(false) }
+    var autoCruise by remember { mutableStateOf(true) }
+    var manualSpeedKmh by remember { mutableFloatStateOf(46f) }
+    var manualPowerWatts by remember { mutableFloatStateOf(1650f) }
+    var batteryPercent by remember { mutableIntStateOf(82) }
+    var frameBitmap by remember { mutableStateOf<Bitmap?>(null) }
+
+    val currentGear = SIM_GEAR_OPTIONS[gearIndex.coerceIn(0, SIM_GEAR_OPTIONS.lastIndex)]
+    val nitroColorId = remember(runtime) { runtime.uiState.value.nitroColorPreset.rawValue }
+
+    fun selectGearIndex(nextIdx: Int) {
+        val clamped = nextIdx.coerceIn(0, SIM_GEAR_OPTIONS.lastIndex)
+        if (clamped == gearIndex) return
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        gearIndex = clamped
+        val g = SIM_GEAR_OPTIONS[clamped]
+        when (g.raw) {
+            -3 -> {
+                manualSpeedKmh = 0f
+                manualPowerWatts = 0f
+            }
+            -2 -> {
+                manualSpeedKmh = 0f
+                manualPowerWatts = 150f
+            }
+            -1 -> {
+                manualSpeedKmh = manualSpeedKmh.coerceIn(0f, 8f).let { if (it < 1f) 5f else it }
+                manualPowerWatts = 280f
+            }
+            else -> {
+                if (manualSpeedKmh < 1f && !autoCruise) {
+                    manualSpeedKmh = when (g.raw) {
+                        1 -> 12f
+                        2 -> 32f
+                        3 -> 48f
+                        else -> 68f
+                    }
+                    manualPowerWatts = when (g.raw) {
+                        1 -> 350f
+                        2 -> 950f
+                        3 -> 1750f
+                        else -> 4200f
+                    }
+                }
+            }
+        }
+    }
+
+    // Dedicated 30 FPS interactive renderer loop (never touches live bike streaming or telemetry)
+    LaunchedEffect(descriptor, screenProfile, maxScaleKmh) {
+        var elapsedSec = 0.0
+        var tripKm = 12.4
+        var lastNs = System.nanoTime()
+        val speedHist = ArrayDeque<Double>(24)
+        var lastHistSec = -1.0
+        while (isActive) {
+            val nowNs = System.nanoTime()
+            val dt = ((nowNs - lastNs) / 1_000_000_000.0).coerceIn(0.016, 0.10)
+            lastNs = nowNs
+            elapsedSec += dt
+
+            val g = SIM_GEAR_OPTIONS[gearIndex.coerceIn(0, SIM_GEAR_OPTIONS.lastIndex)]
+            val (liveSpeed, livePower) = when (g.raw) {
+                -3 -> 0.0 to 0.0 // PARK
+                -2 -> 0.0 to 150.0 // HILL HOLD
+                -1 -> {
+                    val spd = if (autoCruise) 4.5 + 1.8 * sin(elapsedSec * 1.4) else manualSpeedKmh.toDouble().coerceIn(0.0, 12.0)
+                    spd to (if (autoCruise) 260.0 + 90.0 * sin(elapsedSec * 1.4) else manualPowerWatts.toDouble().coerceIn(0.0, 900.0))
+                }
+                else -> {
+                    if (autoCruise) {
+                        val (baseSpd, ampSpd, baseW, ampW) = when (g.raw) {
+                            1 -> listOf(10.0, 4.0, 280.0, 140.0)
+                            2 -> listOf(30.0, 10.0, 820.0, 520.0)
+                            3 -> listOf(46.0, 15.0, 1550.0, 1450.0)
+                            else -> listOf(62.0, 14.0, 3200.0, 2600.0)
+                        }
+                        val wave = sin(elapsedSec * 0.85)
+                        val regenDip = sin(elapsedSec * 0.42)
+                        val spd = (baseSpd + ampSpd * wave).coerceIn(0.0, maxScaleKmh)
+                        val pwr = if (regenDip < -0.78 && !nitroEnabled) {
+                            -650.0 - 450.0 * abs(regenDip + 0.78)
+                        } else {
+                            (baseW + ampW * wave + if (nitroEnabled) 1800.0 else 0.0).coerceIn(-1500.0, 6500.0)
+                        }
+                        spd to pwr
+                    } else {
+                        manualSpeedKmh.toDouble().coerceIn(0.0, maxScaleKmh) to
+                            manualPowerWatts.toDouble().coerceIn(-1500.0, 6500.0)
+                    }
+                }
+            }
+
+            tripKm += liveSpeed * (dt / 3600.0)
+            if (elapsedSec - lastHistSec >= 0.25) {
+                lastHistSec = elapsedSec
+                speedHist.addLast(liveSpeed)
+                while (speedHist.size > 16) speedHist.removeFirst()
+            }
+
+            val soc = batteryPercent.coerceIn(5, 100)
+            val packVolts = 64.0 + (soc / 100.0) * 19.6
+            val estRange = (soc / 100.0) * 235.0
+            val lyricIdx = ((elapsedSec / 3.2).toInt()) % SIM_DEMO_LYRICS.size
+            val media = if (musicEnabled) {
+                MediaReading(
+                    isPlaying = true,
+                    title = SIM_DEMO_LYRICS[lyricIdx],
+                    artist = "ZEEHO Original · Night Run",
+                    album = "Midnight Drive",
+                    progress = ((elapsedSec * 0.018) % 1.0),
+                    durationSec = 214.0,
+                    hasAlbumArt = true,
+                    artToken = 1
+                )
+            } else {
+                MediaReading()
+            }
+            val nitro = if (nitroEnabled) {
+                NitroReading(
+                    isEnabled = true,
+                    hasTank = true,
+                    isOpen = true,
+                    isActive = true,
+                    levelPercent = 82.0 + 10.0 * sin(elapsedSec * 2.5),
+                    intensity = 0.92,
+                    isFactorySource = false,
+                    colorId = nitroColorId,
+                    strobeDelaySec = 0.0
+                )
+            } else {
+                NitroReading()
+            }
+
+            val snap = TelemetrySnapshot(
+                speedKmh = liveSpeed,
+                maxSpeedKmh = max(liveSpeed, 68.5),
+                avgSpeedKmh = 38.4,
+                tripDistanceKm = tripKm,
+                tripDurationSec = 1140.0 + elapsedSec,
+                altitudeMeters = 42.0,
+                headingDegrees = (128.0 + elapsedSec * 4.0) % 360.0,
+                gpsAccuracyMeters = 2.8,
+                hasGPSFix = true,
+                longitudinalG = if (nitroEnabled) 0.58 else (livePower / 6000.0).coerceIn(-0.4, 0.5),
+                telemetrySource = TelemetrySource.EXTERNAL_CONTROLLER,
+                vehiclePowerWatts = livePower,
+                peakPowerWatts = max(livePower, 4850.0),
+                peakRegenWatts = -920.0,
+                vehicleBatteryPercent = soc,
+                vehicleBatteryVoltage = packVolts,
+                batterySourceKind = BatterySourceKind.SMART_BMS,
+                batteryNominalVoltage = 72,
+                vehicleRangeKm = estRange,
+                vehicleMainPowerOn = true,
+                bleConnected = true,
+                batteryLevel = soc / 100.0,
+                speedHistory = speedHist.toList(),
+                timestampMs = System.currentTimeMillis(),
+                isSimulated = true,
+                dashboardConnected = true,
+                maxScaleKmh = maxScaleKmh,
+                tirePressure = TirePressureReading.SAMPLE_PREVIEW,
+                nitro = nitro,
+                vehicleGear = VehicleGearReading.fromExternalControllerRaw(g.raw),
+                media = media
+            )
+
+            val rendered = withContext(Dispatchers.Default) {
+                simMutex.withLock {
+                    simRenderer.renderStandaloneBitmap(
+                        snapshot = snap,
+                        selection = descriptor.selection,
+                        screenProfile = screenProfile,
+                        drawKeepoutGuides = false
+                    )
+                }
+            }
+            frameBitmap = rendered
+            delay(33L)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF07090E))
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+    ) {
+        // Top Header Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(DashColors.CardSurface)
+                    .border(1.dp, DashColors.CardBorder, CircleShape)
+                    .clickable(onClick = onClose),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "退出模拟骑行",
+                    tint = DashColors.TextPrimary,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    descriptor.displayName,
+                    color = DashColors.TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "专属模拟骑行演示台 · 30 FPS 实时渲染",
+                    color = DashColors.TextSecondary,
+                    fontSize = 11.5.sp
+                )
+            }
+            Surface(
+                color = if (isAlreadyActive) DashColors.CardSurface else DashColors.Cyan,
+                shape = DashShapes.Pill,
+                border = if (isAlreadyActive) BorderStroke(1.dp, DashColors.CardBorder) else null,
+                modifier = Modifier
+                    .clip(DashShapes.Pill)
+                    .clickable(enabled = !isAlreadyActive, onClick = onApply)
+            ) {
+                Text(
+                    if (isAlreadyActive) "已使用" else "应用主题",
+                    color = if (isAlreadyActive) DashColors.TextSecondary else DashColors.OnCyan,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                )
+            }
+        }
+
+        // Live 1024x480 Dashboard Stage
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(aspect)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.Black)
+                    .border(1.2.dp, currentGear.accent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                    .then(rememberThemeSwipeModifier(enabled = canStep, onPrev = onPrevTheme, onNext = onNextTheme)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (frameBitmap != null) {
+                    Image(
+                        bitmap = frameBitmap!!.asImageBitmap(),
+                        contentDescription = "模拟骑行实时仪表",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    CircularProgressIndicator(
+                        color = DashColors.Cyan,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+                if (canStep) {
+                    GalleryStepButton(
+                        icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        description = "上一个主题",
+                        onClick = onPrevTheme,
+                        modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp)
+                    )
+                    GalleryStepButton(
+                        icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        description = "下一个主题",
+                        onClick = onNextTheme,
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // Scrollable Interactive Control Deck
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // 1. Gear Control Deck (- / + and 7-gear direct selector)
+            Surface(
+                color = DashColors.CardSurface,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, DashColors.CardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            color = DashColors.CardSurfaceHigh,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+                            modifier = Modifier
+                                .height(46.dp)
+                                .width(66.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(enabled = gearIndex > 0) { selectGearIndex(gearIndex - 1) }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.Remove,
+                                    contentDescription = "降档",
+                                    tint = if (gearIndex > 0) DashColors.TextPrimary else DashColors.TextTertiary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    "降档",
+                                    color = if (gearIndex > 0) DashColors.TextPrimary else DashColors.TextTertiary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(currentGear.accent.copy(alpha = 0.14f))
+                                .border(1.dp, currentGear.accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                "${currentGear.badge} · ${currentGear.name}",
+                                color = currentGear.accent,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.5.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+
+                        Surface(
+                            color = DashColors.CardSurfaceHigh,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+                            modifier = Modifier
+                                .height(46.dp)
+                                .width(66.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(enabled = gearIndex < SIM_GEAR_OPTIONS.lastIndex) { selectGearIndex(gearIndex + 1) }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = "升档",
+                                    tint = if (gearIndex < SIM_GEAR_OPTIONS.lastIndex) DashColors.TextPrimary else DashColors.TextTertiary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    "升档",
+                                    color = if (gearIndex < SIM_GEAR_OPTIONS.lastIndex) DashColors.TextPrimary else DashColors.TextTertiary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SIM_GEAR_OPTIONS.forEachIndexed { idx, opt ->
+                            val selected = idx == gearIndex
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) opt.accent else DashColors.BgObsidian)
+                                    .border(
+                                        1.dp,
+                                        if (selected) opt.accent else Color.White.copy(alpha = 0.08f),
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .clickable { selectGearIndex(idx) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    opt.badge,
+                                    color = if (selected) Color(0xFF07090E) else DashColors.TextSecondary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Feature Toggle Tiles (Music/Lyrics, Nitro, Auto-Cruise, Zero-Speed Standstill)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SimFeatureToggleCard(
+                    title = "音乐 / 歌词",
+                    subtitle = if (musicEnabled) "已开启 · 实时滚动歌词" else "已关闭 · 纯仪表布局",
+                    icon = Icons.Default.MusicNote,
+                    accent = DashColors.Cyan,
+                    active = musicEnabled,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        musicEnabled = !musicEnabled
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                SimFeatureToggleCard(
+                    title = "氮气加速",
+                    subtitle = if (nitroEnabled) "已激活 · 氮气特效中" else "已关闭",
+                    icon = Icons.Default.Bolt,
+                    accent = DashColors.Purple,
+                    active = nitroEnabled,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        nitroEnabled = !nitroEnabled
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SimFeatureToggleCard(
+                    title = "自动巡航",
+                    subtitle = if (autoCruise) "车速与回收自动波动" else "手动滑杆精细控制",
+                    icon = Icons.Default.PlayArrow,
+                    accent = DashColors.Green,
+                    active = autoCruise,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        autoCruise = !autoCruise
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                val isStandstill = !autoCruise && manualSpeedKmh < 0.5f
+                SimFeatureToggleCard(
+                    title = "静止 / 起步",
+                    subtitle = if (isStandstill) "当前 0 km/h · 点此起步" else "一键归零测进场动画",
+                    icon = Icons.Default.Speed,
+                    accent = DashColors.Amber,
+                    active = isStandstill,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (isStandstill) {
+                            manualSpeedKmh = 46f
+                            manualPowerWatts = 1650f
+                            if (currentGear.raw <= -2) selectGearIndex(5)
+                        } else {
+                            autoCruise = false
+                            manualSpeedKmh = 0f
+                            manualPowerWatts = 0f
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // 3. Precision Telemetry Sliders (Speed, Power/Regen, Battery SOC)
+            Surface(
+                color = DashColors.CardSurface,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, DashColors.CardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SimSliderRow(
+                        label = "模拟车速",
+                        valueText = if (autoCruise) "自动巡航" else "${manualSpeedKmh.roundToInt()} km/h",
+                        value = manualSpeedKmh,
+                        range = 0f..maxScaleKmh.toFloat(),
+                        accent = DashColors.Cyan,
+                        onValueChange = {
+                            autoCruise = false
+                            manualSpeedKmh = it
+                            if (it > 0.5f && currentGear.raw <= -2) gearIndex = 5
+                        }
+                    )
+                    SimSliderRow(
+                        label = "输出功率 / 回收",
+                        valueText = if (autoCruise) "自动跟随" else {
+                            val w = manualPowerWatts.roundToInt()
+                            if (w < 0) "回收 ${abs(w)} W" else "$w W"
+                        },
+                        value = manualPowerWatts,
+                        range = -1500f..6000f,
+                        accent = if (manualPowerWatts < 0f) DashColors.Green else DashColors.Amber,
+                        onValueChange = {
+                            autoCruise = false
+                            manualPowerWatts = it
+                        }
+                    )
+                    SimSliderRow(
+                        label = "电池电量 (72V 100Ah)",
+                        valueText = "$batteryPercent%",
+                        value = batteryPercent.toFloat(),
+                        range = 5f..100f,
+                        accent = if (batteryPercent <= 20) DashColors.Red else DashColors.Green,
+                        onValueChange = { batteryPercent = it.roundToInt().coerceIn(5, 100) }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun SimFeatureToggleCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = if (active) accent.copy(alpha = 0.14f) else DashColors.CardSurface,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, if (active) accent.copy(alpha = 0.55f) else DashColors.CardBorder),
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(if (active) accent.copy(alpha = 0.22f) else DashColors.CardSurfaceHigh),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = if (active) accent else DashColors.TextSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    title,
+                    color = if (active) accent else DashColors.TextPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.5.sp,
+                    maxLines = 1
+                )
+                Text(
+                    subtitle,
+                    color = DashColors.TextSecondary,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimSliderRow(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    accent: Color,
+    onValueChange: (Float) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, color = DashColors.TextSecondary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+            Text(
+                valueText,
+                color = accent,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onValueChange,
+            valueRange = range,
+            colors = SliderDefaults.colors(
+                thumbColor = accent,
+                activeTrackColor = accent,
+                inactiveTrackColor = DashColors.CardSurfaceHigh
+            )
+        )
     }
 }
 

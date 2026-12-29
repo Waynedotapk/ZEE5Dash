@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -90,6 +91,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -458,7 +460,7 @@ fun SettingsSheet(
                 val ptCfg = state.powertrainAlertConfig
                 SwitchRow(
                     title = "三电超限红线微告警（车机顶层）",
-                    subtitle = "平时在仪表上 0 像素完全隐形；任一温度或压差达到下方自定义红线时，在车机顶部浮出微胶囊提醒",
+                    subtitle = "平时在仪表上 0 像素完全隐形；留空表示关闭该项监控，填入自定义数值即生效",
                     icon = Icons.Default.Warning,
                     iconTint = if (ptCfg.enabled) DashColors.Red else DashColors.TextSecondary,
                     accent = DashColors.Red,
@@ -472,76 +474,73 @@ fun SettingsSheet(
                 ) {
                     Column {
                         RowDivider(startInset = 16.dp)
-                        PowertrainThresholdSliderRow(
+                        PowertrainThresholdInputRow(
                             label = "控制器温度红线",
-                            valueText = "${ptCfg.controllerTempWarnC}°C",
-                            value = ptCfg.controllerTempWarnC.toFloat(),
-                            range = 65f..125f,
-                            steps = 11,
-                            onValueChange = { raw ->
-                                val stepped = ((raw / 5f).roundToInt() * 5).coerceIn(65, 125)
-                                if (stepped != ptCfg.controllerTempWarnC) {
-                                    onUpdatePowertrainAlertConfig(ptCfg.copy(controllerTempWarnC = stepped))
-                                }
+                            unit = "°C",
+                            value = ptCfg.controllerTempWarnC,
+                            maxDigits = 3,
+                            maxValue = 220,
+                            onValueChange = { v ->
+                                onUpdatePowertrainAlertConfig(ptCfg.copy(controllerTempWarnC = v))
                             }
                         )
                         RowDivider(startInset = 16.dp)
-                        PowertrainThresholdSliderRow(
+                        PowertrainThresholdInputRow(
                             label = "电机温度红线",
-                            valueText = "${ptCfg.motorTempWarnC}°C",
-                            value = ptCfg.motorTempWarnC.toFloat(),
-                            range = 80f..150f,
-                            steps = 13,
-                            onValueChange = { raw ->
-                                val stepped = ((raw / 5f).roundToInt() * 5).coerceIn(80, 150)
-                                if (stepped != ptCfg.motorTempWarnC) {
-                                    onUpdatePowertrainAlertConfig(ptCfg.copy(motorTempWarnC = stepped))
-                                }
+                            unit = "°C",
+                            value = ptCfg.motorTempWarnC,
+                            maxDigits = 3,
+                            maxValue = 250,
+                            onValueChange = { v ->
+                                onUpdatePowertrainAlertConfig(ptCfg.copy(motorTempWarnC = v))
                             }
                         )
                         RowDivider(startInset = 16.dp)
-                        PowertrainThresholdSliderRow(
+                        PowertrainThresholdInputRow(
                             label = "电池温度红线",
-                            valueText = "${ptCfg.batteryTempWarnC}°C",
-                            value = ptCfg.batteryTempWarnC.toFloat(),
-                            range = 40f..75f,
-                            steps = 6,
-                            onValueChange = { raw ->
-                                val stepped = ((raw / 5f).roundToInt() * 5).coerceIn(40, 75)
-                                if (stepped != ptCfg.batteryTempWarnC) {
-                                    onUpdatePowertrainAlertConfig(ptCfg.copy(batteryTempWarnC = stepped))
-                                }
+                            unit = "°C",
+                            value = ptCfg.batteryTempWarnC,
+                            maxDigits = 3,
+                            maxValue = 130,
+                            onValueChange = { v ->
+                                onUpdatePowertrainAlertConfig(ptCfg.copy(batteryTempWarnC = v))
                             }
                         )
                         RowDivider(startInset = 16.dp)
-                        PowertrainThresholdSliderRow(
+                        PowertrainThresholdInputRow(
                             label = "单体压差红线",
-                            valueText = "${ptCfg.cellDeltaWarnMv} mV",
-                            value = ptCfg.cellDeltaWarnMv.toFloat(),
-                            range = 30f..250f,
-                            steps = 21,
-                            onValueChange = { raw ->
-                                val stepped = ((raw / 10f).roundToInt() * 10).coerceIn(30, 250)
-                                if (stepped != ptCfg.cellDeltaWarnMv) {
-                                    onUpdatePowertrainAlertConfig(ptCfg.copy(cellDeltaWarnMv = stepped))
-                                }
+                            unit = "mV",
+                            value = ptCfg.cellDeltaWarnMv,
+                            maxDigits = 4,
+                            maxValue = 2000,
+                            onValueChange = { v ->
+                                onUpdatePowertrainAlertConfig(ptCfg.copy(cellDeltaWarnMv = v))
                             }
-                        )
-                        RowDivider(startInset = 16.dp)
-                        ListRow(
-                            title = "恢复推荐默认红线",
-                            subtitle = "控温 90°C · 电机 115°C · 电池 55°C · 压差 100mV",
-                            icon = Icons.Default.Shield,
-                            iconTint = DashColors.TextSecondary,
-                            showChevron = false,
-                            onClick = { onUpdatePowertrainAlertConfig(ZeehoPowertrainAlertConfig.DEFAULT) }
                         )
                     }
                 }
                 RowDivider()
+                val rm = state.rangeModelSnapshot
+                val subtitleText = if (rm.recentWindowKm >= 0.2) {
+                    String.format(
+                        Locale.US,
+                        "最近 %.1f km 加权 %.1f Wh/km · 工况 ×%.2f · 电量段 %d/10（累计 %.1f km）",
+                        rm.recentWindowKm,
+                        rm.recentWhPerKm,
+                        rm.styleFactor,
+                        rm.coveredBandCount,
+                        rm.totalLearnedKm
+                    )
+                } else {
+                    String.format(
+                        Locale.US,
+                        "待真实骑行积累样本（初始基准 %.1f Wh/km · 10 段电池画像 + 20 km 滚动窗口）",
+                        state.learnedWhPerKm
+                    )
+                }
                 ListRow(
-                    title = "自学习续航电耗基准",
-                    subtitle = String.format(Locale.US, "当前记忆 %.1f Wh/km（每次骑行自动修正，越骑越准）", state.learnedWhPerKm),
+                    title = "自学习续航模型（分段画像 + 20 km 窗口）",
+                    subtitle = subtitleText,
                     icon = Icons.Default.Bolt,
                     iconTint = DashColors.Cyan,
                     showChevron = false
@@ -550,6 +549,67 @@ fun SettingsSheet(
                         text = "重置",
                         onClick = onResetLearnedConsumption
                     )
+                }
+                if (rm.coveredBandCount > 0) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            val maxKmAh = rm.bands.mapNotNull { it.kmPerAh }.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
+                            rm.bands.forEach { band ->
+                                val kmAh = band.kmPerAh
+                                val barFraction = if (kmAh != null) {
+                                    (kmAh / maxKmAh).toFloat().coerceIn(0.28f, 1f)
+                                } else {
+                                    0.14f
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(26.dp),
+                                        contentAlignment = Alignment.BottomCenter
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height((26f * barFraction).dp)
+                                                .clip(RoundedCornerShape(3.dp))
+                                                .background(
+                                                    if (kmAh != null) {
+                                                        DashColors.Cyan.copy(alpha = 0.78f)
+                                                    } else {
+                                                        Color.White.copy(alpha = 0.08f)
+                                                    }
+                                                )
+                                        )
+                                    }
+                                    Text(
+                                        "${band.bandIndex * 10}",
+                                        color = if (kmAh != null) DashColors.TextSecondary else DashColors.TextTertiary,
+                                        fontSize = 9.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            "每 10% 电量段实测效率分布（0% → 100%，青色为已采到真实骑行样本）",
+                            color = DashColors.TextTertiary,
+                            fontSize = 11.sp
+                        )
+                    }
                 }
             }
 
@@ -931,45 +991,77 @@ private fun InlineWarning(text: String) {
 }
 
 @Composable
-private fun PowertrainThresholdSliderRow(
+private fun PowertrainThresholdInputRow(
     label: String,
-    valueText: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    steps: Int,
-    onValueChange: (Float) -> Unit
+    unit: String,
+    value: Int?,
+    maxDigits: Int,
+    maxValue: Int,
+    onValueChange: (Int?) -> Unit
 ) {
-    Column(
+    var text by remember(value) { mutableStateOf(value?.toString() ?: "") }
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        Text(
+            label,
+            color = DashColors.TextPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f)
+        )
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(label, color = DashColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            OutlinedTextField(
+                value = text,
+                onValueChange = { raw ->
+                    val digits = raw.filter { it.isDigit() }.take(maxDigits)
+                    text = digits
+                    if (digits.isEmpty()) {
+                        if (value != null) onValueChange(null)
+                    } else {
+                        val parsed = digits.toIntOrNull()?.coerceAtMost(maxValue)
+                        if (parsed != null && parsed != value) {
+                            onValueChange(parsed)
+                        }
+                    }
+                },
+                placeholder = {
+                    Text(
+                        "未设置",
+                        color = DashColors.TextTertiary,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    color = if (text.isNotEmpty()) DashColors.Red else DashColors.TextSecondary,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.End
+                ),
+                colors = dashTextFieldColors(),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.width(104.dp)
+            )
             Text(
-                valueText,
-                color = DashColors.Red,
+                unit,
+                color = DashColors.TextSecondary,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold
+                fontSize = 13.sp,
+                modifier = Modifier.width(26.dp)
             )
         }
-        Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = onValueChange,
-            valueRange = range,
-            steps = steps,
-            colors = SliderDefaults.colors(
-                thumbColor = DashColors.Red,
-                activeTrackColor = DashColors.Red,
-                inactiveTrackColor = DashColors.CardSurfaceHigh
-            )
-        )
     }
 }
 

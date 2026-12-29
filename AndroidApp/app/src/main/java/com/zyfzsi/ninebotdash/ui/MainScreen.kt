@@ -376,18 +376,6 @@ fun MainScreen(
                     }
                 }
 
-                val favDescriptors = remember(state.allThemeDescriptors, state.favoriteThemeIds) {
-                    state.allThemeDescriptors.filter { it.id in state.favoriteThemeIds }
-                }
-                if (favDescriptors.isNotEmpty()) {
-                    FavoriteThemeQuickStrip(
-                        selectedId = state.activeThemeDescriptor.id,
-                        favorites = favDescriptors,
-                        onSelect = { runtime.selectThemeSelection(it.selection) },
-                        onOpenGallery = { primaryTab = MainPrimaryTab.THEMES }
-                    )
-                }
-
             DashboardLinkCard(
                 state = state,
                 onSelectLinkMode = { runtime.setLinkMode(it) },
@@ -422,35 +410,6 @@ fun MainScreen(
             )
 
             GroupCard {
-                SwitchRow(
-                    title = "模拟骑行（桌面演示）",
-                    subtitle = if (state.isDemoMode) {
-                        "正在用模拟数据驱动画面，上车前请关闭"
-                    } else {
-                        "无车预览仪表动态效果时开启"
-                    },
-                    icon = Icons.Default.Speed,
-                    iconTint = if (state.isDemoMode) DashColors.Purple else DashColors.TextSecondary,
-                    accent = DashColors.Purple,
-                    checked = state.isDemoMode,
-                    onCheckedChange = { enabled ->
-                        if (!enabled) onRequestLocationPermissions()
-                        runtime.setDemoMode(enabled)
-                    }
-                )
-                if (state.isDemoMode) {
-                    RowDivider()
-                    SwitchRow(
-                        title = "氮气加速特效",
-                        subtitle = "加速波段演示流光穿梭与双侧灯带",
-                        icon = Icons.Default.Bolt,
-                        iconTint = DashColors.Purple,
-                        accent = DashColors.Purple,
-                        checked = state.nitroEnabled,
-                        onCheckedChange = { runtime.setNitroEnabled(it) }
-                    )
-                }
-                RowDivider()
                 ListRow(
                     title = "里程清零",
                     subtitle = "重置本次骑行统计",
@@ -1731,71 +1690,6 @@ private fun ZeehoHotspotConfigDialog(
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Favorite theme quick strip                                                 */
-/* -------------------------------------------------------------------------- */
-
-@Composable
-private fun FavoriteThemeQuickStrip(
-    selectedId: String,
-    favorites: List<AnyThemeDescriptor>,
-    onSelect: (AnyThemeDescriptor) -> Unit,
-    onOpenGallery: () -> Unit
-) {
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.layout { measurable, constraints ->
-            val bleed = 16.dp.roundToPx()
-            val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + bleed * 2, minWidth = 0))
-            layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
-        }
-    ) {
-        items(favorites, key = { it.id }) { item ->
-            val isSel = item.id == selectedId
-            val pillBg by animateColorAsState(
-                if (isSel) DashColors.Cyan else Color.White.copy(alpha = 0.055f),
-                label = "favPillBg"
-            )
-            Box(
-                modifier = Modifier
-                    .clip(DashShapes.Pill)
-                    .background(pillBg)
-                    .clickable { onSelect(item) }
-                    .padding(horizontal = 13.dp, vertical = 7.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    item.displayName,
-                    color = if (isSel) DashColors.OnCyan else DashColors.TextSecondary,
-                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                    fontSize = 12.sp,
-                    maxLines = 1
-                )
-            }
-        }
-        item(key = "fav_more") {
-            Row(
-                modifier = Modifier
-                    .clip(DashShapes.Pill)
-                    .clickable(onClick = onOpenGallery)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text("全部", color = DashColors.TextTertiary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = DashColors.TextTertiary,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-        }
-    }
-}
-
-/* -------------------------------------------------------------------------- */
 /*  Live telemetry tiles                                                       */
 /* -------------------------------------------------------------------------- */
 
@@ -2454,22 +2348,35 @@ private fun LastRideSummaryCard(
                         )
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(
-                        onClick = onOpenHistory,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.height(28.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        color = DashColors.Cyan.copy(alpha = 0.14f),
+                        shape = DashShapes.Pill,
+                        border = BorderStroke(1.dp, DashColors.Cyan.copy(alpha = 0.42f)),
+                        modifier = Modifier
+                            .height(36.dp)
+                            .clip(DashShapes.Pill)
+                            .clickable(onClick = onOpenHistory)
                     ) {
-                        Text(
-                            if (totalHistoryCount > 0) "历史($totalHistoryCount)" else "历史",
-                            color = DashColors.Cyan,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Box(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                if (totalHistoryCount > 0) "骑行记录 ($totalHistoryCount)" else "骑行记录",
+                                color = DashColors.Cyan,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
                     }
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(30.dp)
                     ) {
                         Icon(
                             Icons.Default.Close,

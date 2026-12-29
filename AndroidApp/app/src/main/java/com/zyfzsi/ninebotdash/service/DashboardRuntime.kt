@@ -126,6 +126,7 @@ import com.zyfzsi.ninebotdash.core.telemetry.ZeehoEnergyAndRideTracker
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoPowertrainAlert
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoPowertrainAlertConfig
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoPowertrainAlertEvaluator
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRangeModelSnapshot
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideEndDetector
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideSummary
 import com.zyfzsi.ninebotdash.storage.RideHistoryRepository
@@ -249,6 +250,7 @@ data class DashboardUiState(
     val powertrainAlertConfig: ZeehoPowertrainAlertConfig = ZeehoPowertrainAlertConfig(),
     val activePowertrainAlert: ZeehoPowertrainAlert? = null,
     val learnedWhPerKm: Double = ZeehoEnergyAndRideTracker.DEFAULT_WH_PER_KM,
+    val rangeModelSnapshot: ZeehoRangeModelSnapshot = ZeehoRangeModelSnapshot(),
     val lastRideSummary: ZeehoRideSummary? = null,
     val mediaListenerGranted: Boolean = false,
     val bleProjectionTriggerEnabled: Boolean = false,
@@ -447,12 +449,14 @@ class DashboardRuntime private constructor(private val appContext: Context) {
     private val frameGate = DashboardFrameGate(idleKeepaliveInterval = 0.5)
     private val batteryResolver = BatteryTelemetryResolver()
     private val energyTrackerLock = Any()
+    private data class Quad4<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
     private val energyTracker = ZeehoEnergyAndRideTracker(
         initialLearnedWhPerKm = prefs.getFloat(
             "zeeho_learned_wh_per_km",
             ZeehoEnergyAndRideTracker.DEFAULT_WH_PER_KM.toFloat()
         ).toDouble(),
-        initialLearnedTotalKm = prefs.getFloat("zeeho_learned_total_km", 0f).toDouble()
+        initialLearnedTotalKm = prefs.getFloat("zeeho_learned_total_km", 0f).toDouble(),
+        initialSerializedState = prefs.getString("zeeho_range_model_v2", null)
     )
     val rideHistory = RideHistoryRepository(appContext)
     private val rideEndDetector = ZeehoRideEndDetector()
@@ -1054,6 +1058,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             controllerWakeAssistEnabled = controllerWakeAssist,
             powertrainAlertConfig = ptAlertCfg,
             learnedWhPerKm = energyTracker.learnedWhPerKm,
+            rangeModelSnapshot = energyTracker.snapshotModel(),
             lastRideSummary = lastRide,
             mediaListenerGranted = ZeehoMediaNotificationListener.isPermissionGranted(appContext),
             bleProjectionTriggerEnabled = bleTftTrigger,
@@ -3023,29 +3028,31 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         val norm = next.normalized()
         prefs.edit()
             .putBoolean("zeeho_pt_alert_enabled", norm.enabled)
-            .putInt("zeeho_pt_ctrl_temp", norm.controllerTempWarnC)
-            .putInt("zeeho_pt_motor_temp", norm.motorTempWarnC)
-            .putInt("zeeho_pt_bat_temp", norm.batteryTempWarnC)
-            .putInt("zeeho_pt_cell_mv", norm.cellDeltaWarnMv)
+            .putInt("zeeho_pt_ctrl_temp", norm.controllerTempWarnC ?: -1)
+            .putInt("zeeho_pt_motor_temp", norm.motorTempWarnC ?: -1)
+            .putInt("zeeho_pt_bat_temp", norm.batteryTempWarnC ?: -1)
+            .putInt("zeeho_pt_cell_mv", norm.cellDeltaWarnMv ?: -1)
             .apply()
         _uiState.update { it.copy(powertrainAlertConfig = norm) }
-        if (!norm.enabled) {
+        if (!norm.enabled || !norm.hasAnyThreshold) {
             renderer.activePowertrainAlert = null
             _uiState.update { it.copy(activePowertrainAlert = null) }
         }
     }
 
     fun resetLearnedWhPerKm() {
-        val resetVal = synchronized(energyTrackerLock) {
+        val (resetVal, snap) = synchronized(energyTrackerLock) {
             energyTracker.resetLearnedBaseline()
-            energyTracker.learnedWhPerKm
+            energyTracker.markPersisted()
+            energyTracker.learnedWhPerKm to energyTracker.snapshotModel()
         }
         prefs.edit()
             .putFloat("zeeho_learned_wh_per_km", resetVal.toFloat())
             .putFloat("zeeho_learned_total_km", 0f)
+            .remove("zeeho_range_model_v2")
             .apply()
-        _uiState.update { it.copy(learnedWhPerKm = resetVal) }
-        appendLog("已重置自学习续航基准电耗为 ${String.format(Locale.US, "%.1f", resetVal)} Wh/km", "SYS")
+        _uiState.update { it.copy(learnedWhPerKm = resetVal, rangeModelSnapshot = snap) }
+        appendLog("已重置双层自学习续航模型与 20 km 滚动窗口", "SYS")
     }
 
     fun dismissLastRideSummary() {
@@ -3053,13 +3060,19 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         _uiState.update { it.copy(lastRideSummary = null) }
     }
 
+    private fun readNullableAlertInt(key: String): Int? {
+        if (!prefs.contains(key)) return null
+        val v = prefs.getInt(key, -1)
+        return if (v < 0) null else v
+    }
+
     private fun loadStoredPowertrainAlertConfig(): ZeehoPowertrainAlertConfig {
         return ZeehoPowertrainAlertConfig(
             enabled = prefs.getBoolean("zeeho_pt_alert_enabled", true),
-            controllerTempWarnC = prefs.getInt("zeeho_pt_ctrl_temp", ZeehoPowertrainAlertConfig.DEFAULT_CONTROLLER_TEMP_C),
-            motorTempWarnC = prefs.getInt("zeeho_pt_motor_temp", ZeehoPowertrainAlertConfig.DEFAULT_MOTOR_TEMP_C),
-            batteryTempWarnC = prefs.getInt("zeeho_pt_bat_temp", ZeehoPowertrainAlertConfig.DEFAULT_BATTERY_TEMP_C),
-            cellDeltaWarnMv = prefs.getInt("zeeho_pt_cell_mv", ZeehoPowertrainAlertConfig.DEFAULT_CELL_DELTA_MV)
+            controllerTempWarnC = readNullableAlertInt("zeeho_pt_ctrl_temp"),
+            motorTempWarnC = readNullableAlertInt("zeeho_pt_motor_temp"),
+            batteryTempWarnC = readNullableAlertInt("zeeho_pt_bat_temp"),
+            cellDeltaWarnMv = readNullableAlertInt("zeeho_pt_cell_mv")
         ).normalized()
     }
 
@@ -3092,12 +3105,22 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         val (summary, learnedUpdated) = synchronized(energyTrackerLock) {
             energyTracker.finishRideSession(label, endedAtEpochMs = endedAtMs)
         }
-        val learnedRate = synchronized(energyTrackerLock) { energyTracker.learnedWhPerKm }
-        val learnedKm = synchronized(energyTrackerLock) { energyTracker.learnedTotalKm }
-        if (learnedUpdated) {
+        val (learnedRate, learnedKm, serialized, modelSnap) = synchronized(energyTrackerLock) {
+            val rate = energyTracker.learnedWhPerKm
+            val km = energyTracker.learnedTotalKm
+            val ser = if (learnedUpdated || energyTracker.persistenceDirty) {
+                energyTracker.markPersisted()
+                energyTracker.exportSerializedState()
+            } else {
+                null
+            }
+            Quad4(rate, km, ser, energyTracker.snapshotModel())
+        }
+        if (serialized != null) {
             prefs.edit()
                 .putFloat("zeeho_learned_wh_per_km", learnedRate.toFloat())
                 .putFloat("zeeho_learned_total_km", learnedKm.toFloat())
+                .putString("zeeho_range_model_v2", serialized)
                 .apply()
         }
         if (summary != null) {
@@ -3120,13 +3143,19 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             if (!_uiState.value.isDemoMode) {
                 rideHistory.append(summary.toRecord(reasonLabel))
             }
-            _uiState.update { it.copy(lastRideSummary = summary, learnedWhPerKm = learnedRate) }
+            _uiState.update {
+                it.copy(
+                    lastRideSummary = summary,
+                    learnedWhPerKm = learnedRate,
+                    rangeModelSnapshot = modelSnap
+                )
+            }
             appendLog(
-                "已归档本次骑行：${String.format(Locale.US, "%.1f", summary.distanceKm)} km · 极速 ${String.format(Locale.US, "%.0f", summary.maxSpeedKmh)} km/h · 学习电耗 ${String.format(Locale.US, "%.1f", learnedRate)} Wh/km",
+                "已归档本次骑行：${String.format(Locale.US, "%.1f", summary.distanceKm)} km · 极速 ${String.format(Locale.US, "%.0f", summary.maxSpeedKmh)} km/h · 20km电耗 ${String.format(Locale.US, "%.1f", learnedRate)} Wh/km",
                 "TRIP"
             )
-        } else if (learnedUpdated) {
-            _uiState.update { it.copy(learnedWhPerKm = learnedRate) }
+        } else if (serialized != null) {
+            _uiState.update { it.copy(learnedWhPerKm = learnedRate, rangeModelSnapshot = modelSnap) }
         }
     }
 
@@ -4289,8 +4318,9 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         }
 
         val estRangeKm = if (!state.isDemoMode) {
-            synchronized(energyTrackerLock) {
-                energyTracker.step(
+            var livePersistPayload: Quad4<Double, Double, String, ZeehoRangeModelSnapshot>? = null
+            val res = synchronized(energyTrackerLock) {
+                val r = energyTracker.step(
                     uptimeSec = now,
                     isSimulated = false,
                     tripDistanceKm = snap.displayedTripDistanceKm,
@@ -4303,7 +4333,26 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                     bmsTelemetry = smartBMSClient.telemetry,
                     epochMs = System.currentTimeMillis()
                 )
+                if (energyTracker.persistenceDirty) {
+                    energyTracker.markPersisted()
+                    livePersistPayload = Quad4(
+                        energyTracker.learnedWhPerKm,
+                        energyTracker.learnedTotalKm,
+                        energyTracker.exportSerializedState(),
+                        energyTracker.snapshotModel()
+                    )
+                }
+                r
             }
+            livePersistPayload?.let { (rate, km, ser, modelSnap) ->
+                prefs.edit()
+                    .putFloat("zeeho_learned_wh_per_km", rate.toFloat())
+                    .putFloat("zeeho_learned_total_km", km.toFloat())
+                    .putString("zeeho_range_model_v2", ser)
+                    .apply()
+                _uiState.update { it.copy(learnedWhPerKm = rate, rangeModelSnapshot = modelSnap) }
+            }
+            res
         } else {
             null
         }
