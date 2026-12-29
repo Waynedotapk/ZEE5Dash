@@ -2,7 +2,7 @@
 
 本文档说明 **ZEE5Dash** 仪表主题底层支持的全部数据能力、绘图 API、FluxVM 语法约束以及打包导入流程，供主题作者（或 AI 辅助开发）直接编写可在极核 AE5i 6.2 寸屏幕（`1024×480`）上热加载运行的 `.nd` / `.ndtheme` 主题。
 
-> ZEE5Dash 的热加载渲染引擎继承自 [NinebotDash](https://github.com/zyfzsi/NinebotDash) 的 **FluxVM** 纯原生矢量沙盒，并针对极核 AE5i 扩展了 **1024×480 满幅无黑边视口、4 档实车档位映射、四通道实时蓝牙歌词 + 动态专辑封面纹理（`__media_album_art`）以及主题自控氮气特效**。
+> ZEE5Dash 的热加载渲染引擎继承自 [NinebotDash](https://github.com/zyfzsi/NinebotDash) 的 **FluxVM** 纯原生矢量沙盒，并针对极核 AE5i 扩展了 **1024×480 满幅无黑边视口、7 档全实车档位映射（`ASSIST / ECO / STREET / ZEEHO SPORT / R / H / P`）、功率联动旋转相位 `wheelPhase`、四通道实时蓝牙歌词 + 动态专辑封面纹理（`__media_album_art`）以及主题自控氮气特效**。
 
 ---
 
@@ -16,17 +16,24 @@
   - `DashFontDesign.standard`：系统无衬线字体，**绘制中文歌词、歌名、歌手时务必切到此字体**。
   - `DashFontDesign.serifOS`：衬线字体。
 
-### 2. 4 档实车档位与换挡动效
-在 `theme.json` 中声明 `"usesGear": true`（并在 `.swift` 注释头写 `// usesGear: true`）后，即可读取外接控制器（速牛 / 远驱 / 凌博 / 蓝石等）实时档位：
-- `ctx.effectiveGear.hasData`（`Bool`）：当前是否有有效档位。
-- `ctx.effectiveGear.rawValue`（`Int?`）：
-  - `1` → `ASSIST`（推车辅助档，建议采用克制中性钛灰，不做夸张动效）
-  - `2` → `ECO`
-  - `3` → `STREET`
-  - `4` → `ZEEHO SPORT`
-  - `-1` → `REVERSE`（倒车）
-  - `0` → `NEUTRAL`（空档 / P）
-- `ctx.effectiveGear.label`（`String`）：文本兜底标签（`"1"` / `"2"` / `"3"` / `"4"` / `"R"`）。
+### 2. 最新 7 档实车档位映射规则与换挡动效（速牛等外接控制器已全实车验证）
+在 `theme.json` 中声明 `"usesGear": true`（并在 `.swift` 注释头写 `// usesGear: true`）后，即可读取外接控制器实时档位：
+- `ctx.effectiveGear.hasData`（`Bool`）：当前是否有有效档位（无数据时建议默认呈现 `STREET` 风格）。
+- `ctx.effectiveGear.rawValue`（`Int?`）与 `ctx.effectiveGear.label`（`String`）完整映射表：
+
+| `rawValue` | `label` | 实车含义 | 建议视觉与交互 |
+| :---: | :---: | :--- | :--- |
+| **`-3`** | `"P"` | **P 挡 / 边撑驻车锁止**（最高优先级） | 冷钢灰 `rgba(138, 174, 214)`；速度 `< 0.8 km/h` 时表盘中心可显示大 **`P`** + `PARK / LOCKED` |
+| **`-2`** | `"H"` | **H 挡 / 坡道驻车（Hill Hold）** | 电光冰蓝 `rgba(56, 178, 255)`；速度 `< 0.8 km/h` 时表盘中心可显示大 **`H`** + `HILL HOLD` |
+| **`-1`** | `"R"` | **R 挡 / 倒车** | 安全铜橙 `rgba(255, 122, 28)`；低速即唤醒，不隐藏两翼，显示 `REVERSE` |
+| `0` | `"N"` | 空档兜底 | 可归入 `H / HOLD` 或 `NEUTRAL` |
+| `1` | `"1"` | **推车辅助档 `ASSIST`** | 克制中性钛灰 `rgba(154, 166, 182)`，不做炫技进场动画 |
+| `2` | `"2"` | **`ECO`** | 冰青 / 冰玉 `rgba(34, 232, 188)` |
+| `3` | `"3"` | **`STREET`** | 香槟琥珀金 `rgba(255, 182, 48)` |
+| `4` | `"4"` | **`ZEEHO SPORT`** | 阳极绯红 `rgba(255, 32, 62)`，切入时可触发三幕机械过场动画 |
+
+> ⚠️ **严禁踩坑**：**绝对不要写 `if raw < 0 { return -1 }`！** 那样会把 `H (-2)` 和 `P (-3)` 全部误判成 `R (-1)` 倒车挡！必须显式分别判断 `raw == -3`（P）、`raw == -2`（H）、`raw == -1`（R），并在 `label` 兜底分支同样区分 `"P"` / `"H"` / `"R"`。
+
 - `ctx.fx.gearShiftElapsedSec`（`Double`）：距上次换挡已过去的秒数，可直接用于驱动切档进场动画（如 3 幕 `ZEEHO SPORT` 过场或全屏激光扫光）。
 - `ctx.fx.gearShiftDirection`（`Int`）：`+1` 升档、`-1` 降档、`0` 未变。
 
@@ -55,6 +62,7 @@ ZEE5Dash 宿主通过 4 通道 `MediaLyricArbiter` 自动聚合系统 `MediaSess
 ### 4. 车速、功率/动能回收、电量与自学习续航
 - **车速**：`s.speedKmh`（`Double`）、`dashboardSpeedText(s)`（`String` 格式化整数车速）、`s.maxScaleKmh`、`ctx.fx.speedFrac`（平滑归一化车速）。
 - **功率 / 动能回收**：`ctx.signals.hasPower`、`s.vehiclePowerWatts`（`Double?`，正数为输出 `W`，负数为动能回收 `W`）、`ctx.fx.powerDialWattsSmooth`、`s.peakPowerWatts`、`s.peakRegenWatts`。
+- **功率联动旋转相位**：`ctx.fx.wheelPhase`（`Double`, `0.0..1.0`）：适合驱动涡轮叶片、飞轮、雷达扫盘等旋转部件。驻车 `< 0.3 km/h` 时**完全静止**（自动屏蔽 H 挡 150W 锁轮功耗）；行驶时按实时功率线性/开方加速（输出越大转得越快，且内置 30 FPS 防频闪上限，绝不出现“车轮倒转”错觉）；切入 `R` 倒车挡自动反转；无外控功率时自动回退车速驱动。
 - **电量与续航**：`ctx.battery.hasData`、`ctx.battery.percentText`（如 `"82%"`）、`ctx.battery.voltageVolts`、`ctx.battery.voltageText`（如 `"73.9V"`）、`s.vehicleRangeKm`（`Double?`，基于 BMS 剩余安时与本地自学习 `Wh/km` 计算的预估续航）。
 - **行程与姿态**：`s.displayedTripDistanceKm`、`s.displayedTripDurationSec`、`s.maxSpeedKmh`、`s.avgSpeedKmh`、`s.longitudinalG`、`s.leanAngleDeg`、`snapshotClockText(s)`。
 
@@ -63,6 +71,13 @@ ZEE5Dash 将氮气视觉效果完全下放给主题，App 仅保留「氮气加�
 - 在 `theme.json` 中设置 `"nitroEntry": "drawMyThemeNitro"`（以及 `"nitroOpaqueTakeover": false` 叠加层或 `true` 全屏接管）。
 - 函数签名：`public func drawMyThemeNitro(canvas: DashCanvas, ctx: NitroEffectContext)`
 - 可用字段：`ctx.fx.activeMix`（`0..1` 强度）、`ctx.fx.effectTime`（持续时间秒）、`ctx.s.nitro.levelPercent`（`0..100` 氮气罐余量）、`ctx.scheme`（`isPrism` / `speedGlow`）。
+
+### 6. 极核 AE5i 6.2 寸美学与布局红线（给 AI / 主题作者的硬约束）
+1. **纯黑零廉价泛光**：背景底色固定 `#050608`，拒绝整屏大面积廉价渐变雾光；高光只落在金属倒角、指针刃口或刻度末端。
+2. **排版规范**：所有档位文字无外框、全大写（`ZEEHO SPORT`、`ECO`、`STREET`、`ASSIST`、`REVERSE`、`HILL HOLD`、`PARK`），车速单位统一大写 `KM/H`。
+3. **音乐模式绝不能把主仪表缩太小**：放歌时若采用三区布局（左歌词舞台 + 中表盘 + 右紧凑遥测），主表盘直径应保持在原尺寸的 **`>= 90%`**（参考 `NIGHT ROTOR v1.2`：`musicCx = 626`、`dialR = 200` 即 `0.93×` = 400px 直径）；同时不要因隐藏左侧翼而丢失**电量 `%` 与续航 `km`**，应无缝折叠进右侧紧凑条或顶栏。
+4. **氮气特效无边柱**：禁止九号风格屏幕左右两条灯柱，优先采用贴合表圈的脉冲环、马赫环、速度线等不遮挡核心读数的动效，且坐标必须与音乐模式下的表盘位移同步。
+5. **跨帧动画禁止用模块级全局变量**：FluxVM 每帧重置顶层 `var`，所有跨帧动画状态一律读取 `ctx.fx.*`（如 `wheelPhase`、`ambientPhase`、`gearShiftElapsedSec`、`mediaMix`、`mediaLyricElapsedSec`）。
 
 ---
 
@@ -178,17 +193,46 @@ FluxVM 运行的是 Swift 的确定性安全子集，编写主题时请务必遵
 
 import Foundation
 
-private func myGearAccent(_ raw: Int) -> DashColor {
-    if raw == 1 { return rgba(154.0, 166.0, 182.0) } // ASSIST
-    if raw == 2 { return rgba(47.0, 214.0, 158.0) }  // ECO
-    if raw == 4 { return rgba(255.0, 42.0, 54.0) }   // ZEEHO SPORT
-    return rgba(255.0, 176.0, 46.0)                  // STREET
+private func myResolveMode(_ gear: VehicleGearReading) -> Int {
+    if !gear.hasData { return 3 }
+    if let raw = gear.rawValue {
+        if raw == -3 { return -2 } // P / PARK
+        if raw == -2 { return 0 }  // H / HILL HOLD
+        if raw == -1 { return -1 } // R / REVERSE
+        if raw == 0 { return 0 }
+        if raw == 1 { return 1 }
+        if raw == 2 { return 2 }
+        if raw == 3 { return 3 }
+        return 4
+    }
+    let lbl = gear.label
+    if lbl == "P" { return -2 }
+    if lbl == "R" { return -1 }
+    if lbl == "H" || lbl == "N" { return 0 }
+    if lbl == "1" { return 1 }
+    if lbl == "2" { return 2 }
+    if lbl == "3" { return 3 }
+    if lbl == "4" || lbl == "S" || lbl == "S+" { return 4 }
+    return 0
 }
 
-private func myGearName(_ raw: Int) -> String {
-    if raw == 1 { return "ASSIST" }
-    if raw == 2 { return "ECO" }
-    if raw == 4 { return "ZEEHO SPORT" }
+private func myGearAccent(_ mode: Int) -> DashColor {
+    if mode == -2 { return rgba(138.0, 174.0, 214.0) } // P / PARK
+    if mode == 0 { return rgba(56.0, 178.0, 255.0) }   // H / HILL HOLD
+    if mode == -1 { return rgba(255.0, 122.0, 28.0) }  // R / REVERSE
+    if mode == 1 { return rgba(154.0, 166.0, 182.0) }  // ASSIST
+    if mode == 2 { return rgba(47.0, 214.0, 158.0) }   // ECO
+    if mode == 4 { return rgba(255.0, 42.0, 54.0) }    // ZEEHO SPORT
+    return rgba(255.0, 176.0, 46.0)                    // STREET
+}
+
+private func myGearName(_ mode: Int) -> String {
+    if mode == -2 { return "PARK" }
+    if mode == 0 { return "HILL HOLD" }
+    if mode == -1 { return "REVERSE" }
+    if mode == 1 { return "ASSIST" }
+    if mode == 2 { return "ECO" }
+    if mode == 4 { return "ZEEHO SPORT" }
     return "STREET"
 }
 
@@ -209,8 +253,8 @@ public func drawMyAe5iTheme(
     let m = ctx.metrics
     let sp = ctx.screen
     let work = stage.workRect
-    let gear = ctx.effectiveGear.rawValue ?? 3
-    let accent = myGearAccent(gear)
+    let mode = myResolveMode(ctx.effectiveGear)
+    let accent = myGearAccent(mode)
 
     // 1. 纯黑背景
     canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: sp.width, height: sp.height), color: rgba(5.0, 6.0, 8.0))
@@ -226,11 +270,11 @@ public func drawMyAe5iTheme(
         size: mSp(m, 136.0),
         colors: [rgba(255.0, 255.0, 255.0), rgba(190.0, 200.0, 214.0)],
         glowColor: rgba(0.0, 0.0, 0.0, 0.0),
-        skew: gear == 4 ? 0.14 : 0.0,
+        skew: mode == 4 ? 0.14 : 0.0,
         align: DashTextAlign.center
     )
     canvas.drawText(
-        text: myGearName(gear),
+        text: myGearName(mode),
         x: work.maxX - mWx(m, 36.0), y: work.minY + mHy(m, 36.0),
         size: mSp(m, 22.0), weight: DashFontWeight.heavy,
         color: accent, align: DashTextAlign.right, kern: 2.8
@@ -284,7 +328,8 @@ Compress-Archive -Path .\theme.json, .\MyAe5iTheme.swift, .\preview.jpg -Destina
 Move-Item .\MY-AE5I.zip .\MY-AE5I.nd -Force
 ```
 
-也可直接参考仓库内三套完整主题源码进行二创：
+也可直接参考仓库内四套完整内置主题源码进行二创：
 - [ZEEHO GEAR (`LfaZeehoSportTheme.swift`)](../AndroidApp/app/src/main/assets/bundled_themes/lfa_zeeho_sport/LfaZeehoSportTheme.swift)
 - [LFA 机械滑环 (`LfaClusterTheme.swift`)](../AndroidApp/app/src/main/assets/bundled_themes/lfa_cluster/LfaClusterTheme.swift)
-- [ZEEHO LYRIC v2.0 (`ZeehoLyricTheme.swift`)](../AndroidApp/app/src/main/assets/bundled_themes/zeeho_lyric/ZeehoLyricTheme.swift)
+- [ZEEHO LYRIC v2.1 (`ZeehoLyricTheme.swift`)](../AndroidApp/app/src/main/assets/bundled_themes/zeeho_lyric/ZeehoLyricTheme.swift)
+- [NIGHT ROTOR v1.2 (`NightRotorTheme.swift`)](../AndroidApp/app/src/main/assets/bundled_themes/night_rotor/NightRotorTheme.swift)（推荐参考：完整 7 档 `R/H/P` + 400px 音乐大表盘三区布局 + `ctx.fx.wheelPhase` 功率联动涡轮）
