@@ -267,8 +267,10 @@ internal fun RideGradeBanner(
     grade: ZeehoRideGrade,
     modifier: Modifier = Modifier
 ) {
-    var tone by remember(grade) { mutableStateOf(grade.defaultTone) }
+    var quoteIdx by remember(grade) { mutableIntStateOf(grade.defaultQuoteIndex) }
+    val quote = grade.quoteAt(quoteIdx)
     val accent = gradeAccentColor(grade.accent)
+    val toneColor = if (quote.tone == ZeehoRideCommentTone.HUMOR) DashColors.Amber else accent
     Surface(
         color = accent.copy(alpha = 0.11f),
         shape = RoundedCornerShape(12.dp),
@@ -276,13 +278,7 @@ internal fun RideGradeBanner(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable {
-                tone = if (tone == ZeehoRideCommentTone.KNIGHT) {
-                    ZeehoRideCommentTone.HUMOR
-                } else {
-                    ZeehoRideCommentTone.KNIGHT
-                }
-            }
+            .clickable { quoteIdx = (quoteIdx + 1) % grade.quotes.size.coerceAtLeast(1) }
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -322,7 +318,7 @@ internal fun RideGradeBanner(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            grade.titleFor(tone),
+                            quote.title,
                             color = DashColors.TextPrimary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.5.sp
@@ -332,9 +328,9 @@ internal fun RideGradeBanner(
                             shape = RoundedCornerShape(999.dp)
                         ) {
                             Text(
-                                grade.subTag,
-                                color = accent,
-                                fontSize = 10.5.sp,
+                                "${grade.subTag} · ${quote.tone.badgeLabel}",
+                                color = toneColor,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
@@ -348,14 +344,14 @@ internal fun RideGradeBanner(
                     )
                 }
                 Text(
-                    if (tone == ZeehoRideCommentTone.KNIGHT) "切整活" else "切热血",
+                    "换一句",
                     color = accent.copy(alpha = 0.85f),
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
             Text(
-                "“${grade.commentFor(tone)}”",
+                "“${quote.comment}”",
                 color = DashColors.TextPrimary.copy(alpha = 0.92f),
                 fontSize = 12.5.sp,
                 lineHeight = 18.sp
@@ -610,7 +606,7 @@ private fun HistoryRideRowCard(
                             )
                         }
                         Text(
-                            grade.titleFor(grade.defaultTone),
+                            grade.defaultQuote.title,
                             color = DashColors.TextPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold

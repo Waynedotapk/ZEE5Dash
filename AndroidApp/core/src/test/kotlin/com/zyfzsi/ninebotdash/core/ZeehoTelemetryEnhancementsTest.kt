@@ -415,7 +415,7 @@ class ZeehoTelemetryEnhancementsTest {
         val decoded = ZeehoRideRecordCodec.decodeOrNull(ZeehoRideRecordCodec.encode(rec))
         assertEquals(rec, decoded)
 
-        // 3. Dual-tone emotional ride grader supports both KNIGHT and HUMOR with packSpecLabel
+        // 3. Dual-tone emotional ride grader supports rich interleaved KNIGHT + HUMOR quotes & packSpecLabel
         val ecoGrade = ZeehoRideGrader.evaluate(
             distanceKm = 14.0,
             maxSpeedKmh = 48.0,
@@ -427,8 +427,23 @@ class ZeehoTelemetryEnhancementsTest {
             packSpecLabel = "72V 100Ah"
         )
         assertTrue(ecoGrade.score in 90..99)
-        assertEquals("黄金右手", ecoGrade.titleFor(ZeehoRideCommentTone.KNIGHT))
-        assertEquals("移动省电奇迹", ecoGrade.titleFor(ZeehoRideCommentTone.HUMOR))
-        assertTrue(ecoGrade.commentFor(ZeehoRideCommentTone.HUMOR).contains("72V 100Ah"))
+        assertTrue(ecoGrade.quotes.size >= 6)
+        assertEquals("黄金右手", ecoGrade.firstByTone(ZeehoRideCommentTone.KNIGHT).title)
+        assertEquals("移动省电奇迹", ecoGrade.firstByTone(ZeehoRideCommentTone.HUMOR).title)
+        assertTrue(ecoGrade.firstByTone(ZeehoRideCommentTone.HUMOR).comment.contains("72V 100Ah"))
+
+        val speedGrade = ZeehoRideGrader.evaluate(
+            distanceKm = 12.0,
+            maxSpeedKmh = 72.0,
+            peakPowerWatts = 5500.0,
+            rideWhPerKm = 32.0,
+            baselineWhPerKm = 28.0,
+            hardAccelCount = 4,
+            hardBrakeCount = 0,
+            packSpecLabel = "72V 100Ah"
+        )
+        assertTrue(speedGrade.quotes.any { it.comment.contains("交警") })
+        assertTrue(speedGrade.quotes.any { it.tone == ZeehoRideCommentTone.KNIGHT })
+        assertTrue(speedGrade.quotes.any { it.tone == ZeehoRideCommentTone.HUMOR })
     }
 }
