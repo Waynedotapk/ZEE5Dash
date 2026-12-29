@@ -188,8 +188,10 @@ object ZeehoRideGrader {
                 ),
                 listOf(
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "散步式遛车", "才骑了 ${distText} km，电机刚热身你就锁车了，${packTag} 表示连塞牙缝都不够。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "安全下车", "${distText} km 速通完毕！电门还没来得及触犯新国标底线，你就已经体面熄火了。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "能拧把绝不走", "${distText} km 闪电战！下楼买瓶水拿个快递也要骑 AE5i，主打一个腿部节能。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "小区门口幽灵", "短短 ${distText} km 也要拉到 ${spdText} km/h，门口保安大爷刚抬头你已经没影了。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "交警都懒得追", "${distText} km 闪现完毕，就算路边有交警，刚拿起对讲机你都已经锁车上楼了。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "白嫖式兜风", "${distText} km 轻装溜达，电量表几乎纹丝不动，约等于免费吹了趟风。")
                 )
             )
@@ -198,14 +200,18 @@ object ZeehoRideGrader {
                 listOf(
                     ZeehoRideQuote(ZeehoRideCommentTone.KNIGHT, "暗夜猎手", "${hour}:00 的空旷街道只属于你——峰值 ${peakKwText} kW 撕开夜色，极速 ${spdText} km/h，整条直道只剩电流低鸣。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.KNIGHT, "子夜破风", "夜色与霓虹在两侧拉成光轨，${spdText} km/h 的风声里，白天的喧嚣全部清零。"),
-                    ZeehoRideQuote(ZeehoRideCommentTone.KNIGHT, "暗夜电摩魂", "峰值 ${peakKwText} kW 咆哮出鞘，${if (brake == 0) "全程零急刹，快得极有分寸。" else "每一次拧把都在唤醒骨子里的电摩血性。"}")
+                    ZeehoRideQuote(ZeehoRideCommentTone.KNIGHT, "暗夜电摩魂", "峰值 ${peakKwText} kW 咆哮出鞘，${if (brake == 0) "全程零急刹，快得极有分寸。" else "每一次拧把都在唤醒骨子里的电摩血性。"}"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.KNIGHT, "星夜疾影", "${hour}:00 的直道属于冷静的快车，${spdText} km/h 划破夜风，干净而克制。")
                 ),
                 listOf(
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "路口注目礼", "大半夜 ${hour} 点干到 ${spdText} km/h——骑这么快，改什么了，不怕交警逮啊？"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "局里包食宿预警", "${hour}:00 拉出 ${spdText} km/h，交警夜查警灯都没你电门闪得快，再拧当心喜提拘留所单间！"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "午夜电门狂魔", "${hour}:00 拉出 ${peakKwText} kW + ${spdText} km/h，电子眼拍完连夜问系统：“这真是电动自行车？”"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "VIP 车位预定", "深夜 ${hour} 点飙到 ${spdText} km/h，悠着点兄弟，拘留所门口可不给你的 ${packTag} 配充电桩。"),
-                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "纯电夜幽灵", "别人深夜 emo，你深夜拧把——${spdText} km/h 治好了所有精神内耗，顺便把新国标甩出了八条街。")
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "值班民警崩溃", "凌晨 ${hour} 点还把表干到 ${spdText} km/h，派出所值班民警：“兄弟早点回家吧，别逼我加班写拘留单！”"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "铁骑在路上", "大半夜 ${hour} 点 ${spdText} km/h 贴地飞，铁骑刚准备拉响警笛，你已经拐进前面第三个红绿灯了。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "法外夜行侠", "别人深夜 emo，你深夜拿 ${peakKwText} kW 挑战新国标——法外狂徒张三看了都得给你递根烟。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "纯电夜幽灵", "${hour}:00 干到 ${spdText} km/h，夜宵摊老板刚抬头想问吃啥，原地只剩你的尾灯残影。")
                 )
             )
             isSpeedDemon -> Triple(
@@ -213,15 +219,23 @@ object ZeehoRideGrader {
                 listOf(
                     ZeehoRideQuote(ZeehoRideCommentTone.KNIGHT, "贴地飞行", "峰值 ${peakKwText} kW 咆哮出鞘，${spdText} km/h 的破风瞬间，把纯电机械美学释放得淋漓尽致。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.KNIGHT, "电门风暴", "将 AE5i 推进至 ${spdText} km/h 且收放自如，${if (brake == 0) "零急刹的从容比速度本身更帅。" else "力量与控车节奏双双在线。"}"),
-                    ZeehoRideQuote(ZeehoRideCommentTone.KNIGHT, "直道主宰", "峰值 ${peakKwText} kW、均速 ${avgSpdText} km/h，风阻与电流博弈的每一秒都令人上头。")
+                    ZeehoRideQuote(ZeehoRideCommentTone.KNIGHT, "直道主宰", "峰值 ${peakKwText} kW、均速 ${avgSpdText} km/h，风阻与电流博弈的每一秒都令人上头。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.KNIGHT, "高能解封", "${peakKwText} kW 瞬时爆发如弓弦骤放，${distText} km 全程酣畅淋漓。")
                 ),
                 listOf(
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "查改警告", "极速都飙到 ${spdText} km/h 了——骑这么快，改什么了，不怕交警逮啊？"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "拘留体验券", "拉到 ${spdText} km/h 还不松手！新国标限速 25，再猛拧就要喜提“银手镯 + 拘留所七日游”了。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "交警灵魂拷问", "${spdText} km/h 的 AE5i：交警拦下来第一句不是查牌照，是问“兄弟你这控和电池哪家改的？”"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "法律规定 25", "朋友问你 AE5i 极速多少，你看着 ${spdText} km/h 的战报沉默了三秒：“法律规定是 25。”"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "测速仪罢工", "非机动车道里的 ${peakKwText} kW 猛兽！旁边 25 km/h 的大哥以为自己静止了，交警以为测速仪坏了。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "阿Sir听我解释", "交警：“你这电自怎么跑 ${spdText}？” 你：“报告阿Sir，可能今天顺风，外加我刚吃太饱。”"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "行政拘留预热", "你这脚电门拧得太绝情，${spdText} km/h 直接超纲——行政拘留决定书在打印机里已经预热完毕！"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "控制器喊停", "速牛控制器正在冒热汗：“老板，咱车架上写的是电动自行车，进拘留所了我可替你顶不了罪！”"),
-                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "后视镜消失术", "峰值 ${peakKwText} kW 一脚电门拉到 ${spdText} km/h，红绿灯起步三秒，后视镜里的网约车司机还在怀疑人生。")
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "大排怀疑人生", "峰值 ${peakKwText} kW 弹射出去那一秒，旁边大排摩友低头看了一眼自己的 400cc，陷入了自我怀疑。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "保温杯起浪", "你以 ${spdText} km/h 丝滑掠过路口那一秒，路口交警手里的保温杯都震出了涟漪。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "脚蹬艺术品", "新国标要求有脚蹬，你这脚蹬纯属给交警看的现代艺术摆件，真本事全靠这 ${peakKwText} kW。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "白牌战神", "挂着一张人畜无害的白牌，拉出 ${spdText} km/h + ${peakKwText} kW，路口交警都怀疑自己看花眼了。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "外卖小哥退让", "${spdText} km/h 巡航非机动车道，外卖小哥刚想超你，看清尾灯后默默把右手缩了回去。")
                 )
             )
             isStreetFighter -> Triple(
@@ -232,8 +246,10 @@ object ZeehoRideGrader {
                     ZeehoRideQuote(ZeehoRideCommentTone.KNIGHT, "都市攻弯手", "高频加减速下依然稳住 ${avgSpdText} km/h 均速，每一次进退都带着清晰的控车决断。")
                 ),
                 listOf(
-                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "刹车片终结者", "${accel} 次弹射 + ${brake} 次大力重刹——骑这么猛，交警还没追上，刹车片先在后台报警了！"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "刹车片先报警", "${accel} 次弹射 + ${brake} 次大力重刹——骑这么猛，交警还没追上，刹车片先在后台报警了！"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "法治进行时", "${accel} 次猛拧 + ${brake} 次重刹，你在马路上演《速度与激情》，交警在监控室看《法治进行时》。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "喝茶邀请函", "峰值 ${peakKwText} kW 见缝插针、${brake} 次重刹点头，再演下去交警要发“局里喝茶 + 拘留体验卡”了。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "签字画押警告", "${brake} 次重刹拉满！再这么激进，明天不是去车行换刹车皮，就是去交警队签字画押。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "金卡纳大师", "一会儿 ${spdText} km/h 贴地飞，一会儿重刹点头，晚高峰的缝隙全被你玩成了金卡纳绕桩。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "轮胎压力山大", "峰值 ${peakKwText} kW 说拧就拧，${brake} 次重刹说停就停，米其林轮胎都要给你颁个劳模奖。")
                 )
@@ -248,7 +264,10 @@ object ZeehoRideGrader {
                 listOf(
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "低调狠角色", "骑到 ${spdText} km/h 还这么丝滑，改什么了？交警叔叔正拿着小本本在下一个路口等你交代。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "拘留所无桩警告", "极速 ${spdText} km/h 绝尘而去——悠着点兄弟，拘留所里可没充电桩给你的 ${packTag} 补电！"),
-                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "电子眼重点关注", "峰值 ${peakKwText} kW 悄无声息拉到 ${spdText} km/h，虽然零急刹，但路边电子眼已经把你记进小黑本了。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "高德收藏警告", "${spdText} km/h 还零急刹——高情商：车技封神；低情商：建议把拘留所地址提前收藏进高德。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "电子眼重点关注", "峰值 ${peakKwText} kW 悄无声息拉到 ${spdText} km/h，虽然没急刹，但路边电子眼已经把你记进重点名单了。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "交警请教参数", "骑这么快还这么稳，改了控又配了 ${packTag}，交警要是懂行，扣车前都得先拍照请教参数。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "白牌合理吗", "别说交警信不信，连你自己摸着良心说：一台挂白牌的电自拉出 ${peakKwText} kW 合理吗？"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "电自里的猛兽", "官方在电自上藏掉的电摩数据，咱拿 ${peakKwText} kW 自己给它拉满，还顺带拿了个稳如老狗奖。")
                 )
             )
@@ -262,6 +281,8 @@ object ZeehoRideGrader {
                 listOf(
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "跨城续航怪兽", "连跑 ${distText} km 面不改色，均耗才 ${whText} Wh/km——别人半路找充电桩，你连表显都没掉几格。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "大电池凡尔赛", "${packTag} 车主专属凡尔赛：一口气干完 ${distText} km 回家，居然根本懒得插充电器。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "加油站公敌", "${distText} km 干下来，加油站小哥看你路过三次一滴油不加，眼神里全是嫉妒。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "跨区躲交警", "跑了整整 ${distText} km 跨越半个城，换了三波交警管区愣是全丝滑通关！"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "电自摩旅选手", "骑行 ${durMin} 分钟推进 ${distText} km，导航都快把你当成跨城摩旅车队了。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "铁腚认证", "${distText} km 铁腚挑战达成！${packTag} 微微一笑：“就这？咱还能再绕城跑两圈。”")
                 )
@@ -275,6 +296,8 @@ object ZeehoRideGrader {
                 ),
                 listOf(
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "移动省电奇迹", "${whText} Wh/km 是什么神仙右手？${packTag} 在你手里能当传家宝，省下的电费够吃两顿火锅。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "交警夸赞标兵", "均耗仅 ${whText} Wh/km，交警拦你都挑不出半点毛病——不仅文明守法，还能领个低碳环保奖。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "国家电网落泪", "${whText} Wh/km！你这右手精准得像自带定速巡航，国家电网看了都嫌你充得太少。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "复利回收大师", "较基准硬生生省了 ${savePct}% 电耗，动能回收都被你玩出复利了，电池厂想请你当代言人。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "电门小提琴手", "别人拧电门像在榨汁，你拧电门像在拉小提琴——${whText} Wh/km，电表都不忍心走字。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "物理外挂疑云", "低至 ${whText} Wh/km 跑完 ${distText} km，实名怀疑你这一路是不是都在顺风下坡滑行。")
@@ -289,6 +312,7 @@ object ZeehoRideGrader {
                 ),
                 listOf(
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "深夜遛风人", "都 ${hour} 点了还在外面跑 ${distText} km——是晚风太舒服，还是刚换的新主题没看够？"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "夜查绝缘体", "${hour}:00 稳健跑完 ${distText} km，路过交警夜查卡点抬头挺胸，主打一个一身正气。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "夜宵专车", "${hour}:00 准时出动 ${distText} km，说吧，这趟是不是为了巷子口那碗热气腾腾的夜宵？"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "马路VIP包场", "深夜 ${hour} 点享受到 VIP 包场路权，${distText} km 丝滑到家，明天精神状态稳了。")
                 )
@@ -302,6 +326,7 @@ object ZeehoRideGrader {
                 ),
                 listOf(
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "早八破风手", "清晨 ${hour} 点准时发车 ${distText} km，打工人之光！好在有 AE5i，早高峰也能偷来一点自由。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "趁交警没上岗", "${hour}:00 就跑完 ${distText} km 到位了——早起的鸟儿不仅有虫吃，还完美避开了早高峰查车！"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "美式平替", "${hour} 点的晨风吹在脸上，${spdText} km/h 一拧把直接吹散起床气，比冰美式还管用。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "抢跑冠军", "整座城市还在赖床，你已经丝滑骑完 ${distText} km，今天 KPI 先赢一半。")
                 )
@@ -315,6 +340,8 @@ object ZeehoRideGrader {
                 ),
                 listOf(
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "车把冰美式", "0 急加速 · 0 急刹跑完 ${distText} km，车把上放杯满的冰美式估计一滴都不会洒。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "交警点赞奖", "0 急加速 · 0 急刹，交警叔叔站在路口看你丝滑通过，欣慰地给你竖了个大拇指。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "远离拘留所", "全程波澜不惊 ${distText} km，这佛系骑法离拘留所十万八千里，离得道修仙只差一步。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "情绪稳定天花板", "全程 ${distText} km 急刹挂零——这心态稳定程度，领先早晚高峰路怒症人群一百年。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "佛系领跑员", "稳得一批！${distText} km 不争不抢，后视镜里全是急吼吼却被下一个红灯拦住的选手。")
                 )
@@ -327,7 +354,9 @@ object ZeehoRideGrader {
                     ZeehoRideQuote(ZeehoRideCommentTone.KNIGHT, "日常仪式感", "稳健推进 ${distText} km，均速 ${avgSpdText} km/h，日常通勤也能骑出机械与风的仪式感。")
                 ),
                 listOf(
-                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "四轮羡慕对象", "${distText} km 丝滑落地，极速 ${spdText} km/h 恰到好处——堵车？那是四轮才需要思考的哲学问题。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "刚刚好不进局", "极速 ${spdText} km/h 拿捏得死死的：既让四轮车主羡慕得牙痒痒，又刚好不至于请交警喝茶。"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "今天没被查车", "${distText} km 丝滑落地，早晚高峰里最自由的闪电——而且今天没被交警拦，血赚！"),
+                    ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "四轮羡慕对象", "${distText} km 轻松拿下，极速 ${spdText} km/h 恰到好处——堵车？那是四轮才需要思考的哲学问题。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "丝滑老司机", "均速 ${avgSpdText} km/h、电耗 ${whText} Wh/km，不卷极速不卷省电，主打一个舒服自在。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "甩开烦恼专列", "${distText} km 城市穿梭完毕，极速 ${spdText} km/h 刚刚好把所有烦心事甩在红绿灯后面。"),
                     ZeehoRideQuote(ZeehoRideCommentTone.HUMOR, "早到常客", "这趟 ${distText} km 骑得四平八稳，连高德地图都要感慨一句“又比预计早到几分钟”。")
