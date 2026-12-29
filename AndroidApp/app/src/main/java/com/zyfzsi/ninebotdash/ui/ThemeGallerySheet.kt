@@ -153,66 +153,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private enum class GalleryCategory(val label: String) {
-    ALL("全部"),
-    FAVORITES("常用"),
-    MECHANICAL("机械圆盘"),
-    RETRO_POINTER("复古指针"),
-    GRAPHIC("平面先锋"),
-    LYRIC("歌词专场"),
-    IMPORTED("自导入");
-
-    companion object {
-        private val MECHANICAL_SLUGS = setOf(
-            "lfa_zeeho_sport", "lfa_cluster", "night_rotor",
-            "vanta", "axiom", "ronin", "spectra", "monolith"
-        )
-        private val RETRO_POINTER_SLUGS = setOf(
-            "gt", "muscle", "rocket", "walnut", "mini", "rallye"
-        )
-        private val GRAPHIC_SLUGS = setOf(
-            "transit", "nocturne", "ferro", "asphalt", "telemetry",
-            "op", "livery", "topo", "noir", "grid", "tide", "outrun", "comic"
-        )
-        private val LYRIC_SLUGS = setOf("zeeho_lyric")
-
-        fun slugOf(desc: AnyThemeDescriptor): String =
-            desc.id.substringAfterLast('.').lowercase()
-
-        fun familyOf(desc: AnyThemeDescriptor): GalleryCategory {
-            if (desc.isHotLoaded && desc.id !in AndroidHotThemeStore.BUNDLED_INSTALL_IDS) {
-                return IMPORTED
-            }
-            val slug = slugOf(desc)
-            return when {
-                slug in RETRO_POINTER_SLUGS -> RETRO_POINTER
-                slug in MECHANICAL_SLUGS -> MECHANICAL
-                slug in LYRIC_SLUGS -> LYRIC
-                slug in GRAPHIC_SLUGS -> GRAPHIC
-                else -> GRAPHIC
-            }
-        }
-    }
+    ALL("全部仪表"),
+    FAVORITES("常用仪表");
 
     fun filter(all: List<AnyThemeDescriptor>, favoriteIds: Set<String>): List<AnyThemeDescriptor> = when (this) {
         ALL -> all
         FAVORITES -> all.filter { it.id in favoriteIds }
-        MECHANICAL -> all.filter { slugOf(it) in MECHANICAL_SLUGS }
-        RETRO_POINTER -> all.filter { slugOf(it) in RETRO_POINTER_SLUGS }
-        GRAPHIC -> all.filter { slugOf(it) in GRAPHIC_SLUGS }
-        LYRIC -> all.filter { slugOf(it) in LYRIC_SLUGS }
-        IMPORTED -> all.filter { it.isHotLoaded && it.id !in AndroidHotThemeStore.BUNDLED_INSTALL_IDS }
-    }
-}
-
-private enum class GalleryAppearanceFilter(val label: String) {
-    ALL("全部"),
-    DARK("暗色"),
-    LIGHT("浅色");
-
-    fun matches(desc: AnyThemeDescriptor): Boolean = when (this) {
-        ALL -> true
-        DARK -> !desc.isLightAppearance
-        LIGHT -> desc.isLightAppearance
     }
 }
 
@@ -463,7 +409,6 @@ fun ThemeGalleryPage(
 
     var inspectedSelection by remember { mutableStateOf(activeSelection) }
     var selectedCategory by remember { mutableStateOf(GalleryCategory.ALL) }
-    var selectedAppearance by remember { mutableStateOf(GalleryAppearanceFilter.ALL) }
     var previewScenario by remember { mutableStateOf(GalleryPreviewScenario.BLE_POWER) }
     var previewScreen by remember { mutableStateOf(GalleryPreviewScreen.fromModel(currentDashboardModel)) }
     var isSimulatingRide by remember { mutableStateOf(false) }
@@ -622,19 +567,8 @@ fun ThemeGalleryPage(
         }
     }
 
-    val visibleCategories = remember(allDescriptors, favoriteThemeIds) {
-        GalleryCategory.entries.filter { cat ->
-            cat == GalleryCategory.ALL ||
-                cat == GalleryCategory.FAVORITES ||
-                cat.filter(allDescriptors, favoriteThemeIds).isNotEmpty()
-        }
-    }
-    val categoryCounts = remember(allDescriptors, favoriteThemeIds) {
-        GalleryCategory.entries.associateWith { it.filter(allDescriptors, favoriteThemeIds).size }
-    }
-    val filteredThemes = remember(selectedCategory, selectedAppearance, favoriteThemeIds, allDescriptors) {
+    val filteredThemes = remember(selectedCategory, favoriteThemeIds, allDescriptors) {
         selectedCategory.filter(allDescriptors, favoriteThemeIds)
-            .filter { selectedAppearance.matches(it) }
     }
     val inspectedIndex = filteredThemes.indexOfFirst { it.selection == inspectedDescriptor.selection }
 
@@ -649,22 +583,17 @@ fun ThemeGalleryPage(
             inspectedSelection = filteredThemes[(base + delta).mod(filteredThemes.size)].selection
         }
     }
-    val selectCategory: (GalleryCategory) -> Unit = { cat ->
-        selectedCategory = cat
-        val next = cat.filter(allDescriptors, favoriteThemeIds).filter { selectedAppearance.matches(it) }
-        alignInspection(next)
-    }
-    val selectAppearance: (GalleryAppearanceFilter) -> Unit = { app ->
-        selectedAppearance = app
-        val next = selectedCategory.filter(allDescriptors, favoriteThemeIds).filter { app.matches(it) }
-        alignInspection(next)
+    val toggleFavoritesOnly: () -> Unit = {
+        val nextCat = if (selectedCategory == GalleryCategory.FAVORITES) GalleryCategory.ALL else GalleryCategory.FAVORITES
+        selectedCategory = nextCat
+        alignInspection(nextCat.filter(allDescriptors, favoriteThemeIds))
     }
     val toggleFavorite: (AnyThemeDescriptor) -> Unit = { desc ->
         onToggleFavoriteId(desc.id)
     }
 
     val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = inspectedIndex.coerceAtLeast(0))
-    LaunchedEffect(inspectedSelection, selectedCategory, selectedAppearance) {
+    LaunchedEffect(inspectedSelection, selectedCategory) {
         val idx = filteredThemes.indexOfFirst { it.selection == inspectedDescriptor.selection }
         if (idx < 0) return@LaunchedEffect
         withFrameNanos { }
@@ -758,13 +687,11 @@ fun ThemeGalleryPage(
 
             val filterBar: @Composable (Dp) -> Unit = { horizontalPadding ->
                 GalleryFilterSection(
-                    categories = visibleCategories,
-                    selectedCategory = selectedCategory,
-                    categoryCounts = categoryCounts,
-                    selectedAppearance = selectedAppearance,
+                    totalCount = allDescriptors.size,
+                    favoriteCount = allDescriptors.count { it.id in favoriteThemeIds },
+                    onlyFavorites = selectedCategory == GalleryCategory.FAVORITES,
                     horizontalPadding = horizontalPadding,
-                    onSelectCategory = selectCategory,
-                    onSelectAppearance = selectAppearance,
+                    onToggleOnlyFavorites = toggleFavoritesOnly,
                     onOpenImport = { showMarketSheet = true }
                 )
             }
@@ -838,9 +765,9 @@ fun ThemeGalleryPage(
                     }
                 } else {
                     Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        previewStage(availableHeight * 0.27f)
+                        previewStage(availableHeight * 0.28f)
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     filterBar(16.dp)
                     Spacer(Modifier.height(8.dp))
                     themeGrid(Modifier.weight(1f), PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp))
@@ -989,439 +916,243 @@ private fun GalleryPreviewStage(
     onNext: () -> Unit,
     onZoom: () -> Unit
 ) {
-    Surface(
-        color = DashColors.CardSurface,
-        shape = DashShapes.Card,
-        border = BorderStroke(1.dp, DashColors.CardBorder)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier
-                        .heightIn(max = maxPreviewHeight)
-                        .aspectRatio(aspect)
-                        .clip(DashShapes.Inner)
-                        .background(Color.Black)
-                        .then(rememberThemeSwipeModifier(enabled = canStep, onPrev = onPrev, onNext = onNext))
-                        .clickable(onClick = onZoom),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (bitmap != null) {
-                        Image(
-                            bitmap = bitmap.asImageBitmap(),
-                            contentDescription = "主题画廊预览",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        CircularProgressIndicator(
-                            color = DashColors.Cyan,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = maxPreviewHeight)
+                    .aspectRatio(aspect)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.Black)
+                    .border(
+                        1.dp,
+                        if (isActive) DashColors.Green.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.11f),
+                        RoundedCornerShape(16.dp)
+                    )
+                    .then(rememberThemeSwipeModifier(enabled = canStep, onPrev = onPrev, onNext = onNext))
+                    .clickable(onClick = onZoom),
+                contentAlignment = Alignment.Center
+            ) {
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = "主题画廊预览",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    CircularProgressIndicator(
+                        color = DashColors.Cyan,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
 
-                    if (!isScreenCovered) {
-                        val previewBrand = screen.profile.brand
-                        val unsupportedText = if (previewBrand != null && !descriptor.compatibility.supports(previewBrand)) {
-                            "不支持${previewBrand.displayName}"
-                        } else {
-                            "未声明适配此屏"
-                        }
-                        GalleryOverlayTag(
-                            text = unsupportedText,
-                            dotColor = DashColors.Amber,
-                            modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
-                        )
-                    }
+                if (isSimulatingRide) {
                     GalleryOverlayTag(
-                        text = if (showKeepoutGuides) "避让框：开" else "避让框",
-                        dotColor = if (showKeepoutGuides) DashColors.Red else DashColors.TextTertiary,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp)
-                            .clip(DashShapes.Pill)
-                            .clickable(onClick = onToggleKeepout)
+                        text = "模拟骑行中",
+                        dotColor = DashColors.Cyan,
+                        modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
                     )
-                    Icon(
-                        Icons.Default.Fullscreen,
-                        contentDescription = "放大预览",
-                        tint = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(8.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.55f))
-                            .padding(4.dp)
-                            .size(16.dp)
+                }
+                Icon(
+                    Icons.Default.Fullscreen,
+                    contentDescription = "放大预览",
+                    tint = Color.White.copy(alpha = 0.80f),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(8.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.50f))
+                        .padding(5.dp)
+                        .size(15.dp)
+                )
+                if (canStep) {
+                    GalleryStepButton(
+                        icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        description = "上一个主题",
+                        onClick = onPrev,
+                        modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp)
                     )
-                    if (canStep) {
-                        GalleryStepButton(
-                            icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            description = "上一个主题",
-                            onClick = onPrev,
-                            modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp)
-                        )
-                        GalleryStepButton(
-                            icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            description = "下一个主题",
-                            onClick = onNext,
-                            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp)
-                        )
-                    }
+                    GalleryStepButton(
+                        icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        description = "下一个主题",
+                        onClick = onNext,
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp)
+                    )
                 }
             }
+        }
 
-            // Title + meta + preview-only Ride Simulation switch
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Minimal obsidian-titanium title + action strip
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f).clickable(onClick = onShowDetails),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Text(
-                            descriptor.displayName,
-                            color = DashColors.TextPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        val family = GalleryCategory.familyOf(descriptor)
-                        Pill(family.label, if (descriptor.isLightAppearance) DashColors.Amber else DashColors.Cyan)
-                        if (isActive) {
-                            Pill("使用中", DashColors.Green)
-                        }
-                        GalleryFavoriteButton(
-                            isFavorite = isFavorite,
-                            themeName = descriptor.displayName,
-                            onClick = onToggleFavorite,
-                            size = 28.dp
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(26.dp)
-                                .clip(CircleShape)
-                                .clickable(onClick = onShowDetails),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Outlined.Info,
-                                contentDescription = "查看主题简介与适配详情",
-                                tint = DashColors.TextSecondary,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                        if (onRequestUninstall != null) {
-                            Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(CircleShape)
-                                    .clickable(onClick = onRequestUninstall),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = "删除此热加载主题",
-                                    tint = DashColors.Red,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.clickable(onClick = onShowDetails),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        val badge = if (descriptor.isHotLoaded) (descriptor.sourceKind?.displayName ?: "热加载") else descriptor.tier.shortBadge
-                        Text(
-                            "${screen.subtitleLabel} · $badge · ${descriptor.author}",
-                            color = DashColors.TextSecondary,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = DashColors.TextTertiary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                }
-
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Text(
-                        "模拟骑行",
-                        color = if (isSimulatingRide) DashColors.Cyan else DashColors.TextSecondary,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Switch(
-                        checked = isSimulatingRide,
-                        onCheckedChange = onToggleSimulateRide,
-                        modifier = Modifier.scale(0.84f),
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = DashColors.OnCyan,
-                            checkedTrackColor = DashColors.Cyan,
-                            checkedBorderColor = DashColors.Cyan,
-                            uncheckedThumbColor = DashColors.TextSecondary,
-                            uncheckedTrackColor = DashColors.CardSurfaceHigh,
-                            uncheckedBorderColor = Color(0x33FFFFFF)
-                        )
-                    )
-                }
-            }
-
-            if (descriptor.hasUpdate) {
-                val targetVer = descriptor.availableUpdateVersion ?: "新版本"
-                Surface(
-                    color = DashColors.Purple.copy(alpha = 0.16f),
-                    shape = DashShapes.Small,
-                    border = BorderStroke(1.dp, DashColors.Purple.copy(alpha = 0.40f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(DashShapes.Small)
-                        .clickable(enabled = !isUpdatingTheme, onClick = onUpdateHotTheme)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 11.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Refresh,
-                            contentDescription = null,
-                            tint = DashColors.Purple,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            if (isUpdatingTheme) "正在更新主题…" else "发现新版本 v$targetVer · 点击立即更新",
-                            color = DashColors.Purple,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = DashColors.Purple.copy(alpha = 0.8f),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            }
-
-            if (!runtimeError.isNullOrBlank()) {
-                Surface(
-                    color = DashColors.Amber.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        "沙盒诊断：$runtimeError",
-                        color = DashColors.Amber,
-                        fontSize = 11.sp,
-                        maxLines = 2,
+                        descriptor.displayName,
+                        color = DashColors.TextPrimary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)
+                        modifier = Modifier.weight(1f, fill = false)
                     )
-                }
-            }
-
-            // Compact scenario + screen picker row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                GallerySegmented(
-                    options = GalleryPreviewScenario.entries.map { it to it.label },
-                    selected = scenario,
-                    onSelect = onSelectScenario,
-                    modifier = Modifier.weight(1f)
-                )
-                GalleryScreenPicker(
-                    selected = screen,
-                    descriptor = descriptor,
-                    isCovered = isScreenCovered,
-                    onSelect = onSelectScreen
-                )
-            }
-
-            if (false && descriptor.capabilities.supportsCustomWallpaper) {
-                val accent = if (isCustomWallpaperActive) DashColors.Green else DashColors.Cyan
-                val label = when {
-                    isCustomWallpaperActive -> "已设置专属壁纸 · 调整构图与护读"
-                    hasCustomWallpaper -> "专属壁纸已暂停 · 点击管理"
-                    else -> "自定义「${descriptor.displayName}」静态壁纸"
-                }
-                Surface(
-                    color = accent.copy(alpha = 0.13f),
-                    shape = DashShapes.Small,
-                    border = BorderStroke(1.dp, accent.copy(alpha = 0.28f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(DashShapes.Small)
-                        .clickable(onClick = onEditWallpaper)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 11.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Image,
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(16.dp)
+                    if (isActive) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(DashColors.Green)
                         )
                         Text(
-                            label,
-                            color = accent,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = accent.copy(alpha = 0.8f),
-                            modifier = Modifier.size(16.dp)
+                            "使用中",
+                            color = DashColors.Green,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
+                Text(
+                    descriptor.subtitle,
+                    color = DashColors.TextSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                GalleryFavoriteButton(
+                    isFavorite = isFavorite,
+                    themeName = descriptor.displayName,
+                    onClick = onToggleFavorite,
+                    size = 30.dp
+                )
+                Surface(
+                    color = if (isSimulatingRide) DashColors.Cyan.copy(alpha = 0.18f) else DashColors.CardSurfaceHigh,
+                    shape = DashShapes.Pill,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isSimulatingRide) DashColors.Cyan.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.10f)
+                    ),
+                    modifier = Modifier
+                        .clip(DashShapes.Pill)
+                        .clickable { onToggleSimulateRide(!isSimulatingRide) }
+                ) {
+                    Text(
+                        if (isSimulatingRide) "模拟中" else "模拟",
+                        color = if (isSimulatingRide) DashColors.Cyan else DashColors.TextSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                    )
+                }
+                if (onRequestUninstall != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onRequestUninstall),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = "删除此导入主题",
+                            tint = DashColors.Red.copy(alpha = 0.85f),
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!runtimeError.isNullOrBlank()) {
+            Surface(
+                color = DashColors.Amber.copy(alpha = 0.12f),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    "沙盒诊断：$runtimeError",
+                    color = DashColors.Amber,
+                    fontSize = 11.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)
+                )
             }
         }
     }
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Categorized family filter bar + Dark/Light toggle + Import .nd action      */
+/*  Minimal obsidian-titanium gallery header strip (no category pill clutter)  */
 /* -------------------------------------------------------------------------- */
 
 @Composable
 private fun GalleryFilterSection(
-    categories: List<GalleryCategory>,
-    selectedCategory: GalleryCategory,
-    categoryCounts: Map<GalleryCategory, Int>,
-    selectedAppearance: GalleryAppearanceFilter,
+    totalCount: Int,
+    favoriteCount: Int,
+    onlyFavorites: Boolean,
     horizontalPadding: Dp = 0.dp,
-    onSelectCategory: (GalleryCategory) -> Unit,
-    onSelectAppearance: (GalleryAppearanceFilter) -> Unit,
+    onToggleOnlyFavorites: () -> Unit,
     onOpenImport: () -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        // Row 1: Style-family category tabs with counts
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = horizontalPadding),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            items(categories, key = { it.name }) { cat ->
-                val selected = cat == selectedCategory
-                val count = categoryCounts[cat] ?: 0
-                val label = if (cat == GalleryCategory.FAVORITES) "★ ${cat.label} ($count)" else "${cat.label} ($count)"
-                Surface(
-                    color = if (selected) DashColors.Cyan.copy(alpha = 0.20f) else DashColors.CardSurfaceHigh,
-                    shape = DashShapes.Pill,
-                    border = BorderStroke(
-                        1.dp,
-                        if (selected) DashColors.Cyan.copy(alpha = 0.65f) else DashColors.CardBorder
-                    ),
-                    modifier = Modifier
-                        .clip(DashShapes.Pill)
-                        .clickable { onSelectCategory(cat) }
-                ) {
-                    Text(
-                        text = label,
-                        color = if (selected) DashColors.Cyan else DashColors.TextSecondary,
-                        fontSize = 12.5.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                    )
-                }
-            }
-        }
+        Text(
+            text = if (onlyFavorites) "常用仪表 · $favoriteCount" else "仪表库 · $totalCount",
+            color = DashColors.TextSecondary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.sp
+        )
 
-        // Row 2: Compact Dark/Light filter pills + Import .nd button
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = horizontalPadding),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                GalleryAppearanceFilter.entries.forEach { app ->
-                    val sel = app == selectedAppearance
-                    GalleryStyleChip(
-                        label = app.label,
-                        selected = sel,
-                        onClick = { onSelectAppearance(app) }
-                    )
-                }
-            }
-
-            Surface(
-                color = DashColors.CardSurfaceHigh,
-                shape = DashShapes.Pill,
-                border = BorderStroke(1.dp, DashColors.CardBorder),
+            Text(
+                text = if (onlyFavorites) "★ 仅看常用" else "☆ 仅看常用",
+                color = if (onlyFavorites) DashColors.Amber else DashColors.TextSecondary,
+                fontSize = 12.sp,
+                fontWeight = if (onlyFavorites) FontWeight.SemiBold else FontWeight.Medium,
+                modifier = Modifier
+                    .clip(DashShapes.Pill)
+                    .clickable(onClick = onToggleOnlyFavorites)
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+            )
+            Text(
+                text = "+ 导入",
+                color = DashColors.Cyan,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .clip(DashShapes.Pill)
                     .clickable(onClick = onOpenImport)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        Icons.Default.AddCircle,
-                        contentDescription = null,
-                        tint = DashColors.Cyan,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        "导入 .nd",
-                        color = DashColors.TextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
-                    )
-                }
-            }
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+            )
         }
     }
 }
@@ -1470,147 +1201,109 @@ private fun GalleryThemeGridCard(
 ) {
     val borderColor by animateColorAsState(
         when {
-            isActive -> DashColors.Green
-            isInspected -> DashColors.Cyan
-            else -> DashColors.CardBorder
+            isActive -> DashColors.Green.copy(alpha = 0.85f)
+            isInspected -> DashColors.Cyan.copy(alpha = 0.85f)
+            else -> Color.White.copy(alpha = 0.08f)
         },
         label = "galleryGridBorder"
     )
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(DashShapes.Inner)
+            .clip(RoundedCornerShape(13.dp))
             .background(
                 when {
-                    isActive -> DashColors.Green.copy(alpha = 0.08f)
-                    isInspected -> DashColors.Cyan.copy(alpha = 0.08f)
-                    else -> DashColors.CardSurface
+                    isActive -> DashColors.Green.copy(alpha = 0.06f)
+                    isInspected -> DashColors.Cyan.copy(alpha = 0.07f)
+                    else -> Color(0xFF0E1219)
                 }
             )
-            .border(if (isActive || isInspected) 1.8.dp else 1.dp, borderColor, DashShapes.Inner)
+            .border(if (isActive || isInspected) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(13.dp))
             .clickable(onClick = onClick)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(6.dp)
+                .aspectRatio(aspect)
+                .background(Color.Black),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(aspect)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color.Black),
-                contentAlignment = Alignment.Center
-            ) {
-                if (thumbnail != null) {
-                    Image(
-                        bitmap = thumbnail.asImageBitmap(),
-                        contentDescription = descriptor.displayName,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    CircularProgressIndicator(
-                        color = DashColors.Cyan,
-                        strokeWidth = 1.8.dp,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            val isUserImported = descriptor.isHotLoaded && descriptor.id !in AndroidHotThemeStore.BUNDLED_INSTALL_IDS
-            val topLeftBadge: Pair<String, Color>? = when {
-                isActive -> "使用中" to DashColors.Green
-                descriptor.isLightAppearance -> "浅色" to DashColors.Amber
-                isUserImported -> "自导入" to DashColors.Purple
-                else -> null
-            }
-            if (topLeftBadge != null) {
-                Surface(
-                    color = topLeftBadge.second.copy(alpha = 0.90f),
-                    shape = CircleShape,
-                    modifier = Modifier.align(Alignment.TopStart).padding(5.dp)
-                ) {
-                    Text(
-                        topLeftBadge.first,
-                        color = if (topLeftBadge.second == DashColors.Amber) Color(0xFF14120A) else Color.White,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
+            if (thumbnail != null) {
+                Image(
+                    bitmap = thumbnail.asImageBitmap(),
+                    contentDescription = descriptor.displayName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                CircularProgressIndicator(
+                    color = DashColors.Cyan,
+                    strokeWidth = 1.6.dp,
+                    modifier = Modifier.size(18.dp)
+                )
             }
 
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(5.dp)
-                    .size(24.dp)
+                    .padding(6.dp)
+                    .size(22.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.55f))
+                    .background(Color.Black.copy(alpha = if (isFavorite) 0.58f else 0.34f))
                     .clickable(onClick = onToggleFavorite),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                     contentDescription = if (isFavorite) "取消收藏「${descriptor.displayName}」" else "收藏「${descriptor.displayName}」",
-                    tint = if (isFavorite) DashColors.Amber else Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(14.dp)
+                    tint = if (isFavorite) DashColors.Amber else Color.White.copy(alpha = 0.65f),
+                    modifier = Modifier.size(13.dp)
                 )
             }
         }
 
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    descriptor.displayName,
-                    color = if (isInspected) DashColors.Cyan else DashColors.TextPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+            if (isActive) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(DashColors.Green)
                 )
-                when {
-                    isActive -> Text(
-                        "当前",
-                        color = DashColors.Green,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    isInspected -> Text(
-                        "再点应用",
-                        color = DashColors.Cyan,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    !isCompatible -> Icon(
-                        Icons.Default.Warning,
-                        contentDescription = "未声明适配当前尺寸",
-                        tint = DashColors.Amber,
-                        modifier = Modifier.size(13.dp)
-                    )
-                }
             }
-
-            val familyLabel = GalleryCategory.familyOf(descriptor).label
             Text(
-                "$familyLabel · ${descriptor.subtitle}",
-                color = DashColors.TextSecondary,
-                fontSize = 11.sp,
+                descriptor.displayName,
+                color = when {
+                    isActive -> DashColors.TextPrimary
+                    isInspected -> DashColors.Cyan
+                    else -> DashColors.TextPrimary.copy(alpha = 0.90f)
+                },
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
+            when {
+                isActive -> Text(
+                    "使用中",
+                    color = DashColors.Green,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                isInspected -> Text(
+                    "再点应用",
+                    color = DashColors.Cyan,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
     }
 }
