@@ -67,17 +67,21 @@ ZEE5Dash 宿主通过 4 通道 `MediaLyricArbiter` 自动聚合系统 `MediaSess
 - **行程与姿态**：`s.displayedTripDistanceKm`、`s.displayedTripDurationSec`、`s.maxSpeedKmh`、`s.avgSpeedKmh`、`s.longitudinalG`、`s.leanAngleDeg`、`snapshotClockText(s)`。
 
 ### 5. 主题专属氮气加速特效（`nitroEntry`）
-ZEE5Dash 将氮气视觉效果完全下放给主题，App 仅保留「氮气加速特效」总开关：
+ZEE5Dash 将氮气视觉效果完全下放给主题，App 仅保留「氮气加速特效」总开关（由算法在急加速大功率爆发时自动触发）：
 - 在 `theme.json` 中设置 `"nitroEntry": "drawMyThemeNitro"`（以及 `"nitroOpaqueTakeover": false` 叠加层或 `true` 全屏接管）。
 - 函数签名：`public func drawMyThemeNitro(canvas: DashCanvas, ctx: NitroEffectContext)`
-- 可用字段：`ctx.fx.activeMix`（`0..1` 强度）、`ctx.fx.effectTime`（持续时间秒）、`ctx.s.nitro.levelPercent`（`0..100` 氮气罐余量）、`ctx.scheme`（`isPrism` / `speedGlow`）。
+- 可用字段：`ctx.fx.activeMix`（`0..1` 强度）、`ctx.fx.effectTime`（持续时间秒）、`ctx.scheme`（`isPrism` / `speedGlow`）。
+- **⚠️ 严禁在主仪表常驻绘制 `NITRO` 氮气罐进度条**：极核 AE5i 无实体氮气罐，氮气仅在爆发瞬间通过 `nitroEntry` 呈现视觉动效，不要把 `s.nitro.levelPercent` 画成常驻 UI 占用 6.2 寸屏幕版面。
 
 ### 6. 极核 AE5i 6.2 寸美学与布局红线（给 AI / 主题作者的硬约束）
 1. **纯黑零廉价泛光**：背景底色固定 `#050608`，拒绝整屏大面积廉价渐变雾光；高光只落在金属倒角、指针刃口或刻度末端。
 2. **排版规范**：所有档位文字无外框、全大写（`ZEEHO SPORT`、`ECO`、`STREET`、`ASSIST`、`REVERSE`、`HILL HOLD`、`PARK`），车速单位统一大写 `KM/H`。
-3. **音乐模式绝不能把主仪表缩太小**：放歌时若采用三区布局（左歌词舞台 + 中表盘 + 右紧凑遥测），主表盘直径应保持在原尺寸的 **`>= 90%`**（参考 `NIGHT ROTOR v1.2`：`musicCx = 626`、`dialR = 200` 即 `0.93×` = 400px 直径）；同时不要因隐藏左侧翼而丢失**电量 `%` 与续航 `km`**，应无缝折叠进右侧紧凑条或顶栏。
-4. **氮气特效无边柱**：禁止九号风格屏幕左右两条灯柱，优先采用贴合表圈的脉冲环、马赫环、速度线等不遮挡核心读数的动效，且坐标必须与音乐模式下的表盘位移同步。
-5. **跨帧动画禁止用模块级全局变量**：FluxVM 每帧重置顶层 `var`，所有跨帧动画状态一律读取 `ctx.fx.*`（如 `wheelPhase`、`ambientPhase`、`gearShiftElapsedSec`、`mediaMix`、`mediaLyricElapsedSec`）。
+3. **只放 AE5i 实车真有的数据，拒绝游戏化/无效占位**：
+   - **优先常驻**：车速、7 档档位、实时功率/动能回收、电量 `%` 与电压 `V`、自学习续航 `km`、单次行程/极速/均速、时钟、音乐封面与蓝牙歌词；
+   - **禁止常驻**：**不要画 `NITRO` 氮气罐进度条**，也不要画永远为空的胎压（TPMS）/ 高德导航占位框。
+4. **音乐模式绝不能把主仪表缩太小**：放歌时若采用三区布局（左歌词舞台 + 中表盘 + 右紧凑遥测），主表盘直径应保持在原尺寸的 **`>= 90%`**（参考 `NIGHT ROTOR v1.2`：`musicCx = 626`、`dialR = 200` 即 `0.93×` = 400px 直径）；同时不要因隐藏左侧翼而丢失**电量 `%` 与续航 `km`**，应无缝折叠进右侧紧凑条或顶栏。
+5. **氮气特效无边柱**：禁止九号风格屏幕左右两条灯柱，优先采用贴合表圈的脉冲环、马赫环、速度线等不遮挡核心读数的动效，且坐标必须与音乐模式下的表盘位移同步。
+6. **跨帧动画禁止用模块级全局变量**：FluxVM 每帧重置顶层 `var`，所有跨帧动画状态一律读取 `ctx.fx.*`（如 `wheelPhase`、`ambientPhase`、`gearShiftElapsedSec`、`mediaMix`、`mediaLyricElapsedSec`）。
 
 ---
 
