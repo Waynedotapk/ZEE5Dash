@@ -443,6 +443,7 @@ class ZeehoTelemetryEnhancementsTest {
             packSpecLabel = "72V 100Ah"
         )
         assertTrue(speedGrade.quotes.any { it.comment.contains("交警") })
+        assertTrue(speedGrade.quotes.any { it.comment.contains("拘留") })
         assertTrue(speedGrade.quotes.any { it.tone == ZeehoRideCommentTone.KNIGHT })
         assertTrue(speedGrade.quotes.any { it.tone == ZeehoRideCommentTone.HUMOR })
     }
