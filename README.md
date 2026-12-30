@@ -2,19 +2,27 @@
   <img src="assets/app-icon.png" alt="ZEE5Dash Icon" width="112" />
   <h1>ZEE5Dash</h1>
   <p><strong>面向极核 AE5i 6.2 寸全彩 TFT（1024×480）的开源改装车投屏座舱</strong></p>
-  <p>四档映射 · 实时蓝牙歌词 · 车机优先无感连断 · 速牛控制器 / 蚂蚁 BMS 双蓝牙直读 · FluxVM 热加载主题</p>
+  <p>7 档全实车映射 · 36 套内置主题 · 实时蓝牙歌词 · 车机优先无感连断 · 速牛 / 蚂蚁 BMS 双蓝牙直读 · FluxVM 热加载主题</p>
+
+  <p>
+    <a href="https://github.com/Waynedotapk/ZEE5Dash/releases/latest">
+      <img src="https://img.shields.io/badge/Download-APK%20v1.8.10--zee5-2563eb?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" />
+    </a>
+  </p>
 
   <p>
     <img src="https://img.shields.io/badge/Platform-Android%208.0%2B-3ddc84?style=flat-square" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/Display-AE5i%201024%C3%97480%20%C2%B7%2060%20FPS-0ea5e9?style=flat-square" alt="1024x480 60FPS" />
-    <img src="https://img.shields.io/badge/Themes-FluxVM%20Swift%20(.nd)-8b5cf6?style=flat-square" alt="FluxVM Swift Themes" />
-    <img src="https://img.shields.io/badge/Engineered%20by-Google%20Gemini%20(2.3%E4%BA%BF%20Tokens)-f59e0b?style=flat-square" alt="Built by Gemini · 230M Tokens" />
+    <img src="https://img.shields.io/badge/Themes-36%20Bundled%20FluxVM%20(.nd)-8b5cf6?style=flat-square" alt="36 Bundled FluxVM Themes" />
+    <img src="https://img.shields.io/badge/Engineered%20by-Google%20Gemini%20(~4%E4%BA%BF%20Tokens)-f59e0b?style=flat-square" alt="Built by Gemini · ~400M Tokens" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/License-GPL--3.0--only-22c55e?style=flat-square" alt="License: GPL-3.0-only" />
     </a>
   </p>
 
   <p>
+    <a href="https://github.com/Waynedotapk/ZEE5Dash/releases/latest"><strong>下载最新 APK</strong></a>
+    ·
     <a href="#项目来源与致谢">来源与致谢</a>
     ·
     <a href="#核心特性">核心特性</a>
@@ -31,9 +39,9 @@
 
 > [!IMPORTANT]
 > **非官方衍生修改声明（GPL-3.0 §5(a) & §7(c)）**
-> - **ZEE5Dash**（包名 `com.zeehodash.app`，修改日期 `2026-12-24 ~ 2026-12-26`）是基于 [@Fancy (`zyfzsi`)](https://github.com/zyfzsi) 的开源项目 **[NinebotDash](https://github.com/zyfzsi/NinebotDash)** 进行深度定制修改的非官方衍生版本，与 NinebotDash 原作者、极核（ZEEHO / 春风动力）或任何控制器/BMS 厂商无隶属或背书关系。
+> - **ZEE5Dash**（包名 `com.zeehodash.app`，修改日期 `2026-12-24 ~ 2026-12-30`）是基于 [@Fancy (`zyfzsi`)](https://github.com/zyfzsi) 的开源项目 **[NinebotDash](https://github.com/zyfzsi/NinebotDash)** 进行深度定制修改的非官方衍生版本，与 NinebotDash 原作者、极核（ZEEHO / 春风动力）或任何控制器/BMS 厂商无隶属或背书关系。
 > - 在极核 AE5i 车机投屏协议、P2P/EasyConn 发现与连接链路设计上，本项目**充分参考了开源项目 [几何面板 (`lswlc33/zeeho-dashboard-next`)](https://github.com/lswlc33/zeeho-dashboard-next)**。
-> - 本项目的全部定制开发、协议对齐、三套内置 FluxVM 矢量主题设计、多通道蓝牙歌词引擎、骑行归档与单元测试均**由 Google Gemini 全程完成，累计耗费 Token 2.3 亿（230,000,000 Tokens）**。
+> - 本项目的全部定制开发、协议对齐、36 套内置 FluxVM 矢量主题设计、多通道蓝牙歌词引擎、双层自学习续航模型、骑行战报打分系统与单元测试均**由 Google Gemini 主导完成，累计耗费 Token 近 4 亿（~400,000,000 Tokens）**。
 
 ---
 
@@ -43,7 +51,7 @@
 | :--- | :--- |
 | **[NinebotDash](https://github.com/zyfzsi/NinebotDash)** (`@Fancy / zyfzsi`) | 本项目直接基于 NinebotDash（`GPL-3.0-only`）修改，完整继承其 **FluxCluster / FluxVM** 跨端矢量渲染沙盒、Android 硬件 H.264 编码推流框架、多品牌外接控制器与蓝牙智能 BMS 双通道 BLE 遥测架构。 |
 | **[几何面板 (`zeeho-dashboard-next`)](https://github.com/lswlc33/zeeho-dashboard-next)** (`@lswlc33`) | 充分参考其极核 AE5i MotoPlay / EasyConn PXC 投屏协议、二维码/热点配置解析、`_EasyConn._tcp` DNS-SD 端口发现与 Wi-Fi Direct 车机身份核验机制。 |
-| **Google Gemini（Antigravity）** | 全程主导架构裁剪、暗夜钛金极简 UI 重构、车机优先无感唤醒与连断结算状态机、4 通道蓝牙实时歌词管线、三套 AE5i 满幅主题研发及全量单测验证，**累计消耗 2.3 亿 Tokens**。 |
+| **Google Gemini（Antigravity）** | 全程主导架构裁剪、暗夜钛金极简 UI 重构、车机优先无感唤醒与连断结算状态机、4 通道蓝牙实时歌词管线、36 套 AE5i 满幅主题研发、双向功率转子/涡轮物理、双层续航模型与全量单测验证，**累计消耗近 4 亿 Tokens**。 |
 
 ---
 
@@ -69,7 +77,7 @@
 
 ## 内置主题与独立包
 
-App 内置 3 套专为 AE5i `1024×480` 满幅设计的四档联动 + 实时歌词 + 专属无边柱氮气主题，纯黑 `#050608` 零廉价泛光，同时在 [`exports/`](exports/) 目录提供独立 `.nd` 主题包：
+App 现已内置 **36 套**专为 AE5i `1024×480` 满幅设计的 **7 档全视觉换色（`ASSIST / ECO / STREET / ZEEHO SPORT / R / H / P`）+ 动态满刻度 + 实时歌词 + 专属无边柱氮气**主题（含 4 套核心原创、24 套 MUSE 机械/复古/图形系、8 套传奇赛事涂装与高转转子性能表盘，以及全屏交互式「模拟骑行」试玩舱），并在 [`exports/`](exports/) 目录提供独立 `.nd` 主题包：
 
 | 主题 | 预览 | 特点 | 独立包 |
 | :--- | :---: | :--- | :--- |
