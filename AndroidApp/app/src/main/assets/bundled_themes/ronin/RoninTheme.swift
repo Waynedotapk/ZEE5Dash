@@ -931,12 +931,12 @@ private func roDial(
     if isLock {
         canvas.drawGradientText(text: glyph, x: 0.0, y: 4.0, size: 132.0, colors: [rgba(240.0, 248.0, 255.0, 1.0), withAlpha(mixColor(accent, white, 0.45), 1.0), withAlpha(accent, 1.0)], glowColor: withAlpha(accent, 0.36), skew: 0.08, align: DashTextAlign.center, kern: 0.0, horizontal: false)
     } else {
-        canvas.drawGradientText(text: glyph, x: 0.0, y: 4.0, size: 132.0, colors: [rgba(255.0, 255.0, 255.0, 1.0), rgba(234.0, 240.0, 250.0, 1.0), rgba(172.0, 188.0, 210.0, 1.0)], glowColor: withAlpha(accent, 0.36), skew: 0.14, align: DashTextAlign.center, kern: 0.0, horizontal: false)
+        canvas.drawGradientText(text: glyph, x: 0.0, y: 4.0, size: 132.0, colors: [rgba(240.0, 248.0, 255.0, 1.0), withAlpha(mixColor(accent, white, 0.45), 1.0), withAlpha(accent, 1.0)], glowColor: withAlpha(accent, 0.36), skew: 0.14, align: DashTextAlign.center, kern: 0.0, horizontal: false)
     }
     if isLock {
         canvas.drawText(text: roLockSub(mode), x: 0.0, y: 66.0, size: 12.0, weight: DashFontWeight.bold, color: withAlpha(accent, 0.96), align: DashTextAlign.center, kern: 5.0)
     } else {
-        canvas.drawText(text: "KM/H", x: 0.0, y: 66.0, size: 12.0, weight: DashFontWeight.bold, color: rgba(190.0, 204.0, 224.0, 0.72), align: DashTextAlign.center, kern: 5.0)
+        canvas.drawText(text: "KM/H", x: 0.0, y: 66.0, size: 12.0, weight: DashFontWeight.bold, color: withAlpha(accent, 0.85), align: DashTextAlign.center, kern: 5.0)
     }
     canvas.drawText(text: "RONIN", x: 0.0, y: 88.0, size: 8.0, weight: DashFontWeight.bold, color: rgba(170.0, 186.0, 210.0, 0.34), align: DashTextAlign.center, kern: 5.0)
 

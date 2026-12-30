@@ -64,11 +64,12 @@ private func jpGearName(_ mode: Int) -> String {
 }
 
 private func jpGearAccent(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(154.0, 172.0, 196.0) }
-    if mode == 0 || mode == 5 { return rgba(72.0, 192.0, 255.0) }
-    if mode == -1 { return rgba(255.0, 146.0, 46.0) }
-    if mode == 2 { return rgba(62.0, 226.0, 158.0) }
-    if mode == 4 { return rgba(255.0, 62.0, 62.0) }
+    if mode == -2 { return rgba(148.0, 168.0, 192.0) }
+    if mode == 0 || mode == 5 { return rgba(56.0, 178.0, 255.0) }
+    if mode == -1 { return rgba(255.0, 122.0, 28.0) }
+    if mode == 1 { return rgba(154.0, 166.0, 182.0) }
+    if mode == 2 { return rgba(34.0, 232.0, 188.0) }
+    if mode == 4 { return rgba(255.0, 32.0, 62.0) }
     return rgba(217.0, 182.0, 74.0)
 }
 
@@ -102,7 +103,8 @@ private func jpDrawTachAndLeds(
     speedFrac: Double,
     alpha: Double,
     nm: Double,
-    t: Double
+    t: Double,
+    gearCol: DashColor
 ) {
     let gold = rgba(217.0, 182.0, 74.0)
     let goldHi = rgba(240.0, 214.0, 132.0)
@@ -117,7 +119,7 @@ private func jpDrawTachAndLeds(
         let deg = -66.0 + toDouble(li) * 22.0
         let lx = jpPtX(cx, r + 20.0, deg)
         let ly = jpPtY(cy, r + 20.0, deg)
-        let baseCol = isRegen ? regen : (li < 3 ? rgba(55.0, 214.0, 112.0) : (li < 5 ? rgba(255.0, 210.0, 62.0) : red))
+        let baseCol = isRegen ? regen : gearCol
         let isOn = isRegen ? (li < roundInt(dClamp(-kw / 1.5, 0.0, 1.0) * 7.0)) : (li < litCount)
         if isOn {
             canvas.fillCircle(cx: lx, cy: ly, radius: 12.0, color: withAlpha(baseCol, 0.28 * alpha))
@@ -169,13 +171,13 @@ private func jpDrawTachAndLeds(
     canvas.drawLine(
         x1: jpPtX(cx, -r * 0.16, ang), y1: jpPtY(cy, -r * 0.16, ang),
         x2: jpPtX(cx, r * 0.78, ang), y2: jpPtY(cy, r * 0.78, ang),
-        color: withAlpha(isRegen ? regen : goldHi, alpha), width: 4.2, cap: DashLineCap.round
+        color: withAlpha(isRegen ? regen : gearCol, alpha), width: 4.2, cap: DashLineCap.round
     )
     canvas.fillCircle(cx: cx, cy: cy, radius: 10.0, color: withAlpha(gold, alpha))
     canvas.fillCircle(cx: cx, cy: cy, radius: 4.2, color: rgba(12.0, 10.0, 6.0, alpha))
 
     let kwStr = isRegen ? "-\(fmt1(dAbs(kw)))" : fmt1(dMax(0.0, kw))
-    canvas.drawText(text: kwStr, x: cx, y: cy + r * 0.44, size: 30.0, weight: DashFontWeight.heavy, color: withAlpha(isRegen ? regen : goldHi, alpha), align: DashTextAlign.center, monoDigits: true)
+    canvas.drawText(text: kwStr, x: cx, y: cy + r * 0.44, size: 30.0, weight: DashFontWeight.heavy, color: withAlpha(isRegen ? regen : gearCol, alpha), align: DashTextAlign.center, monoDigits: true)
     canvas.drawText(text: isRegen ? "REGEN" : "LOTUS 72D", x: cx, y: cy + r * 0.67, size: 11.5, weight: DashFontWeight.bold, color: withAlpha(gold, alpha), align: DashTextAlign.center, kern: 2.0)
 }
 
@@ -287,7 +289,7 @@ public func drawJpsLotus72Theme(
     // Left Zone: Power Tachometer + 7 Shift LEDs <-> Bold Gold Music Stage
     let aDial = 1.0 - smoothstep(dClamp(musicMix / 0.55, 0.0, 1.0))
     if aDial > 0.02 {
-        jpDrawTachAndLeds(canvas, cx: 234.0, cy: 234.0, r: 128.0, kw: kw, isRegen: isRegen, speedFrac: speedFrac, alpha: aDial, nm: nm, t: t)
+        jpDrawTachAndLeds(canvas, cx: 234.0, cy: 234.0, r: 128.0, kw: kw, isRegen: isRegen, speedFrac: speedFrac, alpha: aDial, nm: nm, t: t, gearCol: gearAcc)
     }
     let aMus = smoothstep(dClamp((musicMix - 0.25) / 0.65, 0.0, 1.0))
     if aMus > 0.02 {
@@ -300,7 +302,7 @@ public func drawJpsLotus72Theme(
     canvas.setFontDesign(design: DashFontDesign.mecha)
     canvas.drawText(text: "MAX \(roundInt(scaleMax)) KM/H", x: 976.0, y: 114.0, size: 13.0, weight: DashFontWeight.bold, color: goldDim, align: DashTextAlign.right, monoDigits: true, kern: 1.6)
 
-    canvas.drawPill(rect: DashRect(x: 448.0, y: 138.0, width: 530.0, height: 178.0), fill: rgba(10.0, 10.0, 12.0), stroke: gold, radius: 12.0)
+    canvas.drawPill(rect: DashRect(x: 448.0, y: 138.0, width: 530.0, height: 178.0), fill: rgba(10.0, 10.0, 12.0), stroke: gearAcc, radius: 12.0)
     canvas.drawPill(rect: DashRect(x: 455.0, y: 145.0, width: 516.0, height: 164.0), fill: rgba(0.0, 0.0, 0.0, 0.0), stroke: withAlpha(gold, 0.30), radius: 8.0)
 
     let lock = jpLockGlyph(mode)
@@ -308,9 +310,9 @@ public func drawJpsLotus72Theme(
     canvas.drawText(
         text: mainText, x: 486.0, y: 226.0, size: 124.0, weight: DashFontWeight.heavy,
         color: lock != "" ? gearAcc : goldHi, align: DashTextAlign.left, monoDigits: true,
-        glowColor: withAlpha(gearAcc, 0.38)
+        glowColor: withAlpha(gearAcc, 0.55)
     )
-    canvas.drawText(text: lock != "" ? gearName : "KM/H", x: 954.0, y: 204.0, size: 22.0, weight: DashFontWeight.heavy, color: gold, align: DashTextAlign.right, kern: 2.4)
+    canvas.drawText(text: lock != "" ? gearName : "KM/H", x: 954.0, y: 204.0, size: 22.0, weight: DashFontWeight.heavy, color: gearAcc, align: DashTextAlign.right, kern: 2.4)
     canvas.drawText(text: "LOTUS 72D", x: 954.0, y: 238.0, size: 13.0, weight: DashFontWeight.bold, color: goldDim, align: DashTextAlign.right, kern: 2.2)
 
     // Dynamic maxScaleKmh gold speed bar inside F1 window
@@ -318,7 +320,7 @@ public func drawJpsLotus72Theme(
     let bw = 478.0
     canvas.drawPill(rect: DashRect(x: bx, y: 286.0, width: bw, height: 10.0), fill: rgba(217.0, 182.0, 74.0, 0.16), stroke: rgba(0.0, 0.0, 0.0, 0.0), radius: 5.0)
     if speedFrac > 0.005 {
-        canvas.drawPill(rect: DashRect(x: bx, y: 286.0, width: dMax(10.0, bw * speedFrac), height: 10.0), fill: mode == 4 ? rgba(255.0, 62.0, 62.0) : goldHi, stroke: rgba(0.0, 0.0, 0.0, 0.0), radius: 5.0)
+        canvas.drawPill(rect: DashRect(x: bx, y: 286.0, width: dMax(10.0, bw * speedFrac), height: 10.0), fill: gearAcc, stroke: rgba(0.0, 0.0, 0.0, 0.0), radius: 5.0)
     }
 
     // Bottom 5-Column Gold Telemetry Dock (24px bold values!)

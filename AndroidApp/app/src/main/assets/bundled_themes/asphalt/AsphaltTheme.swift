@@ -341,25 +341,25 @@ private func asBiBarSkew(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Doub
 // ===========================================================================
 
 private func asC1(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(176, 184, 196) }
-    if (mode == 0 || mode == 5) { return rgba(255, 210, 63) }
-    if mode == -1 { return rgba(255, 140, 60) }
-    if mode == 1 { return rgba(210, 214, 220) }
-    if mode == 2 { return rgba(120, 220, 170) }
+    if mode == -2 { return rgba(148, 168, 192) }
+    if (mode == 0 || mode == 5) { return rgba(56, 178, 255) }
+    if mode == -1 { return rgba(255, 122, 28) }
+    if mode == 1 { return rgba(154, 166, 182) }
+    if mode == 2 { return rgba(34, 232, 188) }
     if mode == 3 { return rgba(255, 210, 63) }
-    if mode == 4 { return rgba(255, 92, 52) }
+    if mode == 4 { return rgba(255, 32, 62) }
     return rgba(255, 210, 63)
 }
 
 private func asC2(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(110, 120, 134) }
-    if (mode == 0 || mode == 5) { return rgba(242, 239, 226) }
-    if mode == -1 { return rgba(242, 239, 226) }
-    if mode == 1 { return rgba(150, 158, 170) }
-    if mode == 2 { return rgba(242, 239, 226) }
-    if mode == 3 { return rgba(242, 239, 226) }
-    if mode == 4 { return rgba(255, 184, 60) }
-    return rgba(242, 239, 226)
+    if mode == -2 { return rgba(120, 130, 142) }
+    if (mode == 0 || mode == 5) { return rgba(150, 215, 255) }
+    if mode == -1 { return rgba(255, 175, 95) }
+    if mode == 1 { return rgba(198, 205, 214) }
+    if mode == 2 { return rgba(125, 240, 205) }
+    if mode == 3 { return rgba(255, 225, 140) }
+    if mode == 4 { return rgba(255, 120, 135) }
+    return rgba(255, 225, 140)
 }
 
 // 主字：正向档显示速度数字，锁止档显示 P / H / N / R
@@ -679,7 +679,7 @@ private func asNumeral(canvas: DashCanvas, s: TelemetrySnapshot, mode: Int, acce
     // 喷涂投影
     canvas.drawText(text: big, x: xR + 5.0 + dx, y: yC + 5.0 + dy, size: size, weight: DashFontWeight.heavy, color: rgba(12.0, 13.0, 15.0, 0.58), align: DashTextAlign.right, kern: -2.0)
     // 路漆白
-    canvas.drawText(text: big, x: xR + dx, y: yC + dy, size: size, weight: DashFontWeight.heavy, color: paint, align: DashTextAlign.right, kern: -2.0, glowColor: withAlpha(accent, 0.18 + 0.34 * nm))
+    canvas.drawText(text: big, x: xR + dx, y: yC + dy, size: size, weight: DashFontWeight.heavy, color: accent, align: DashTextAlign.right, kern: -2.0, glowColor: withAlpha(accent, 0.40 + 0.30 * nm))
     // 黄色实线
     let bw = 266.0 * dLerp(1.0, 0.9, musicMix)
     canvas.drawPill(rect: DashRect(x: xR - bw, y: 334.0, width: bw, height: 9.0), fill: withAlpha(accent, 0.96), stroke: rgba(0.0, 0.0, 0.0, 0.0), radius: 4.5)
@@ -702,15 +702,15 @@ private func asLeft(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnaps
     let dim = rgba(169.0, 165.0, 152.0, alpha)
     let xL = 46.0 - (1.0 - alpha) * 16.0
     // 路线盾牌
-    canvas.drawPill(rect: DashRect(x: xL, y: 48.0, width: 68.0, height: 54.0), fill: rgba(28.0, 122.0, 79.0, alpha), stroke: rgba(239.0, 236.0, 224.0, 0.95 * alpha), radius: 9.0)
+    canvas.drawPill(rect: DashRect(x: xL, y: 48.0, width: 68.0, height: 54.0), fill: withAlpha(accent, alpha), stroke: rgba(239.0, 236.0, 224.0, 0.95 * alpha), radius: 9.0)
     let code = gearRaw > 0 ? fmtInt2(gearRaw) : asLetter(mode)
-    canvas.drawText(text: code, x: xL + 34.0, y: 75.0, size: 26.0, weight: DashFontWeight.heavy, color: rgba(244.0, 241.0, 230.0, alpha), align: DashTextAlign.center, kern: 0.6)
+    canvas.drawText(text: code, x: xL + 34.0, y: 75.0, size: 26.0, weight: DashFontWeight.heavy, color: (mode == 1 || mode == 2 || mode == 0 || mode == -2) ? rgba(10.0, 14.0, 12.0, alpha) : rgba(244.0, 241.0, 230.0, alpha), align: DashTextAlign.center, kern: 0.6)
     canvas.drawText(text: "MUSE ROUTE · AE5i", x: xL + 82.0, y: 62.0, size: 11.5, weight: DashFontWeight.semibold, color: sub, align: DashTextAlign.left, kern: 3.2)
     canvas.drawText(text: "LANE 03 / PRIORITY", x: xL + 82.0, y: 84.0, size: 11.0, weight: DashFontWeight.semibold, color: dim, align: DashTextAlign.left, kern: 2.2)
 
     // 刷在路面上的档位名
     let gs = gearName == "ZEEHO SPORT" ? 46.0 : 62.0
-    canvas.drawText(text: gearName, x: xL - 4.0, y: 142.0, size: gs * u, weight: DashFontWeight.heavy, color: paint, align: DashTextAlign.left, kern: 5.0)
+    canvas.drawText(text: gearName, x: xL - 4.0, y: 142.0, size: gs * u, weight: DashFontWeight.heavy, color: withAlpha(accent, alpha), align: DashTextAlign.left, kern: 5.0)
     // 白色标线 + 档位色短标
     canvas.drawLine(x1: xL, y1: 176.0, x2: 464.0, y2: 176.0, color: rgba(239.0, 236.0, 224.0, 0.42 * alpha), width: 1.8, cap: DashLineCap.butt)
     canvas.drawLine(x1: xL, y1: 176.0, x2: xL + 132.0, y2: 176.0, color: withAlpha(accent, alpha), width: 3.6, cap: DashLineCap.butt)

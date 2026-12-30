@@ -483,11 +483,11 @@ private func cmDots(canvas: DashCanvas, _ nm: Double) {
 }
 
 // 旋转爆炸星芒 + 右锚 252px 描边速度字（红硬投影 / 黑描边 / 白填充）
-private func cmNum(canvas: DashCanvas, _ s: TelemetrySnapshot, _ mode: Int, _ mx: Double, _ t: Double, _ nm: Double) {
+private func cmNum(canvas: DashCanvas, _ s: TelemetrySnapshot, _ mode: Int, _ mx: Double, _ t: Double, _ nm: Double, _ accent: DashColor) {
     let cx = 712.0
     let cy = 238.0
     let rot = t * 0.10 + nm * 0.25
-    cmStar(canvas, cx, cy, 268.0, 196.0, 14, rot, rgba(47.0, 107.0, 255.0), rgba(17.0, 17.0, 17.0), 7.0)
+    cmStar(canvas, cx, cy, 268.0, 196.0, 14, rot, accent, rgba(17.0, 17.0, 17.0), 7.0)
     // 星芒内白色网点（只画在内切圆内，无需裁剪）
     let dotc = rgba(255.0, 255.0, 255.0, 0.30)
     var gy = -180.0
@@ -520,7 +520,7 @@ private func cmNum(canvas: DashCanvas, _ s: TelemetrySnapshot, _ mode: Int, _ mx
     // 红色硬投影
     canvas.drawText(
         text: glyph, x: nx + 11.0 + 7.0 * nm, y: ny + 11.0 + 7.0 * nm, size: size,
-        weight: DashFontWeight.heavy, color: rgba(255.0, 59.0, 92.0), align: DashTextAlign.right,
+        weight: DashFontWeight.heavy, color: accent, align: DashTextAlign.right,
         skew: 0.14, kern: kern, strokeColor: rgba(17.0, 17.0, 17.0), strokeWidthPercent: -5.0
     )
     // 白字 + 黑描边
@@ -547,20 +547,20 @@ private func cmBanner(canvas: DashCanvas, _ s: TelemetrySnapshot) {
 }
 
 // 骑行态左上：GEAR 标签 + 黑边白色对话气泡（斜体档位名）
-private func cmBubble(canvas: DashCanvas, _ mode: Int, _ gearName: String, _ gearRaw: Int, _ alpha: Double) {
+private func cmBubble(canvas: DashCanvas, _ mode: Int, _ gearName: String, _ gearRaw: Int, _ alpha: Double, _ accent: DashColor) {
     if alpha <= 0.01 { return }
     canvas.setFontDesign(design: DashFontDesign.mecha)
     let ink = rgba(17.0, 17.0, 17.0, alpha)
     let white = rgba(255.0, 255.0, 255.0, alpha)
     let yel = rgba(255.0, 217.0, 46.0, alpha)
-    canvas.fillRect(rect: DashRect(x: 64.0, y: 56.0, width: 88.0, height: 22.0), color: ink)
-    canvas.drawText(text: cmGearCode(mode, gearRaw), x: 108.0, y: 67.0, size: 11.0, weight: DashFontWeight.heavy, color: yel, align: DashTextAlign.center, kern: 1.8)
+    canvas.fillRect(rect: DashRect(x: 64.0, y: 56.0, width: 88.0, height: 22.0), color: withAlpha(accent, alpha))
+    canvas.drawText(text: cmGearCode(mode, gearRaw), x: 108.0, y: 67.0, size: 11.0, weight: DashFontWeight.heavy, color: ink, align: DashTextAlign.center, kern: 1.8)
     // 硬投影
     cmPoly3(canvas, 94.0, 196.0, 72.0, 232.0, 136.0, 200.0, ink, ink, 0.0)
     cmPanel(canvas, 72.0, 94.0, 280.0, 104.0, 22.0, ink, ink, 0.0)
     // 气泡尾 + 主体
-    cmPoly3(canvas, 92.0, 188.0, 68.0, 226.0, 132.0, 190.0, white, ink, 6.0)
-    cmPanel(canvas, 64.0, 86.0, 280.0, 104.0, 22.0, white, ink, 6.0)
+    cmPoly3(canvas, 92.0, 188.0, 68.0, 226.0, 132.0, 190.0, withAlpha(accent, alpha), ink, 6.0)
+    cmPanel(canvas, 64.0, 86.0, 280.0, 104.0, 22.0, withAlpha(accent, alpha), ink, 6.0)
     if cmTwoLine(mode) {
         canvas.drawText(text: cmWord(mode, 0), x: 204.0, y: 120.0, size: 38.0, weight: DashFontWeight.heavy, color: ink, align: DashTextAlign.center, skew: 0.12)
         canvas.drawText(text: cmWord(mode, 1), x: 204.0, y: 160.0, size: 38.0, weight: DashFontWeight.heavy, color: ink, align: DashTextAlign.center, skew: 0.12)
@@ -572,7 +572,7 @@ private func cmBubble(canvas: DashCanvas, _ mode: Int, _ gearName: String, _ gea
 }
 
 // 骑行态数据卡 + 底部标语
-private func cmData(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnapshot, kw: Double, isRegen: Bool, alpha: Double) {
+private func cmData(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnapshot, kw: Double, isRegen: Bool, alpha: Double, accent: DashColor) {
     if alpha <= 0.01 { return }
     canvas.setFontDesign(design: DashFontDesign.mecha)
     let ink = rgba(17.0, 17.0, 17.0, alpha)
@@ -596,7 +596,7 @@ private func cmData(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnaps
     // row 2
     canvas.fillCircle(cx: 68.0, cy: 301.0, radius: 5.0, color: ink)
     canvas.drawText(text: "POWER", x: 84.0, y: 302.0, size: 14.0, weight: DashFontWeight.heavy, color: lab, align: DashTextAlign.left, kern: 1.8)
-    canvas.drawText(text: cmPowerText(kw), x: 382.0, y: 302.0, size: 21.0, weight: DashFontWeight.heavy, color: isRegen ? rgba(31.0, 85.0, 255.0, alpha) : ink, align: DashTextAlign.right)
+    canvas.drawText(text: cmPowerText(kw), x: 382.0, y: 302.0, size: 21.0, weight: DashFontWeight.heavy, color: isRegen ? rgba(31.0, 85.0, 255.0, alpha) : withAlpha(mixColor(accent, rgba(17.0, 17.0, 17.0), 0.30), alpha), align: DashTextAlign.right)
     canvas.fillRect(rect: DashRect(x: 62.0, y: 317.0, width: 322.0, height: 1.3), color: sep)
     // row 3
     canvas.fillCircle(cx: 68.0, cy: 333.0, radius: 5.0, color: ink)
@@ -827,6 +827,7 @@ public func drawComicTheme(
     let isSport = mode == 4
     let gearName = cmName(mode)
     let gearRaw = cmRaw(mode)
+    let accent = cmAccent(mode)
     let musicMix = smoothstep(dClamp(ctx.fx.mediaMix, 0.0, 1.0))
     let hasPower = ctx.signals.hasPower
     let rawWatts = s.vehiclePowerWatts ?? ctx.fx.lastValidPowerWatts
@@ -847,13 +848,13 @@ public func drawComicTheme(
     canvas.scale(sx: sx, sy: sy)
 
     cmDots(canvas, nm)
-    cmNum(canvas, s, mode, musicMix, t, nm)
+    cmNum(canvas, s, mode, musicMix, t, nm, accent)
     cmBanner(canvas, s)
 
     let aR = 1.0 - smoothstep(dClamp(musicMix / 0.55, 0.0, 1.0))
     if aR > 0.01 {
-        cmBubble(canvas, mode, gearName, gearRaw, aR)
-        cmData(canvas, ctx: ctx, s: s, kw: kw, isRegen: isRegen, alpha: aR)
+        cmBubble(canvas, mode, gearName, gearRaw, aR, accent)
+        cmData(canvas, ctx: ctx, s: s, kw: kw, isRegen: isRegen, alpha: aR, accent: accent)
     }
     let aM = smoothstep(dClamp(musicMix / 0.7, 0.0, 1.0))
     if aM > 0.01 {

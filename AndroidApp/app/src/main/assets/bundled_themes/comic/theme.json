@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "comic",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "minAppVersion": "1.6.8",
   "name": "Pop Comic Blast",
   "shortTag": "COMIC",

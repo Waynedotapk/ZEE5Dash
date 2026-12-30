@@ -75,10 +75,11 @@ private func mpGearShort(_ mode: Int) -> String {
 
 private func mpGearAccent(_ mode: Int) -> DashColor {
     if mode == -2 { return rgba(148.0, 168.0, 192.0) }
-    if mode == 0 || mode == 5 { return rgba(56.0, 189.0, 248.0) }
-    if mode == -1 { return rgba(245.0, 158.0, 11.0) }
-    if mode == 2 { return rgba(46.0, 232.0, 158.0) }
-    if mode == 4 { return rgba(255.0, 44.0, 58.0) }
+    if mode == 0 || mode == 5 { return rgba(56.0, 178.0, 255.0) }
+    if mode == -1 { return rgba(255.0, 122.0, 28.0) }
+    if mode == 1 { return rgba(154.0, 166.0, 182.0) }
+    if mode == 2 { return rgba(34.0, 232.0, 188.0) }
+    if mode == 4 { return rgba(255.0, 32.0, 62.0) }
     return rgba(252.0, 209.0, 22.0)
 }
 
@@ -168,6 +169,7 @@ public func drawMarlboroMp4Theme(
     let sy = work.height / 480.0
     let mode = mpModeFromGear(ctx.effectiveGear)
     let gearName = mpGearName(mode)
+    let gearCol = mpGearAccent(mode)
     let gearShort = mpGearShort(mode)
     let musicMix = smoothstep(dClamp(ctx.fx.mediaMix, 0.0, 1.0))
     let hasPower = ctx.signals.hasPower
@@ -184,7 +186,7 @@ public func drawMarlboroMp4Theme(
     let bl = rgba(0.0, 39.0, 118.0)
     let ivory = rgba(245.0, 243.0, 238.0)
     let white = rgba(255.0, 255.0, 255.0)
-    let kwCol = isRegen ? rgba(56.0, 189.0, 248.0) : yl
+    let kwCol = isRegen ? rgba(56.0, 189.0, 248.0) : gearCol
     let kwStr = isRegen ? "-\(fmt1(dAbs(kw))) kW" : "\(fmt1(dMax(0.0, kw))) kW"
 
     canvas.fillRect(rect: DashRect(x: work.minX, y: work.minY, width: work.width, height: work.height), color: ivory)
@@ -226,7 +228,7 @@ public func drawMarlboroMp4Theme(
             weight: DashFontWeight.heavy, color: withAlpha(white, aRide),
             align: DashTextAlign.left, skew: 0.14
         )
-        canvas.fillRect(rect: DashRect(x: 20.0, y: 152.0, width: 142.0, height: 5.0), color: withAlpha(yl, aRide))
+        canvas.fillRect(rect: DashRect(x: 20.0, y: 152.0, width: 142.0, height: 5.0), color: withAlpha(gearCol, aRide))
         canvas.fillRect(rect: DashRect(x: 166.0, y: 152.0, width: 52.0, height: 5.0), color: withAlpha(gr, aRide))
 
         var ri = 0
@@ -257,7 +259,7 @@ public func drawMarlboroMp4Theme(
     canvas.drawText(text: "\(snapshotClockText(s)) · 15/16 WINS", x: 1004.0, y: 36.0, size: 17.5, weight: DashFontWeight.heavy, color: rgba(24.0, 28.0, 36.0), align: DashTextAlign.right, monoDigits: true, kern: 1.0)
 
     // MASSIVE FULL-BLEED 604x390 F1 CARBON TELEMETRY COCKPIT POD
-    canvas.drawPill(rect: DashRect(x: 404.0, y: 64.0, width: 604.0, height: 390.0), fill: rgba(18.0, 20.0, 26.0), stroke: rgba(42.0, 48.0, 62.0), radius: 22.0)
+    canvas.drawPill(rect: DashRect(x: 404.0, y: 64.0, width: 604.0, height: 390.0), fill: rgba(18.0, 20.0, 26.0), stroke: gearCol, radius: 22.0)
     // Senna Yellow 12-o'clock Racing Tab
     canvas.drawPill(rect: DashRect(x: 652.0, y: 60.0, width: 108.0, height: 10.0), fill: yl, stroke: rgba(0.0, 0.0, 0.0, 0.0), radius: 4.0)
     // 4 Machined Cockpit Hex Bolts
@@ -273,7 +275,7 @@ public func drawMarlboroMp4Theme(
     var li = 0
     while li < 15 {
         let lx = 460.0 + toDouble(li) * 35.1
-        let baseCol = isRegen ? rgba(56.0, 189.0, 248.0) : (li < 5 ? rgba(46.0, 229.0, 106.0) : (li < 10 ? yl : rgba(255.0, 41.0, 54.0)))
+        let baseCol = isRegen ? rgba(56.0, 189.0, 248.0) : gearCol
         if li < lit {
             canvas.fillCircle(cx: lx, cy: 103.0, radius: 13.0, color: withAlpha(baseCol, 0.24))
             canvas.fillCircle(cx: lx, cy: 103.0, radius: 8.8, color: baseCol)
@@ -284,7 +286,7 @@ public func drawMarlboroMp4Theme(
     }
 
     // GIANT 560x270 INNER TELEMETRY DISPLAY
-    canvas.drawPill(rect: DashRect(x: 426.0, y: 136.0, width: 560.0, height: 270.0), fill: rgba(5.0, 7.0, 10.0), stroke: rgba(62.0, 70.0, 90.0), radius: 16.0)
+    canvas.drawPill(rect: DashRect(x: 426.0, y: 136.0, width: 560.0, height: 270.0), fill: rgba(5.0, 7.0, 10.0), stroke: withAlpha(gearCol, 0.70), radius: 16.0)
     canvas.drawText(text: "TAG / McLAREN TELEMETRY · MAX \(roundInt(scaleMax)) KM/H", x: 450.0, y: 160.0, size: 14.0, weight: DashFontWeight.bold, color: rgba(156.0, 163.0, 175.0), align: DashTextAlign.left, monoDigits: true, kern: 1.6)
     canvas.drawText(text: "HONDA V6 TURBO", x: 964.0, y: 160.0, size: 14.0, weight: DashFontWeight.heavy, color: yl, align: DashTextAlign.right, kern: 1.4)
     canvas.fillRect(rect: DashRect(x: 448.0, y: 178.0, width: 516.0, height: 1.4), color: rgba(255.0, 255.0, 255.0, 0.12))
@@ -295,19 +297,19 @@ public func drawMarlboroMp4Theme(
     canvas.drawText(
         text: mainText, x: 448.0, y: 274.0, size: 164.0, weight: DashFontWeight.heavy,
         color: lock != "" ? mpGearAccent(mode) : white, align: DashTextAlign.left, monoDigits: true,
-        glowColor: withAlpha(mode == 4 ? rd : yl, 0.24)
+        glowColor: withAlpha(gearCol, 0.50)
     )
 
     // Right Column: Unit + Gear Pill + Live Power
-    canvas.drawText(text: lock != "" ? gearName : "KM/H", x: 962.0, y: 220.0, size: 28.0, weight: DashFontWeight.heavy, color: rd, align: DashTextAlign.right, kern: 2.0)
-    canvas.drawPill(rect: DashRect(x: 812.0, y: 248.0, width: 150.0, height: 44.0), fill: mode == 4 ? rd : rgba(23.0, 27.0, 36.0), stroke: yl, radius: 10.0)
-    canvas.drawText(text: gearShort, x: 887.0, y: 272.0, size: 22.0, weight: DashFontWeight.heavy, color: white, align: DashTextAlign.center, kern: 1.6)
+    canvas.drawText(text: lock != "" ? gearName : "KM/H", x: 962.0, y: 220.0, size: 28.0, weight: DashFontWeight.heavy, color: gearCol, align: DashTextAlign.right, kern: 2.0)
+    canvas.drawPill(rect: DashRect(x: 812.0, y: 248.0, width: 150.0, height: 44.0), fill: gearCol, stroke: yl, radius: 10.0)
+    canvas.drawText(text: gearShort, x: 887.0, y: 272.0, size: 22.0, weight: DashFontWeight.heavy, color: (mode == -1 || mode == 4) ? white : rgba(14.0, 16.0, 20.0), align: DashTextAlign.center, kern: 1.6)
     canvas.drawText(text: kwStr, x: 962.0, y: 324.0, size: 26.0, weight: DashFontWeight.heavy, color: kwCol, align: DashTextAlign.right, monoDigits: true)
 
     // Wide 516px 12-Segment Speed / Throttle Bar
     canvas.drawPill(rect: DashRect(x: 448.0, y: 362.0, width: 516.0, height: 22.0), fill: rgba(20.0, 24.0, 33.0), stroke: rgba(0.0, 0.0, 0.0, 0.0), radius: 8.0)
     if frac > 0.005 {
-        canvas.drawPill(rect: DashRect(x: 448.0, y: 362.0, width: dMax(14.0, 516.0 * frac), height: 22.0), fill: mode == 4 ? rd : yl, stroke: rgba(0.0, 0.0, 0.0, 0.0), radius: 8.0)
+        canvas.drawPill(rect: DashRect(x: 448.0, y: 362.0, width: dMax(14.0, 516.0 * frac), height: 22.0), fill: gearCol, stroke: rgba(0.0, 0.0, 0.0, 0.0), radius: 8.0)
     }
     var si = 1
     while si < 12 {

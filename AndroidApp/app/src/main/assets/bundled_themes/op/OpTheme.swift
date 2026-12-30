@@ -341,25 +341,25 @@ private func opBiBarSkew(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Doub
 // ===========================================================================
 
 private func opC1(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(54, 58, 66) }       // P / PARK: graphite slate
-    if (mode == 0 || mode == 5) { return rgba(38, 122, 198) } // H / HOLD: glacier blue
+    if mode == -2 { return rgba(110, 125, 145) }    // P / PARK: slate steel
+    if (mode == 0 || mode == 5) { return rgba(56, 150, 235) } // H / HOLD: ice azure
     if mode == -1 { return rgba(214, 124, 34) }     // R / REVERSE: copper amber
-    if mode == 1 { return rgba(92, 94, 88) }        // ASSIST: warm stone
-    if mode == 2 { return rgba(18, 138, 114) }      // ECO: bauhaus jade teal
-    if mode == 3 { return rgba(24, 82, 214) }       // STREET: Yves Klein cobalt blue
+    if mode == 1 { return rgba(154, 160, 166) }     // ASSIST: titanium grey
+    if mode == 2 { return rgba(18, 150, 120) }      // ECO: bauhaus jade teal
+    if mode == 3 { return rgba(24, 82, 214) }       // STREET: deep cobalt blue
     if mode == 4 { return rgba(18, 20, 22) }        // SPORT: deep obsidian ink
     return rgba(24, 82, 214)
 }
 
 private func opC2(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(12, 12, 12) }
-    if (mode == 0 || mode == 5) { return rgba(12, 12, 12) }
-    if mode == -1 { return rgba(12, 12, 12) }
-    if mode == 1 { return rgba(12, 12, 12) }
-    if mode == 2 { return rgba(12, 12, 12) }
-    if mode == 3 { return rgba(12, 12, 12) }
-    if mode == 4 { return rgba(24, 82, 214) }
-    return rgba(12, 12, 12)
+    if mode == -2 { return rgba(92, 102, 120) }
+    if (mode == 0 || mode == 5) { return rgba(90, 160, 225) }
+    if mode == -1 { return rgba(200, 140, 70) }
+    if mode == 1 { return rgba(140, 142, 138) }
+    if mode == 2 { return rgba(40, 160, 135) }
+    if mode == 3 { return rgba(80, 125, 225) }
+    if mode == 4 { return rgba(45, 47, 52) }
+    return rgba(80, 125, 225)
 }
 
 // 主字：正向档显示速度数字，锁止档显示 P / H / N / R

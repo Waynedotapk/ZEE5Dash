@@ -341,25 +341,25 @@ private func tpBiBarSkew(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Doub
 // ===========================================================================
 
 private func tpC1(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(150, 170, 160) }
-    if (mode == 0 || mode == 5) { return rgba(255, 154, 77) }
-    if mode == -1 { return rgba(255, 150, 60) }
-    if mode == 1 { return rgba(210, 220, 200) }
-    if mode == 2 { return rgba(120, 220, 170) }
+    if mode == -2 { return rgba(148, 168, 192) }
+    if (mode == 0 || mode == 5) { return rgba(56, 178, 255) }
+    if mode == -1 { return rgba(255, 122, 28) }
+    if mode == 1 { return rgba(154, 166, 182) }
+    if mode == 2 { return rgba(34, 232, 188) }
     if mode == 3 { return rgba(255, 154, 77) }
-    if mode == 4 { return rgba(255, 120, 60) }
+    if mode == 4 { return rgba(255, 32, 62) }
     return rgba(255, 154, 77)
 }
 
 private func tpC2(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(110, 124, 116) }
-    if (mode == 0 || mode == 5) { return rgba(230, 215, 174) }
-    if mode == -1 { return rgba(230, 215, 174) }
-    if mode == 1 { return rgba(170, 184, 166) }
-    if mode == 2 { return rgba(230, 215, 174) }
-    if mode == 3 { return rgba(230, 215, 174) }
-    if mode == 4 { return rgba(255, 200, 120) }
-    return rgba(230, 215, 174)
+    if mode == -2 { return rgba(120, 130, 145) }
+    if (mode == 0 || mode == 5) { return rgba(150, 215, 255) }
+    if mode == -1 { return rgba(255, 175, 95) }
+    if mode == 1 { return rgba(185, 192, 202) }
+    if mode == 2 { return rgba(125, 240, 205) }
+    if mode == 3 { return rgba(255, 195, 130) }
+    if mode == 4 { return rgba(255, 120, 135) }
+    return rgba(255, 195, 130)
 }
 
 // 主字：正向档显示速度数字，锁止档显示 P / H / N / R
@@ -664,7 +664,7 @@ private func tpBg(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnapsho
     while k >= 1 {
         let R = (26.0 + toDouble(k) * 29.0) * breath
         if k % 5 == 0 {
-            tpLoop(canvas, 812.0, 244.0, R, 0.16, 1.1 + toDouble(k) * 0.35, withAlpha(mixColor(orange, accent, 0.3), 0.78), 2.2)
+            tpLoop(canvas, 812.0, 244.0, R, 0.16, 1.1 + toDouble(k) * 0.35, withAlpha(accent, 0.85), 2.2)
         } else {
             tpLoop(canvas, 812.0, 244.0, R, 0.16, 1.1 + toDouble(k) * 0.35, withAlpha(sand, 0.32), 1.2)
         }
@@ -684,7 +684,7 @@ private func tpBg(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnapsho
     }
     // GPS 路线
     let dim = 1.0 - 0.35 * musicMix
-    tpRoute(canvas, 84.0, 790.0, withAlpha(mixColor(orange, accent, 0.5), 0.96 * dim), 3.6)
+    tpRoute(canvas, 84.0, 790.0, withAlpha(accent, 0.96 * dim), 3.6)
     // 起点圈
     canvas.fillCircle(cx: 84.0, cy: tpRouteY(84.0), radius: 5.5, color: rgba(12.0, 31.0, 25.0, dim))
     canvas.drawArc(cx: 84.0, cy: tpRouteY(84.0), radius: 5.5, startDeg: 0.0, endDeg: 360.0, color: withAlpha(mixColor(orange, accent, 0.5), 0.96 * dim), lineWidth: 3.0, cap: DashLineCap.butt)
@@ -720,7 +720,7 @@ private func tpNumeral(canvas: DashCanvas, s: TelemetrySnapshot, mode: Int, acce
     // 深绿投影
     canvas.drawText(text: big, x: xR + 5.0 + dx, y: yC + 5.0 + dy, size: size, weight: DashFontWeight.heavy, color: rgba(8.0, 19.0, 15.0, 0.68), align: DashTextAlign.right, kern: -3.0)
     // 沙白 + 深绿描边（负值＝先描边后填充）
-    canvas.drawText(text: big, x: xR + dx, y: yC + dy, size: size, weight: DashFontWeight.heavy, color: sand, align: DashTextAlign.right, kern: -3.0, strokeColor: pine, strokeWidthPercent: -2.6, glowColor: withAlpha(accent, 0.14 + 0.24 * nm))
+    canvas.drawText(text: big, x: xR + dx, y: yC + dy, size: size, weight: DashFontWeight.heavy, color: accent, align: DashTextAlign.right, kern: -3.0, strokeColor: pine, strokeWidthPercent: -2.6, glowColor: withAlpha(accent, 0.35 + 0.24 * nm))
     if mode >= 1 && mode <= 4 {
         canvas.drawText(text: "KM/H", x: 974.0, y: 342.0, size: 18.0, weight: DashFontWeight.bold, color: withAlpha(accent, 1.0), align: DashTextAlign.right, kern: 10.0)
     } else {

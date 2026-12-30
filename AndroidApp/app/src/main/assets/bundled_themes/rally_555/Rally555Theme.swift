@@ -65,10 +65,11 @@ private func r5GearName(_ mode: Int) -> String {
 
 private func r5GearColor(_ mode: Int) -> DashColor {
     if mode == -2 { return rgba(148.0, 168.0, 192.0) }
-    if mode == 0 || mode == 5 { return rgba(56.0, 189.0, 248.0) }
-    if mode == -1 { return rgba(245.0, 158.0, 11.0) }
-    if mode == 2 { return rgba(74.0, 222.0, 128.0) }
-    if mode == 4 { return rgba(255.0, 56.0, 68.0) }
+    if mode == 0 || mode == 5 { return rgba(56.0, 178.0, 255.0) }
+    if mode == -1 { return rgba(255.0, 122.0, 28.0) }
+    if mode == 1 { return rgba(154.0, 166.0, 182.0) }
+    if mode == 2 { return rgba(34.0, 232.0, 188.0) }
+    if mode == 4 { return rgba(255.0, 32.0, 62.0) }
     return rgba(255.0, 225.0, 25.0)
 }
 
@@ -135,21 +136,22 @@ private func r5DrawSpeedDial(canvas: DashCanvas, s: TelemetrySnapshot, cx: Doubl
     canvas.drawLine(
         x1: r5PtX(cx, -r * 0.16, ang), y1: r5PtY(cy, -r * 0.16, ang),
         x2: r5PtX(cx, r * 0.77, ang), y2: r5PtY(cy, r * 0.77, ang),
-        color: yl, width: 5.5, cap: DashLineCap.round
+        color: r5GearColor(mode), width: 5.5, cap: DashLineCap.round
     )
     canvas.fillCircle(cx: cx, cy: cy, radius: 12.5, color: gd)
     canvas.fillCircle(cx: cx, cy: cy, radius: 5.0, color: rgba(8.0, 14.0, 31.0))
 
     let lock = r5LockGlyph(mode)
     let mainText = lock != "" ? lock : "\(roundInt(dClamp(s.speedKmh, 0.0, 999.0)))"
-    canvas.drawPill(rect: DashRect(x: cx - 80.0, y: cy + 26.0, width: 160.0, height: 84.0), fill: rgba(6.0, 10.0, 22.0, 0.94), stroke: withAlpha(yl, 0.80), radius: 14.0)
+    canvas.drawPill(rect: DashRect(x: cx - 80.0, y: cy + 26.0, width: 160.0, height: 84.0), fill: rgba(6.0, 10.0, 22.0, 0.94), stroke: withAlpha(r5GearColor(mode), 0.90), radius: 14.0)
     canvas.drawText(
         text: mainText, x: cx, y: cy + 68.0, size: 78.0, weight: DashFontWeight.heavy,
-        color: lock != "" ? r5GearColor(mode) : rgba(255.0, 255.0, 255.0), align: DashTextAlign.center, monoDigits: true
+        color: lock != "" ? r5GearColor(mode) : rgba(255.0, 255.0, 255.0), align: DashTextAlign.center, monoDigits: true,
+        glowColor: withAlpha(r5GearColor(mode), 0.50)
     )
     canvas.drawText(
         text: lock != "" ? r5GearName(mode) : "KM/H", x: cx, y: cy + 128.0, size: 15.5,
-        weight: DashFontWeight.heavy, color: yl, align: DashTextAlign.center, kern: 2.6
+        weight: DashFontWeight.heavy, color: r5GearColor(mode), align: DashTextAlign.center, kern: 2.6
     )
 }
 
@@ -224,6 +226,7 @@ public func drawRally555Theme(
     let sy = work.height / 480.0
     let mode = r5ModeFromGear(ctx.effectiveGear)
     let gearName = r5GearName(mode)
+    let gearCol = r5GearColor(mode)
     let musicMix = smoothstep(dClamp(ctx.fx.mediaMix, 0.0, 1.0))
     let hasPower = ctx.signals.hasPower
     let rawW = s.vehiclePowerWatts ?? ctx.fx.lastValidPowerWatts
@@ -237,7 +240,7 @@ public func drawRally555Theme(
     let yl = rgba(255.0, 225.0, 25.0)
     let ice = rgba(147.0, 197.0, 253.0)
     let white = rgba(255.0, 255.0, 255.0)
-    let kwCol = isRegen ? rgba(56.0, 189.0, 248.0) : yl
+    let kwCol = isRegen ? rgba(56.0, 189.0, 248.0) : gearCol
 
     canvas.fillRect(rect: DashRect(x: work.minX, y: work.minY, width: work.width, height: work.height), color: rgba(7.0, 34.0, 110.0))
     canvas.save()
@@ -269,7 +272,7 @@ public func drawRally555Theme(
     var li = 0
     while li < 10 {
         let lx = 266.0 + toDouble(li) * 54.5
-        let baseCol = isRegen ? rgba(56.0, 189.0, 248.0) : (li < 4 ? rgba(34.0, 197.0, 94.0) : (li < 7 ? yl : rgba(239.0, 68.0, 68.0)))
+        let baseCol = isRegen ? rgba(56.0, 189.0, 248.0) : gearCol
         if li < lit {
             canvas.fillCircle(cx: lx, cy: 36.0, radius: 12.0, color: withAlpha(baseCol, 0.25))
             canvas.fillCircle(cx: lx, cy: 36.0, radius: 8.5, color: baseCol)
@@ -292,7 +295,7 @@ public func drawRally555Theme(
             weight: DashFontWeight.heavy, color: withAlpha(r5GearColor(mode), aRide),
             align: DashTextAlign.left, skew: 0.14
         )
-        canvas.fillRect(rect: DashRect(x: 44.0, y: 142.0, width: 246.0, height: 1.5), color: withAlpha(yl, 0.45 * aRide))
+        canvas.fillRect(rect: DashRect(x: 44.0, y: 142.0, width: 246.0, height: 1.5), color: withAlpha(gearCol, 0.80 * aRide))
         canvas.drawText(text: isRegen ? "REGEN POWER" : "POWER OUTPUT", x: 44.0, y: 178.0, size: 14.0, weight: DashFontWeight.bold, color: withAlpha(ice, aRide), align: DashTextAlign.left, kern: 1.8)
         let kwStr = isRegen ? "-\(fmt1(dAbs(kw))) kW" : "\(fmt1(dMax(0.0, kw))) kW"
         canvas.drawText(text: kwStr, x: 44.0, y: 224.0, size: 46.0, weight: DashFontWeight.heavy, color: withAlpha(kwCol, aRide), align: DashTextAlign.left, monoDigits: true)

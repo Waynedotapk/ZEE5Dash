@@ -340,25 +340,25 @@ private func rkBiBarSkew(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Doub
 // ===========================================================================
 
 private func rkC1(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(200, 225, 222) }
-    if (mode == 0 || mode == 5) { return rgba(255, 220, 90) }
-    if mode == -1 { return rgba(255, 170, 80) }
-    if mode == 1 { return rgba(220, 240, 236) }
-    if mode == 2 { return rgba(180, 240, 180) }
-    if mode == 3 { return rgba(247, 244, 234) }
-    if mode == 4 { return rgba(224, 33, 31) }
-    return rgba(247, 244, 234)
+    if mode == -2 { return rgba(95, 125, 150) }
+    if (mode == 0 || mode == 5) { return rgba(30, 140, 210) }
+    if mode == -1 { return rgba(225, 110, 30) }
+    if mode == 1 { return rgba(110, 130, 140) }
+    if mode == 2 { return rgba(15, 175, 115) }
+    if mode == 3 { return rgba(205, 145, 35) }
+    if mode == 4 { return rgba(240, 35, 55) }
+    return rgba(205, 145, 35)
 }
 
 private func rkC2(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(140, 180, 176) }
-    if (mode == 0 || mode == 5) { return rgba(247, 244, 234) }
-    if mode == -1 { return rgba(247, 244, 234) }
-    if mode == 1 { return rgba(170, 210, 206) }
-    if mode == 2 { return rgba(247, 244, 234) }
-    if mode == 3 { return rgba(224, 33, 31) }
-    if mode == 4 { return rgba(255, 220, 90) }
-    return rgba(224, 33, 31)
+    if mode == -2 { return rgba(180, 205, 220) }
+    if (mode == 0 || mode == 5) { return rgba(160, 215, 250) }
+    if mode == -1 { return rgba(250, 185, 120) }
+    if mode == 1 { return rgba(195, 210, 215) }
+    if mode == 2 { return rgba(165, 240, 195) }
+    if mode == 3 { return rgba(240, 205, 130) }
+    if mode == 4 { return rgba(250, 140, 155) }
+    return rgba(240, 205, 130)
 }
 
 // 主字：正向档显示速度数字，锁止档显示 P / H / N / R
@@ -747,10 +747,10 @@ private func rkDial(canvas: DashCanvas, s: TelemetrySnapshot, mode: Int, ds: Dou
     canvas.drawArc(cx: cx, cy: cy + 111.0 * ds, radius: 22.0 * ds, startDeg: 0.0, endDeg: 360.0, color: rgba(255.0, 255.0, 255.0, 0.0), lineWidth: 1.0, cap: DashLineCap.butt)
     canvas.drawPill(rect: DashRect(x: cx - 71.0 * ds, y: cy + 89.0 * ds, width: 142.0 * ds, height: 44.0 * ds), fill: rgba(251.0, 248.0, 239.0, alpha), stroke: rgba(251.0, 248.0, 239.0, alpha), radius: 22.0 * ds)
     if glyph != "" {
-        canvas.drawText(text: glyph, x: cx, y: cy + 110.0 * ds, size: 34.0 * ds, weight: DashFontWeight.bold, color: ink, align: DashTextAlign.center)
+        canvas.drawText(text: glyph, x: cx, y: cy + 110.0 * ds, size: 34.0 * ds, weight: DashFontWeight.bold, color: withAlpha(rkC1(mode), alpha), align: DashTextAlign.center)
     } else {
-        canvas.drawText(text: "\(spd)", x: cx - 8.0 * ds, y: cy + 110.0 * ds, size: 34.0 * ds, weight: DashFontWeight.bold, color: ink, align: DashTextAlign.right, kern: 0.6)
-        canvas.drawText(text: "KM/H", x: cx + 4.0 * ds, y: cy + 110.0 * ds, size: 10.5 * ds, weight: DashFontWeight.bold, color: rgba(42.0, 163.0, 154.0, alpha), align: DashTextAlign.left, kern: 2.4)
+        canvas.drawText(text: "\(spd)", x: cx - 8.0 * ds, y: cy + 110.0 * ds, size: 34.0 * ds, weight: DashFontWeight.bold, color: withAlpha(rkC1(mode), alpha), align: DashTextAlign.right, kern: 0.6)
+        canvas.drawText(text: "KM/H", x: cx + 4.0 * ds, y: cy + 110.0 * ds, size: 10.5 * ds, weight: DashFontWeight.bold, color: withAlpha(rkC1(mode), alpha), align: DashTextAlign.left, kern: 2.4)
     }
 
     // 指针
@@ -761,7 +761,7 @@ private func rkDial(canvas: DashCanvas, s: TelemetrySnapshot, mode: Int, ds: Dou
         // 镀铬针身 + 红针尖
     let midR = tipR * 0.80
     canvas.drawLine(x1: rkX(cx, tailR, ang), y1: rkY(cy, tailR, ang), x2: rkX(cx, midR, ang), y2: rkY(cy, midR, ang), color: rgba(201.0, 206.0, 210.0, alpha), width: 5.0 * ds, cap: DashLineCap.round)
-    canvas.drawLine(x1: rkX(cx, midR, ang), y1: rkY(cy, midR, ang), x2: rkX(cx, tipR, ang), y2: rkY(cy, tipR, ang), color: withAlpha(rgba(224.0, 33.0, 31.0), alpha), width: 5.0 * ds, cap: DashLineCap.round)
+    canvas.drawLine(x1: rkX(cx, midR, ang), y1: rkY(cy, midR, ang), x2: rkX(cx, tipR, ang), y2: rkY(cy, tipR, ang), color: withAlpha(rkC1(mode), alpha), width: 5.0 * ds, cap: DashLineCap.round)
     canvas.drawLine(x1: rkX(cx, tailR, ang), y1: rkY(cy, tailR, ang), x2: rkX(cx, midR * 0.72, ang), y2: rkY(cy, midR * 0.72, ang), color: rgba(143.0, 149.0, 154.0, 0.8 * alpha), width: 1.2 * ds, cap: DashLineCap.round)
     // 中心帽
         canvas.fillCircle(cx: cx, cy: cy, radius: 15.0 * ds, color: rgba(150.0, 156.0, 162.0, alpha))

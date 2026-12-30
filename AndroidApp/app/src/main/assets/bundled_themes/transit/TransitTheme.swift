@@ -341,25 +341,25 @@ private func trBiBarSkew(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Doub
 // ===========================================================================
 
 private func trC1(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(154, 176, 208) }
-    if (mode == 0 || mode == 5) { return rgba(46, 211, 198) }
-    if mode == -1 { return rgba(255, 210, 63) }
-    if mode == 1 { return rgba(46, 211, 198) }
-    if mode == 2 { return rgba(255, 210, 63) }
+    if mode == -2 { return rgba(148, 168, 192) }
+    if (mode == 0 || mode == 5) { return rgba(56, 178, 255) }
+    if mode == -1 { return rgba(255, 122, 28) }
+    if mode == 1 { return rgba(154, 166, 182) }
+    if mode == 2 { return rgba(34, 232, 188) }
     if mode == 3 { return rgba(255, 75, 62) }
     if mode == 4 { return rgba(139, 108, 255) }
     return rgba(255, 75, 62)
 }
 
 private func trC2(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(96, 112, 144) }
-    if (mode == 0 || mode == 5) { return rgba(255, 210, 63) }
-    if mode == -1 { return rgba(46, 211, 198) }
-    if mode == 1 { return rgba(206, 216, 230) }
-    if mode == 2 { return rgba(139, 108, 255) }
-    if mode == 3 { return rgba(255, 210, 63) }
-    if mode == 4 { return rgba(46, 211, 198) }
-    return rgba(255, 210, 63)
+    if mode == -2 { return rgba(130, 145, 170) }
+    if (mode == 0 || mode == 5) { return rgba(150, 215, 255) }
+    if mode == -1 { return rgba(255, 175, 95) }
+    if mode == 1 { return rgba(185, 192, 202) }
+    if mode == 2 { return rgba(125, 240, 205) }
+    if mode == 3 { return rgba(255, 140, 120) }
+    if mode == 4 { return rgba(175, 150, 255) }
+    return rgba(255, 140, 120)
 }
 
 // 主字：正向档显示速度数字，锁止档显示 P / H / N / R
@@ -774,8 +774,8 @@ private func trLeft(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnaps
     }
 
     // 底部档位图例
-    trLegend(canvas, 54.0, 442.0, teal, "01 ASSIST", gearRaw == 1, alpha)
-    trLegend(canvas, 176.0, 442.0, yellow, "02 ECO", gearRaw == 2, alpha)
+    trLegend(canvas, 54.0, 442.0, rgba(154.0, 166.0, 182.0), "01 ASSIST", gearRaw == 1, alpha)
+    trLegend(canvas, 176.0, 442.0, rgba(34.0, 232.0, 188.0), "02 ECO", gearRaw == 2, alpha)
     trLegend(canvas, 280.0, 442.0, withAlpha(accent, 1.0), "03 STREET", gearRaw == 3, alpha)
     trLegend(canvas, 402.0, 442.0, violet, "04 SPORT", gearRaw == 4, alpha)
 }

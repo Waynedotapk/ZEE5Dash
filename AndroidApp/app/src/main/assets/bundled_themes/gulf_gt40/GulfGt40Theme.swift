@@ -65,12 +65,12 @@ private func guGearName(_ mode: Int) -> String {
 
 private func guGearAccent(_ mode: Int) -> DashColor {
     if mode == -2 { return rgba(148.0, 168.0, 192.0) }
-    if mode == 0 || mode == 5 { return rgba(56.0, 189.0, 248.0) }
-    if mode == -1 { return rgba(255.0, 152.0, 38.0) }
-    if mode == 1 { return rgba(154.0, 178.0, 196.0) }
-    if mode == 2 { return rgba(46.0, 224.0, 154.0) }
-    if mode == 4 { return rgba(255.0, 46.0, 66.0) }
-    return rgba(245.0, 130.0, 31.0)
+    if mode == 0 || mode == 5 { return rgba(56.0, 178.0, 255.0) }
+    if mode == -1 { return rgba(255.0, 122.0, 28.0) }
+    if mode == 1 { return rgba(154.0, 166.0, 182.0) }
+    if mode == 2 { return rgba(34.0, 232.0, 188.0) }
+    if mode == 4 { return rgba(255.0, 32.0, 62.0) }
+    return rgba(255.0, 176.0, 48.0)
 }
 
 private func guLockGlyph(_ mode: Int) -> String {
@@ -117,7 +117,8 @@ private func guDrawPowerDial(
     let red = rgba(235.0, 56.0, 48.0)
     let chrome = rgba(212.0, 218.0, 226.0)
     let ink = rgba(242.0, 246.0, 250.0)
-    let needleCol = isRegen ? regenCol : (mode == 4 ? red : orange)
+    let gearCol = guGearAccent(mode)
+    let needleCol = isRegen ? regenCol : gearCol
 
     // Bezel & dial well
     canvas.fillCircle(cx: cx + 3.0, cy: cy + 7.0, radius: r + 8.0, color: rgba(6.0, 24.0, 38.0, 0.34 * alpha))
@@ -158,7 +159,7 @@ private func guDrawPowerDial(
     }
 
     canvas.drawText(text: "POWER", x: cx, y: cy - r * 0.30, size: 13.0, weight: DashFontWeight.bold, color: withAlpha(rgba(176.0, 192.0, 208.0), alpha), align: DashTextAlign.center, kern: 2.5)
-    canvas.drawText(text: "kW", x: cx, y: cy - r * 0.16, size: 11.5, weight: DashFontWeight.semibold, color: withAlpha(orange, alpha), align: DashTextAlign.center, kern: 1.5)
+    canvas.drawText(text: "kW", x: cx, y: cy - r * 0.16, size: 11.5, weight: DashFontWeight.semibold, color: withAlpha(isRegen ? regenCol : gearCol, alpha), align: DashTextAlign.center, kern: 1.5)
 
     // Needle
     let dgNeedle: Double
@@ -185,7 +186,7 @@ private func guDrawPowerDial(
     )
     canvas.drawText(
         text: isRegen ? "REGEN kW" : "OUTPUT kW", x: cx, y: cy + r * 0.66, size: 11.5,
-        weight: DashFontWeight.bold, color: withAlpha(isRegen ? regenCol : orange, alpha),
+        weight: DashFontWeight.bold, color: withAlpha(isRegen ? regenCol : gearCol, alpha),
         align: DashTextAlign.center, kern: 1.5
     )
 }
@@ -207,7 +208,7 @@ private func guDrawSpeedDial(
     let scaleMax = dMax(25.0, s.maxScaleKmh)
     let maxInt = roundInt(scaleMax)
     let nStep = maxInt <= 30 ? 5 : (maxInt <= 65 ? 15 : 20)
-    let needleCol = mode == 4 ? red : orange
+    let needleCol = guGearAccent(mode)
 
     canvas.fillCircle(cx: cx + 3.0, cy: cy + 7.0, radius: r + 8.0, color: rgba(6.0, 24.0, 38.0, 0.36))
     canvas.fillCircle(cx: cx, cy: cy, radius: r + 7.5, color: chrome)
@@ -265,11 +266,12 @@ private func guDrawSpeedDial(
     let mainText = lock != "" ? lock : "\(roundInt(dClamp(s.speedKmh, 0.0, 999.0)))"
     canvas.drawPill(
         rect: DashRect(x: cx - 72.0, y: cy + 28.0, width: 144.0, height: 82.0),
-        fill: rgba(7.0, 9.0, 13.0, 0.92), stroke: withAlpha(needleCol, 0.55), radius: 12.0
+        fill: rgba(7.0, 9.0, 13.0, 0.92), stroke: withAlpha(needleCol, 0.90), radius: 12.0
     )
     canvas.drawText(
         text: mainText, x: cx, y: cy + 68.0, size: 68.0, weight: DashFontWeight.heavy,
-        color: lock != "" ? guGearAccent(mode) : ink, align: DashTextAlign.center, monoDigits: true
+        color: lock != "" ? needleCol : ink, align: DashTextAlign.center, monoDigits: true,
+        glowColor: withAlpha(needleCol, 0.50)
     )
     canvas.drawText(
         text: lock != "" ? guGearName(mode) : "KM/H", x: cx, y: cy + 124.0, size: 14.0,
@@ -419,11 +421,11 @@ public func drawGulfGt40Theme(
     canvas.drawText(text: "CLOCK \(snapshotClockText(s))", x: 996.0, y: 66.0, size: 13.5, weight: DashFontWeight.bold, color: navy, align: DashTextAlign.right, monoDigits: true, kern: 1.4)
 
     // Center Orange Strip: Gear header + 4 bold telemetry pods
-    let gearPillCol = mode == 4 ? rgba(215.0, 30.0, 46.0) : navy
+    let gearPillCol = guGearAccent(mode)
     canvas.drawPill(rect: DashRect(x: 432.0, y: 18.0, width: 160.0, height: 46.0), fill: gearPillCol, stroke: white, radius: 12.0)
     canvas.drawText(
         text: gearName, x: 512.0, y: 44.0, size: strLen(gearName) > 8 ? 16.5 : 21.0,
-        weight: DashFontWeight.heavy, color: white, align: DashTextAlign.center, kern: 1.4
+        weight: DashFontWeight.heavy, color: (mode == -1 || mode == 4) ? white : navy, align: DashTextAlign.center, kern: 1.4
     )
 
     let batPct = ctx.battery.percent ?? 0

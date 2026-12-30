@@ -340,25 +340,25 @@ private func mnBiBarSkew(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Doub
 // ===========================================================================
 
 private func mnC1(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(110, 140, 160) }
-    if (mode == 0 || mode == 5) { return rgba(30, 90, 120) }
-    if mode == -1 { return rgba(210, 120, 50) }
-    if mode == 1 { return rgba(90, 110, 126) }
-    if mode == 2 { return rgba(30, 150, 120) }
-    if mode == 3 { return rgba(15, 34, 48) }
-    if mode == 4 { return rgba(210, 74, 42) }
-    return rgba(15, 34, 48)
+    if mode == -2 { return rgba(148, 168, 192) }
+    if (mode == 0 || mode == 5) { return rgba(56, 178, 255) }
+    if mode == -1 { return rgba(255, 122, 28) }
+    if mode == 1 { return rgba(154, 166, 182) }
+    if mode == 2 { return rgba(34, 232, 188) }
+    if mode == 3 { return rgba(255, 182, 48) }
+    if mode == 4 { return rgba(255, 32, 62) }
+    return rgba(255, 182, 48)
 }
 
 private func mnC2(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(210, 74, 42) }
-    if (mode == 0 || mode == 5) { return rgba(210, 74, 42) }
-    if mode == -1 { return rgba(210, 74, 42) }
-    if mode == 1 { return rgba(210, 74, 42) }
-    if mode == 2 { return rgba(210, 74, 42) }
-    if mode == 3 { return rgba(210, 74, 42) }
-    if mode == 4 { return rgba(15, 34, 48) }
-    return rgba(210, 74, 42)
+    if mode == -2 { return rgba(95, 110, 135) }
+    if (mode == 0 || mode == 5) { return rgba(35, 120, 200) }
+    if mode == -1 { return rgba(220, 110, 35) }
+    if mode == 1 { return rgba(105, 115, 130) }
+    if mode == 2 { return rgba(20, 160, 120) }
+    if mode == 3 { return rgba(200, 140, 35) }
+    if mode == 4 { return rgba(210, 35, 55) }
+    return rgba(200, 140, 35)
 }
 
 // 主字：正向档显示速度数字，锁止档显示 P / H / N / R
@@ -743,11 +743,11 @@ private func mnDial(canvas: DashCanvas, s: TelemetrySnapshot, mode: Int, ds: Dou
     
     // 速度读数（窗 / 大字）
         if glyph != "" {
-        canvas.drawText(text: glyph, x: cx, y: cy + 90.0 * ds, size: 48.0 * ds, weight: DashFontWeight.bold, color: ink, align: DashTextAlign.center)
+        canvas.drawText(text: glyph, x: cx, y: cy + 90.0 * ds, size: 48.0 * ds, weight: DashFontWeight.bold, color: withAlpha(mnC1(mode), alpha), align: DashTextAlign.center)
     } else {
-        canvas.drawText(text: "\(spd)", x: cx, y: cy + 90.0 * ds, size: 48.0 * ds, weight: DashFontWeight.bold, color: ink, align: DashTextAlign.center)
+        canvas.drawText(text: "\(spd)", x: cx, y: cy + 90.0 * ds, size: 48.0 * ds, weight: DashFontWeight.bold, color: withAlpha(mnC1(mode), alpha), align: DashTextAlign.center)
     }
-    canvas.drawText(text: "KM/H", x: cx, y: cy + 115.0 * ds, size: 11.5 * ds, weight: DashFontWeight.bold, color: rgba(242.0, 193.0, 78.0, alpha), align: DashTextAlign.center, kern: 5.0)
+    canvas.drawText(text: "KM/H", x: cx, y: cy + 115.0 * ds, size: 11.5 * ds, weight: DashFontWeight.bold, color: withAlpha(mnC1(mode), alpha), align: DashTextAlign.center, kern: 5.0)
 
     // 指针
     let frac = (mode >= 1 && mode <= 4) ? dClamp(s.speedKmh / scaleMax, 0.0, 1.0) : 0.0
@@ -756,7 +756,7 @@ private func mnDial(canvas: DashCanvas, s: TelemetrySnapshot, mode: Int, ds: Dou
     let tailR = -32.0 * ds
         let midR = tipR * 0.77
     canvas.drawLine(x1: mnX(cx, tailR, ang), y1: mnY(cy, tailR, ang), x2: mnX(cx, midR, ang), y2: mnY(cy, midR, ang), color: rgba(233.0, 236.0, 239.0, alpha), width: 4.4 * ds, cap: DashLineCap.round)
-    canvas.drawLine(x1: mnX(cx, midR, ang), y1: mnY(cy, midR, ang), x2: mnX(cx, tipR, ang), y2: mnY(cy, tipR, ang), color: withAlpha(rgba(210.0, 74.0, 42.0), alpha), width: 4.8 * ds, cap: DashLineCap.round)
+    canvas.drawLine(x1: mnX(cx, midR, ang), y1: mnY(cy, midR, ang), x2: mnX(cx, tipR, ang), y2: mnY(cy, tipR, ang), color: withAlpha(mnC1(mode), alpha), width: 4.8 * ds, cap: DashLineCap.round)
     // 中心帽
         canvas.fillCircle(cx: cx, cy: cy, radius: 13.0 * ds, color: rgba(160.0, 165.0, 171.0, alpha))
     canvas.fillCircle(cx: cx - 2.2 * ds, cy: cy - 2.8 * ds, radius: 7.2 * ds, color: rgba(240.0, 243.0, 246.0, 0.7 * alpha))

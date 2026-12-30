@@ -340,25 +340,25 @@ private func ryBiBarSkew(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Doub
 // ===========================================================================
 
 private func ryC1(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(170, 174, 180) }
-    if (mode == 0 || mode == 5) { return rgba(255, 210, 63) }
-    if mode == -1 { return rgba(255, 140, 60) }
-    if mode == 1 { return rgba(200, 204, 210) }
-    if mode == 2 { return rgba(130, 220, 170) }
+    if mode == -2 { return rgba(148, 168, 192) }
+    if (mode == 0 || mode == 5) { return rgba(56, 178, 255) }
+    if mode == -1 { return rgba(255, 122, 28) }
+    if mode == 1 { return rgba(154, 166, 182) }
+    if mode == 2 { return rgba(34, 232, 188) }
     if mode == 3 { return rgba(255, 210, 63) }
-    if mode == 4 { return rgba(226, 51, 42) }
+    if mode == 4 { return rgba(255, 32, 62) }
     return rgba(255, 210, 63)
 }
 
 private func ryC2(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(110, 114, 120) }
-    if (mode == 0 || mode == 5) { return rgba(244, 241, 232) }
-    if mode == -1 { return rgba(244, 241, 232) }
-    if mode == 1 { return rgba(150, 154, 160) }
-    if mode == 2 { return rgba(244, 241, 232) }
-    if mode == 3 { return rgba(244, 241, 232) }
-    if mode == 4 { return rgba(255, 210, 63) }
-    return rgba(244, 241, 232)
+    if mode == -2 { return rgba(120, 130, 145) }
+    if (mode == 0 || mode == 5) { return rgba(150, 215, 255) }
+    if mode == -1 { return rgba(255, 175, 95) }
+    if mode == 1 { return rgba(185, 192, 202) }
+    if mode == 2 { return rgba(125, 240, 205) }
+    if mode == 3 { return rgba(255, 228, 140) }
+    if mode == 4 { return rgba(255, 120, 135) }
+    return rgba(255, 228, 140)
 }
 
 // 主字：正向档显示速度数字，锁止档显示 P / H / N / R
@@ -749,22 +749,22 @@ private func ryDial(canvas: DashCanvas, s: TelemetrySnapshot, mode: Int, ds: Dou
     
     // 速度读数（窗 / 大字）
         if glyph != "" {
-        canvas.drawText(text: glyph, x: cx, y: cy + 92.0 * ds, size: 48.0 * ds, weight: DashFontWeight.bold, color: ink, align: DashTextAlign.center)
+        canvas.drawText(text: glyph, x: cx, y: cy + 92.0 * ds, size: 48.0 * ds, weight: DashFontWeight.bold, color: withAlpha(ryC1(mode), alpha), align: DashTextAlign.center)
     } else {
-        canvas.drawText(text: "\(spd)", x: cx, y: cy + 92.0 * ds, size: 48.0 * ds, weight: DashFontWeight.bold, color: ink, align: DashTextAlign.center)
+        canvas.drawText(text: "\(spd)", x: cx, y: cy + 92.0 * ds, size: 48.0 * ds, weight: DashFontWeight.bold, color: withAlpha(ryC1(mode), alpha), align: DashTextAlign.center)
     }
-    canvas.drawText(text: "KM/H", x: cx, y: cy + 117.0 * ds, size: 12.0 * ds, weight: DashFontWeight.bold, color: red, align: DashTextAlign.center, kern: 5.0)
+    canvas.drawText(text: "KM/H", x: cx, y: cy + 117.0 * ds, size: 12.0 * ds, weight: DashFontWeight.bold, color: withAlpha(ryC1(mode), alpha), align: DashTextAlign.center, kern: 5.0)
 
     // 指针
     let frac = (mode >= 1 && mode <= 4) ? dClamp(s.speedKmh / scaleMax, 0.0, 1.0) : 0.0
     let ang = -135.0 + frac * 270.0 + nm * 1.8 * dSin(t * 47.0)
     let tipR = 180.0 * ds
     let tailR = -32.0 * ds
-        canvas.drawLine(x1: ryX(cx, tailR, ang), y1: ryY(cy, tailR, ang), x2: ryX(cx, tipR, ang), y2: ryY(cy, tipR, ang), color: rgba(255.0, 106.0, 26.0, alpha), width: 5.0 * ds, cap: DashLineCap.round)
+        canvas.drawLine(x1: ryX(cx, tailR, ang), y1: ryY(cy, tailR, ang), x2: ryX(cx, tipR, ang), y2: ryY(cy, tipR, ang), color: withAlpha(ryC1(mode), alpha), width: 5.0 * ds, cap: DashLineCap.round)
     // 中心帽
         canvas.fillCircle(cx: cx, cy: cy, radius: 14.0 * ds, color: rgba(23.0, 24.0, 26.0, alpha))
     canvas.drawArc(cx: cx, cy: cy, radius: 14.0 * ds, startDeg: 0.0, endDeg: 360.0, color: rgba(92.0, 97.0, 103.0, alpha), lineWidth: 1.6 * ds, cap: DashLineCap.butt)
-    canvas.fillCircle(cx: cx, cy: cy, radius: 5.0 * ds, color: rgba(255.0, 106.0, 26.0, alpha))
+    canvas.fillCircle(cx: cx, cy: cy, radius: 5.0 * ds, color: withAlpha(ryC1(mode), alpha))
     // 玻璃高光
     if 1.0 > 0.01 {
         ryGlass(canvas, cx, cy, FR, ds, 1.0, rgba(255.0, 255.0, 255.0, 0.4))

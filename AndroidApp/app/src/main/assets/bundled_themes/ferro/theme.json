@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "ferro",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "minAppVersion": "1.6.8",
   "name": "Liquid Ferro Spike",
   "shortTag": "FERRO",

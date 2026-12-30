@@ -341,25 +341,25 @@ private func lvBiBarSkew(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Doub
 // ===========================================================================
 
 private func lvC1(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(150, 170, 212) }
-    if (mode == 0 || mode == 5) { return rgba(42, 211, 238) }
-    if mode == -1 { return rgba(255, 160, 60) }
-    if mode == 1 { return rgba(219, 228, 245) }
-    if mode == 2 { return rgba(42, 211, 238) }
+    if mode == -2 { return rgba(148, 168, 192) }
+    if (mode == 0 || mode == 5) { return rgba(56, 178, 255) }
+    if mode == -1 { return rgba(255, 122, 28) }
+    if mode == 1 { return rgba(130, 142, 158) }
+    if mode == 2 { return rgba(34, 232, 188) }
     if mode == 3 { return rgba(255, 90, 31) }
-    if mode == 4 { return rgba(255, 60, 50) }
+    if mode == 4 { return rgba(255, 32, 62) }
     return rgba(255, 90, 31)
 }
 
 private func lvC2(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(100, 116, 150) }
-    if (mode == 0 || mode == 5) { return rgba(255, 214, 64) }
-    if mode == -1 { return rgba(42, 211, 238) }
-    if mode == 1 { return rgba(150, 170, 210) }
-    if mode == 2 { return rgba(255, 214, 64) }
-    if mode == 3 { return rgba(42, 211, 238) }
-    if mode == 4 { return rgba(255, 214, 64) }
-    return rgba(42, 211, 238)
+    if mode == -2 { return rgba(120, 130, 145) }
+    if (mode == 0 || mode == 5) { return rgba(150, 215, 255) }
+    if mode == -1 { return rgba(255, 175, 95) }
+    if mode == 1 { return rgba(185, 192, 202) }
+    if mode == 2 { return rgba(125, 240, 205) }
+    if mode == 3 { return rgba(255, 165, 95) }
+    if mode == 4 { return rgba(255, 120, 135) }
+    return rgba(255, 165, 95)
 }
 
 // 主字：正向档显示速度数字，锁止档显示 P / H / N / R
@@ -640,7 +640,7 @@ private func lvBg(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnapsho
     lvDiag(canvas, 676.0, 0.0, 690.0, 0.0, 350.0, 480.0, 336.0, 480.0, rgba(255.0, 90.0, 31.0, 0.20))
     // 信号橙斜带（随氮气上下加宽）
     let wv = 3.0 * nm * dSin(t * 9.0)
-    lvDiag(canvas, 0.0, 420.0 - wv, 1024.0, 244.0 - wv, 1024.0, 318.0, 0.0, 494.0, rgba(255.0, 90.0, 31.0, 0.98))
+    lvDiag(canvas, 0.0, 420.0 - wv, 1024.0, 244.0 - wv, 1024.0, 318.0, 0.0, 494.0, withAlpha(accent, 0.98))
     lvDiag(canvas, 0.0, 406.0, 1024.0, 230.0, 1024.0, 237.0, 0.0, 413.0, rgba(244.0, 246.0, 251.0, 0.95))
     lvDiag(canvas, 0.0, 501.0, 1024.0, 325.0, 1024.0, 332.0, 0.0, 508.0, rgba(34.0, 211.0, 238.0, 0.92))
     // 底边方格旗
@@ -660,11 +660,11 @@ private func lvNumeral(canvas: DashCanvas, s: TelemetrySnapshot, mode: Int, acce
     canvas.drawSolidCard(rect: DashRect(x: px + 11.0, y: py + 13.0, width: pw, height: ph), fill: rgba(4.0, 8.0, 23.0, 0.66), stroke: noCol, radius: 20.0)
     canvas.drawSolidCard(rect: DashRect(x: px, y: py, width: pw, height: ph), fill: ivory, stroke: noCol, radius: 20.0)
     // 顶部色带（上圆下方）
-    canvas.drawPill(rect: DashRect(x: px, y: py, width: pw, height: 56.0), fill: rgba(255.0, 90.0, 31.0, 0.98), stroke: noCol, radius: 20.0)
-    canvas.fillRect(rect: DashRect(x: px, y: py + 30.0, width: pw, height: 26.0), color: rgba(255.0, 90.0, 31.0, 0.98))
+    canvas.drawPill(rect: DashRect(x: px, y: py, width: pw, height: 56.0), fill: withAlpha(accent, 0.98), stroke: noCol, radius: 20.0)
+    canvas.fillRect(rect: DashRect(x: px, y: py + 30.0, width: pw, height: 26.0), color: withAlpha(accent, 0.98))
     // 底部色带（下方圆）
-    canvas.drawPill(rect: DashRect(x: px, y: py + ph - 28.0, width: pw, height: 28.0), fill: rgba(255.0, 90.0, 31.0, 0.98), stroke: noCol, radius: 20.0)
-    canvas.fillRect(rect: DashRect(x: px, y: py + ph - 28.0, width: pw, height: 20.0), color: rgba(255.0, 90.0, 31.0, 0.98))
+    canvas.drawPill(rect: DashRect(x: px, y: py + ph - 28.0, width: pw, height: 28.0), fill: withAlpha(accent, 0.98), stroke: noCol, radius: 20.0)
+    canvas.fillRect(rect: DashRect(x: px, y: py + ph - 28.0, width: pw, height: 20.0), color: withAlpha(accent, 0.98))
     // 号牌头字
     canvas.drawText(text: "ZEEHO RACING", x: px + 22.0, y: py + 28.0, size: 15.0, weight: DashFontWeight.heavy, color: ivory, align: DashTextAlign.left, kern: 3.2)
     canvas.drawText(text: lvCode(mode, lvRawOf(mode)), x: px + pw - 22.0, y: py + 28.0, size: 16.0, weight: DashFontWeight.heavy, color: ivory, align: DashTextAlign.right, kern: 1.8)
@@ -699,7 +699,7 @@ private func lvLeft(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnaps
     canvas.drawText(text: "LIVERY · \(lvCode(mode, gearRaw))", x: xL, y: 52.0, size: 12.0, weight: DashFontWeight.heavy, color: rgba(34.0, 211.0, 238.0, alpha), align: DashTextAlign.left, kern: 4.4)
 
     let gs = gearName == "ZEEHO SPORT" ? 44.0 : 62.0
-    canvas.drawText(text: gearName, x: xL - 4.0, y: 122.0, size: gs * u, weight: DashFontWeight.heavy, color: ink, align: DashTextAlign.left, kern: 5.0)
+    canvas.drawText(text: gearName, x: xL - 4.0, y: 122.0, size: gs * u, weight: DashFontWeight.heavy, color: withAlpha(accent, alpha), align: DashTextAlign.left, kern: 5.0)
     canvas.fillRect(rect: DashRect(x: xL, y: 162.0, width: 128.0, height: 7.0), color: withAlpha(accent, alpha))
 
     var i = 0
@@ -714,7 +714,7 @@ private func lvLeft(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnaps
             lvLineRow(canvas, xL + 18.0, 448.0, y, "RANGE", lvRangeText(s), sub, ink, alpha)
         }
         if i == 2 {
-            lvLineRow(canvas, xL + 18.0, 448.0, y, "POWER", lvPowerText(kw), sub, isRegen ? accent2 : ink, alpha)
+            lvLineRow(canvas, xL + 18.0, 448.0, y, "POWER", lvPowerText(kw), sub, isRegen ? accent2 : withAlpha(accent, alpha), alpha)
         }
         if i == 3 {
             lvLineRow(canvas, xL + 18.0, 448.0, y, "VOLT", ctx.battery.voltageText ?? "--", sub, ink, alpha)

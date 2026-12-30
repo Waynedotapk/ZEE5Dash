@@ -340,25 +340,25 @@ private func muBiBarSkew(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Doub
 // ===========================================================================
 
 private func muC1(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(150, 162, 180) }
-    if (mode == 0 || mode == 5) { return rgba(244, 245, 246) }
-    if mode == -1 { return rgba(230, 120, 50) }
-    if mode == 1 { return rgba(200, 204, 210) }
-    if mode == 2 { return rgba(90, 210, 160) }
-    if mode == 3 { return rgba(224, 33, 31) }
-    if mode == 4 { return rgba(255, 70, 50) }
-    return rgba(224, 33, 31)
+    if mode == -2 { return rgba(148, 168, 192) }
+    if (mode == 0 || mode == 5) { return rgba(56, 178, 255) }
+    if mode == -1 { return rgba(255, 122, 28) }
+    if mode == 1 { return rgba(154, 166, 182) }
+    if mode == 2 { return rgba(34, 232, 188) }
+    if mode == 3 { return rgba(255, 176, 48) }
+    if mode == 4 { return rgba(255, 32, 62) }
+    return rgba(255, 176, 48)
 }
 
 private func muC2(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(100, 110, 128) }
-    if (mode == 0 || mode == 5) { return rgba(200, 204, 210) }
-    if mode == -1 { return rgba(200, 204, 210) }
-    if mode == 1 { return rgba(150, 154, 160) }
-    if mode == 2 { return rgba(200, 204, 210) }
-    if mode == 3 { return rgba(244, 245, 246) }
-    if mode == 4 { return rgba(255, 210, 90) }
-    return rgba(244, 245, 246)
+    if mode == -2 { return rgba(120, 130, 145) }
+    if (mode == 0 || mode == 5) { return rgba(150, 215, 255) }
+    if mode == -1 { return rgba(255, 175, 95) }
+    if mode == 1 { return rgba(185, 192, 202) }
+    if mode == 2 { return rgba(125, 240, 205) }
+    if mode == 3 { return rgba(255, 210, 110) }
+    if mode == 4 { return rgba(255, 120, 135) }
+    return rgba(255, 210, 110)
 }
 
 // 主字：正向档显示速度数字，锁止档显示 P / H / N / R
@@ -741,18 +741,18 @@ private func muDial(canvas: DashCanvas, s: TelemetrySnapshot, mode: Int, ds: Dou
     
     // 速度读数（窗 / 大字）
         if glyph != "" {
-        canvas.drawText(text: glyph, x: cx, y: cy + 92.0 * ds, size: 52.0 * ds, weight: DashFontWeight.bold, color: ink, align: DashTextAlign.center)
+        canvas.drawText(text: glyph, x: cx, y: cy + 92.0 * ds, size: 52.0 * ds, weight: DashFontWeight.bold, color: withAlpha(muC1(mode), alpha), align: DashTextAlign.center)
     } else {
-        canvas.drawText(text: "\(spd)", x: cx, y: cy + 92.0 * ds, size: 52.0 * ds, weight: DashFontWeight.bold, color: ink, align: DashTextAlign.center)
+        canvas.drawText(text: "\(spd)", x: cx, y: cy + 92.0 * ds, size: 52.0 * ds, weight: DashFontWeight.bold, color: withAlpha(muC1(mode), alpha), align: DashTextAlign.center)
     }
-    canvas.drawText(text: "KM/H", x: cx, y: cy + 117.0 * ds, size: 12.0 * ds, weight: DashFontWeight.bold, color: red, align: DashTextAlign.center, kern: 5.0)
+    canvas.drawText(text: "KM/H", x: cx, y: cy + 117.0 * ds, size: 12.0 * ds, weight: DashFontWeight.bold, color: withAlpha(muC1(mode), alpha), align: DashTextAlign.center, kern: 5.0)
 
     // 指针
     let frac = (mode >= 1 && mode <= 4) ? dClamp(s.speedKmh / scaleMax, 0.0, 1.0) : 0.0
     let ang = -135.0 + frac * 270.0 + nm * 1.8 * dSin(t * 47.0)
     let tipR = 180.0 * ds
     let tailR = -32.0 * ds
-        canvas.drawLine(x1: muX(cx, tailR, ang), y1: muY(cy, tailR, ang), x2: muX(cx, tipR, ang), y2: muY(cy, tipR, ang), color: withAlpha(rgba(224.0, 33.0, 31.0), alpha), width: 5.2 * ds, cap: DashLineCap.round)
+        canvas.drawLine(x1: muX(cx, tailR, ang), y1: muY(cy, tailR, ang), x2: muX(cx, tipR, ang), y2: muY(cy, tipR, ang), color: withAlpha(muC1(mode), alpha), width: 5.2 * ds, cap: DashLineCap.round)
     // 中心帽
         canvas.fillCircle(cx: cx, cy: cy, radius: 14.0 * ds, color: rgba(160.0, 165.0, 171.0, alpha))
     canvas.fillCircle(cx: cx - 2.4 * ds, cy: cy - 3.0 * ds, radius: 8.0 * ds, color: rgba(240.0, 243.0, 246.0, 0.7 * alpha))

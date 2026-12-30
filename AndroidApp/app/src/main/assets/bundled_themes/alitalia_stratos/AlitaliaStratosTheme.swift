@@ -64,12 +64,13 @@ private func alGearName(_ mode: Int) -> String {
 }
 
 private func alGearColor(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(148.0, 166.0, 188.0) }
-    if mode == 0 || mode == 5 { return rgba(56.0, 189.0, 248.0) }
-    if mode == -1 { return rgba(245.0, 158.0, 11.0) }
-    if mode == 2 { return rgba(34.0, 214.0, 134.0) }
-    if mode == 4 { return rgba(226.0, 35.0, 38.0) }
-    return rgba(0.0, 152.0, 78.0)
+    if mode == -2 { return rgba(148.0, 168.0, 192.0) }
+    if mode == 0 || mode == 5 { return rgba(56.0, 178.0, 255.0) }
+    if mode == -1 { return rgba(255.0, 122.0, 28.0) }
+    if mode == 1 { return rgba(154.0, 166.0, 182.0) }
+    if mode == 2 { return rgba(34.0, 232.0, 188.0) }
+    if mode == 4 { return rgba(255.0, 32.0, 62.0) }
+    return rgba(255.0, 182.0, 48.0)
 }
 
 private func alLockGlyph(_ mode: Int) -> String {
@@ -102,7 +103,7 @@ private func alPoly4(canvas: DashCanvas, _ x1: Double, _ y1: Double, _ x2: Doubl
     canvas.fillPath(path: p, color: col)
 }
 
-private func alDrawPowerDial(canvas: DashCanvas, cx: Double, cy: Double, r: Double, kw: Double, isRegen: Bool, alpha: Double, nm: Double, t: Double) {
+private func alDrawPowerDial(canvas: DashCanvas, cx: Double, cy: Double, r: Double, kw: Double, isRegen: Bool, alpha: Double, nm: Double, t: Double, mode: Int) {
     let green = rgba(0.0, 146.0, 72.0)
     let red = rgba(220.0, 32.0, 38.0)
     let regen = rgba(46.0, 232.0, 178.0)
@@ -141,14 +142,14 @@ private func alDrawPowerDial(canvas: DashCanvas, cx: Double, cy: Double, r: Doub
     canvas.drawLine(
         x1: alPtX(cx, -r * 0.16, ang), y1: alPtY(cy, -r * 0.16, ang),
         x2: alPtX(cx, r * 0.78, ang), y2: alPtY(cy, r * 0.78, ang),
-        color: withAlpha(isRegen ? regen : red, alpha), width: 4.2, cap: DashLineCap.round
+        color: withAlpha(isRegen ? regen : alGearColor(mode), alpha), width: 4.2, cap: DashLineCap.round
     )
     canvas.fillCircle(cx: cx, cy: cy, radius: 9.5, color: withAlpha(rgba(214.0, 220.0, 226.0), alpha))
     canvas.fillCircle(cx: cx, cy: cy, radius: 4.0, color: rgba(12.0, 14.0, 16.0, alpha))
 
     let kwStr = isRegen ? "-\(fmt1(dAbs(kw)))" : fmt1(dMax(0.0, kw))
     canvas.drawText(text: kwStr, x: cx, y: cy + r * 0.44, size: 30.0, weight: DashFontWeight.heavy, color: withAlpha(isRegen ? regen : ink, alpha), align: DashTextAlign.center, monoDigits: true)
-    canvas.drawText(text: isRegen ? "REGEN kW" : "OUTPUT kW", x: cx, y: cy + r * 0.67, size: 11.5, weight: DashFontWeight.bold, color: withAlpha(isRegen ? regen : green, alpha), align: DashTextAlign.center, kern: 1.5)
+    canvas.drawText(text: isRegen ? "REGEN kW" : "OUTPUT kW", x: cx, y: cy + r * 0.67, size: 11.5, weight: DashFontWeight.bold, color: withAlpha(isRegen ? regen : alGearColor(mode), alpha), align: DashTextAlign.center, kern: 1.5)
 }
 
 private func alDrawCenterSpeed(canvas: DashCanvas, s: TelemetrySnapshot, cx: Double, cy: Double, r: Double, mode: Int, nm: Double, t: Double) {
@@ -196,7 +197,7 @@ private func alDrawCenterSpeed(canvas: DashCanvas, s: TelemetrySnapshot, cx: Dou
     canvas.drawLine(
         x1: alPtX(cx, -r * 0.16, ang), y1: alPtY(cy, -r * 0.16, ang),
         x2: alPtX(cx, r * 0.78, ang), y2: alPtY(cy, r * 0.78, ang),
-        color: red, width: 5.0, cap: DashLineCap.round
+        color: alGearColor(mode), width: 5.0, cap: DashLineCap.round
     )
     canvas.fillCircle(cx: cx, cy: cy, radius: 11.5, color: chrome)
     canvas.fillCircle(cx: cx, cy: cy, radius: 4.5, color: rgba(12.0, 14.0, 16.0))
@@ -205,15 +206,16 @@ private func alDrawCenterSpeed(canvas: DashCanvas, s: TelemetrySnapshot, cx: Dou
     let mainText = lock != "" ? lock : "\(roundInt(dClamp(s.speedKmh, 0.0, 999.0)))"
     canvas.drawPill(
         rect: DashRect(x: cx - 72.0, y: cy + 26.0, width: 144.0, height: 82.0),
-        fill: rgba(7.0, 9.0, 12.0, 0.94), stroke: withAlpha(alGearColor(mode), 0.72), radius: 12.0
+        fill: rgba(7.0, 9.0, 12.0, 0.94), stroke: withAlpha(alGearColor(mode), 0.90), radius: 12.0
     )
     canvas.drawText(
         text: mainText, x: cx, y: cy + 68.0, size: 70.0, weight: DashFontWeight.heavy,
-        color: lock != "" ? alGearColor(mode) : ink, align: DashTextAlign.center, monoDigits: true
+        color: lock != "" ? alGearColor(mode) : ink, align: DashTextAlign.center, monoDigits: true,
+        glowColor: withAlpha(alGearColor(mode), 0.50)
     )
     canvas.drawText(
         text: lock != "" ? alGearName(mode) : "KM/H", x: cx, y: cy + 122.0, size: 14.0,
-        weight: DashFontWeight.bold, color: red, align: DashTextAlign.center, kern: 2.4
+        weight: DashFontWeight.bold, color: alGearColor(mode), align: DashTextAlign.center, kern: 2.4
     )
 }
 
@@ -318,19 +320,19 @@ public func drawAlitaliaStratosTheme(
     canvas.drawPill(rect: DashRect(x: 24.0, y: 14.0, width: 472.0, height: 46.0), fill: rgba(247.0, 246.0, 241.0, 0.96), stroke: green, radius: 10.0)
     canvas.drawText(text: "ALITALIA · LANCIA STRATOS", x: 42.0, y: 38.0, size: 21.0, weight: DashFontWeight.heavy, color: green, align: DashTextAlign.left, skew: 0.12, kern: 2.0)
 
-    let gpCol = mode == 4 ? red : green
+    let gpCol = alGearColor(mode)
     canvas.drawPill(rect: DashRect(x: 526.0, y: 14.0, width: 224.0, height: 46.0), fill: gpCol, stroke: rgba(255.0, 255.0, 255.0), radius: 23.0)
-    canvas.drawText(text: gearName, x: 638.0, y: 39.0, size: strLen(gearName) > 8 ? 17.5 : 21.0, weight: DashFontWeight.heavy, color: rgba(255.0, 255.0, 255.0), align: DashTextAlign.center, kern: 1.8)
+    canvas.drawText(text: gearName, x: 638.0, y: 39.0, size: strLen(gearName) > 8 ? 17.5 : 21.0, weight: DashFontWeight.heavy, color: (mode == -1 || mode == 4) ? rgba(255.0, 255.0, 255.0) : rgba(12.0, 18.0, 14.0), align: DashTextAlign.center, kern: 1.8)
 
     canvas.drawPill(rect: DashRect(x: 774.0, y: 14.0, width: 226.0, height: 46.0), fill: rgba(247.0, 246.0, 241.0, 0.96), stroke: red, radius: 10.0)
     canvas.drawText(text: "WRC 74–76 · \(snapshotClockText(s))", x: 887.0, y: 38.0, size: 15.5, weight: DashFontWeight.heavy, color: rgba(22.0, 26.0, 30.0), align: DashTextAlign.center, monoDigits: true, kern: 1.2)
 
     // Recessed Matte-Black Stratos Rally Cockpit Pod
-    canvas.drawPill(rect: DashRect(x: 34.0, y: 74.0, width: 956.0, height: 374.0), fill: rgba(12.0, 14.0, 17.0, 0.96), stroke: green, radius: 20.0)
+    canvas.drawPill(rect: DashRect(x: 34.0, y: 74.0, width: 956.0, height: 374.0), fill: rgba(12.0, 14.0, 17.0, 0.96), stroke: withAlpha(alGearColor(mode), 0.90), radius: 20.0)
 
     let aDial = 1.0 - smoothstep(dClamp(musicMix / 0.55, 0.0, 1.0))
     if aDial > 0.02 {
-        alDrawPowerDial(canvas, cx: 196.0, cy: 258.0, r: 126.0, kw: kw, isRegen: isRegen, alpha: aDial, nm: nm, t: t)
+        alDrawPowerDial(canvas, cx: 196.0, cy: 258.0, r: 126.0, kw: kw, isRegen: isRegen, alpha: aDial, nm: nm, t: t, mode: mode)
     }
     let aMus = smoothstep(dClamp((musicMix - 0.25) / 0.65, 0.0, 1.0))
     if aMus > 0.02 {

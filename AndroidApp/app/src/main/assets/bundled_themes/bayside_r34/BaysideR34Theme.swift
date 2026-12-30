@@ -65,10 +65,11 @@ private func r34GearName(_ mode: Int) -> String {
 
 private func r34GearColor(_ mode: Int) -> DashColor {
     if mode == -2 { return rgba(148.0, 168.0, 192.0) }
-    if mode == 0 || mode == 5 { return rgba(56.0, 189.0, 248.0) }
-    if mode == -1 { return rgba(245.0, 158.0, 11.0) }
-    if mode == 2 { return rgba(74.0, 222.0, 128.0) }
-    if mode == 4 { return rgba(239.0, 35.0, 60.0) }
+    if mode == 0 || mode == 5 { return rgba(56.0, 178.0, 255.0) }
+    if mode == -1 { return rgba(255.0, 122.0, 28.0) }
+    if mode == 1 { return rgba(154.0, 166.0, 182.0) }
+    if mode == 2 { return rgba(34.0, 232.0, 188.0) }
+    if mode == 4 { return rgba(255.0, 32.0, 62.0) }
     return rgba(15.0, 79.0, 194.0)
 }
 
@@ -145,21 +146,22 @@ private func r34DrawWhiteDial(canvas: DashCanvas, s: TelemetrySnapshot, cx: Doub
     canvas.drawLine(
         x1: r34PtX(cx, -r * 0.16, ang), y1: r34PtY(cy, -r * 0.16, ang),
         x2: r34PtX(cx, r * 0.77, ang), y2: r34PtY(cy, r * 0.77, ang),
-        color: rd, width: 6.0, cap: DashLineCap.round
+        color: r34GearColor(mode), width: 6.0, cap: DashLineCap.round
     )
     canvas.fillCircle(cx: cx, cy: cy, radius: 13.0, color: ringCol)
     canvas.fillCircle(cx: cx, cy: cy, radius: 5.5, color: rgba(16.0, 18.0, 22.0))
 
     let lock = r34LockGlyph(mode)
     let mainText = lock != "" ? lock : "\(roundInt(dClamp(s.speedKmh, 0.0, 999.0)))"
-    canvas.drawPill(rect: DashRect(x: cx - 86.0, y: cy + 28.0, width: 172.0, height: 88.0), fill: rgba(7.0, 9.0, 13.0, 0.94), stroke: withAlpha(rd, 0.82), radius: 14.0)
+    canvas.drawPill(rect: DashRect(x: cx - 86.0, y: cy + 28.0, width: 172.0, height: 88.0), fill: rgba(7.0, 9.0, 13.0, 0.94), stroke: withAlpha(r34GearColor(mode), 0.90), radius: 14.0)
     canvas.drawText(
         text: mainText, x: cx, y: cy + 74.0, size: 82.0, weight: DashFontWeight.heavy,
-        color: lock != "" ? r34GearColor(mode) : rgba(255.0, 255.0, 255.0), align: DashTextAlign.center, monoDigits: true
+        color: lock != "" ? r34GearColor(mode) : rgba(255.0, 255.0, 255.0), align: DashTextAlign.center, monoDigits: true,
+        glowColor: withAlpha(r34GearColor(mode), 0.50)
     )
     canvas.drawText(
         text: lock != "" ? r34GearName(mode) : "KM/H", x: cx, y: cy + 136.0, size: 16.0,
-        weight: DashFontWeight.heavy, color: rd, align: DashTextAlign.center, kern: 2.6
+        weight: DashFontWeight.heavy, color: r34GearColor(mode), align: DashTextAlign.center, kern: 2.6
     )
 }
 
@@ -279,7 +281,7 @@ public func drawBaysideR34Theme(
 
     // Right: Expanded Carbon MFD Telemetry Console
     canvas.drawPill(rect: DashRect(x: 468.0, y: 26.0, width: 530.0, height: 428.0), fill: rgba(10.0, 13.0, 20.0), stroke: rgba(51.0, 65.0, 85.0), radius: 20.0)
-    canvas.drawPill(rect: DashRect(x: 482.0, y: 40.0, width: 502.0, height: 400.0), fill: rgba(6.0, 9.0, 17.0), stroke: withAlpha(cy, 0.35), radius: 14.0)
+    canvas.drawPill(rect: DashRect(x: 482.0, y: 40.0, width: 502.0, height: 400.0), fill: rgba(6.0, 9.0, 17.0), stroke: withAlpha(r34GearColor(mode), 0.55), radius: 14.0)
 
     let batPct = ctx.battery.percent ?? 0
     let batStr = ctx.battery.hasData ? "\(batPct) %" : "-- %"
@@ -304,9 +306,9 @@ public func drawBaysideR34Theme(
     if aMfd > 0.02 {
         canvas.drawText(text: "MFD TELEMETRY", x: 504.0, y: 74.0, size: 18.0, weight: DashFontWeight.heavy, color: withAlpha(cy, aMfd), align: DashTextAlign.left, kern: 2.2)
         canvas.drawPill(rect: DashRect(x: 780.0, y: 54.0, width: 184.0, height: 38.0), fill: withAlpha(r34GearColor(mode), aMfd), stroke: rgba(0.0, 0.0, 0.0, 0.0), radius: 10.0)
-        canvas.drawText(text: gearName, x: 872.0, y: 74.0, size: strLen(gearName) > 8 ? 16.0 : 19.0, weight: DashFontWeight.heavy, color: rgba(255.0, 255.0, 255.0, aMfd), align: DashTextAlign.center, kern: 1.4)
+        canvas.drawText(text: gearName, x: 872.0, y: 74.0, size: strLen(gearName) > 8 ? 16.0 : 19.0, weight: DashFontWeight.heavy, color: (mode == -1 || mode == 3 || mode == 4) ? rgba(255.0, 255.0, 255.0, aMfd) : rgba(10.0, 16.0, 28.0, aMfd), align: DashTextAlign.center, kern: 1.4)
 
-        r34DrawMfdBar(canvas, y: 126.0, label: isRegen ? "REGEN POWER" : "POWER OUTPUT", valText: kwStr, frac: kwFrac, barCol: isRegen ? cy : rd, alpha: aMfd)
+        r34DrawMfdBar(canvas, y: 126.0, label: isRegen ? "REGEN POWER" : "POWER OUTPUT", valText: kwStr, frac: kwFrac, barCol: isRegen ? cy : r34GearColor(mode), alpha: aMfd)
         r34DrawMfdBar(canvas, y: 194.0, label: "BATTERY SOC", valText: batStr, frac: batFrac, barCol: (ctx.battery.hasData && batPct <= 20) ? rd : gr, alpha: aMfd)
         r34DrawMfdBar(canvas, y: 262.0, label: "EST. RANGE", valText: rngStr, frac: rngFrac, barCol: cy, alpha: aMfd)
         r34DrawMfdBar(canvas, y: 330.0, label: "PACK VOLTAGE", valText: voltStr, frac: voltFrac, barCol: amb, alpha: aMfd)

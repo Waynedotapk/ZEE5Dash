@@ -492,11 +492,11 @@ private func grNumeral(canvas: DashCanvas, _ s: TelemetrySnapshot, _ mode: Int, 
     let paper = rgba(244.0, 241.0, 234.0)
     canvas.setFontDesign(design: DashFontDesign.mecha)
     if label != "" {
-        canvas.drawText(text: label, x: 980.0, y: grMid(dLerp(110.0, 104.0, mx), 20.0), size: 20.0, weight: DashFontWeight.bold, color: paper, align: DashTextAlign.right, kern: 8.0)
+        canvas.drawText(text: label, x: 980.0, y: grMid(dLerp(110.0, 104.0, mx), 20.0), size: 20.0, weight: DashFontWeight.bold, color: accent, align: DashTextAlign.right, kern: 8.0)
     } else {
-        canvas.drawText(text: "KM/H", x: 980.0, y: grMid(dLerp(110.0, 104.0, mx), 20.0), size: 20.0, weight: DashFontWeight.bold, color: paper, align: DashTextAlign.right, kern: 8.0)
+        canvas.drawText(text: "KM/H", x: 980.0, y: grMid(dLerp(110.0, 104.0, mx), 20.0), size: 20.0, weight: DashFontWeight.bold, color: accent, align: DashTextAlign.right, kern: 8.0)
     }
-    canvas.drawText(text: glyph, x: nx, y: grMid(ny, size), size: size, weight: DashFontWeight.heavy, color: paper, align: DashTextAlign.right, kern: -0.03 * size, glowColor: withAlpha(accent, 0.75 * nm))
+    canvas.drawText(text: glyph, x: nx, y: grMid(ny, size), size: size, weight: DashFontWeight.heavy, color: accent, align: DashTextAlign.right, kern: -0.03 * size, glowColor: withAlpha(accent, 0.45 + 0.30 * nm))
 }
 
 private func grRow(canvas: DashCanvas, _ x0: Double, _ x1: Double, _ y: Double, _ label: String, _ value: String, _ valCol: DashColor, _ alpha: Double) {
@@ -527,12 +527,12 @@ private func grRidingLeft(
     let lineC = rgba(36.0, 39.0, 45.0, alpha)
     canvas.drawText(text: grGearCode(mode, gearRaw), x: x0, y: grMid(118.0, 18.0), size: 18.0, weight: DashFontWeight.bold, color: withAlpha(accent, alpha), align: DashTextAlign.left, kern: 4.0)
     if two {
-        canvas.drawText(text: grWord(mode, 0), x: x0 - 2.0, y: grMid(164.0, 56.0), size: 56.0, weight: DashFontWeight.heavy, color: withAlpha(paper, alpha), align: DashTextAlign.left)
-        canvas.drawText(text: grWord(mode, 1), x: x0 - 2.0, y: grMid(228.0, 56.0), size: 56.0, weight: DashFontWeight.heavy, color: withAlpha(paper, alpha), align: DashTextAlign.left)
+        canvas.drawText(text: grWord(mode, 0), x: x0 - 2.0, y: grMid(164.0, 56.0), size: 56.0, weight: DashFontWeight.heavy, color: withAlpha(accent, alpha), align: DashTextAlign.left)
+        canvas.drawText(text: grWord(mode, 1), x: x0 - 2.0, y: grMid(228.0, 56.0), size: 56.0, weight: DashFontWeight.heavy, color: withAlpha(accent, alpha), align: DashTextAlign.left)
     } else {
         let gl = strLen(gearName)
         let ns = gl >= 7 ? 58.0 : 72.0
-        canvas.drawText(text: gearName, x: x0 - 2.0, y: grMid(190.0, ns), size: ns, weight: DashFontWeight.heavy, color: withAlpha(paper, alpha), align: DashTextAlign.left)
+        canvas.drawText(text: gearName, x: x0 - 2.0, y: grMid(190.0, ns), size: ns, weight: DashFontWeight.heavy, color: withAlpha(accent, alpha), align: DashTextAlign.left)
     }
     let dy = two ? 252.0 : 216.0
     canvas.fillRect(rect: DashRect(x: x0, y: dy, width: x1 - x0, height: 1.0), color: lineC)

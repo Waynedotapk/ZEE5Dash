@@ -341,25 +341,25 @@ private func tlBiBarSkew(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Doub
 // ===========================================================================
 
 private func tlC1(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(150, 162, 178) }
-    if (mode == 0 || mode == 5) { return rgba(216, 255, 46) }
-    if mode == -1 { return rgba(255, 150, 60) }
-    if mode == 1 { return rgba(168, 178, 190) }
-    if mode == 2 { return rgba(90, 232, 180) }
+    if mode == -2 { return rgba(148, 168, 192) }
+    if (mode == 0 || mode == 5) { return rgba(56, 178, 255) }
+    if mode == -1 { return rgba(255, 122, 28) }
+    if mode == 1 { return rgba(154, 166, 182) }
+    if mode == 2 { return rgba(34, 232, 188) }
     if mode == 3 { return rgba(216, 255, 46) }
-    if mode == 4 { return rgba(255, 59, 92) }
+    if mode == 4 { return rgba(255, 32, 62) }
     return rgba(216, 255, 46)
 }
 
 private func tlC2(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(100, 110, 126) }
-    if (mode == 0 || mode == 5) { return rgba(199, 125, 255) }
-    if mode == -1 { return rgba(199, 125, 255) }
-    if mode == 1 { return rgba(120, 130, 144) }
-    if mode == 2 { return rgba(199, 125, 255) }
-    if mode == 3 { return rgba(199, 125, 255) }
-    if mode == 4 { return rgba(255, 216, 120) }
-    return rgba(199, 125, 255)
+    if mode == -2 { return rgba(120, 130, 145) }
+    if (mode == 0 || mode == 5) { return rgba(150, 215, 255) }
+    if mode == -1 { return rgba(255, 175, 95) }
+    if mode == 1 { return rgba(185, 192, 202) }
+    if mode == 2 { return rgba(125, 240, 205) }
+    if mode == 3 { return rgba(230, 255, 140) }
+    if mode == 4 { return rgba(255, 120, 135) }
+    return rgba(230, 255, 140)
 }
 
 // 主字：正向档显示速度数字，锁止档显示 P / H / N / R
@@ -638,7 +638,7 @@ private func tlNumeral(canvas: DashCanvas, s: TelemetrySnapshot, mode: Int, acce
     let dx = nm * 3.0 * dSin(t * 39.0)
     let dy = nm * 2.0 * dSin(t * 31.0)
     canvas.drawText(text: big, x: xR + 5.0 + dx, y: yC + 5.0 + dy, size: size, weight: DashFontWeight.heavy, color: rgba(0.0, 0.0, 0.0, 0.85), align: DashTextAlign.right, kern: -2.0)
-    canvas.drawText(text: big, x: xR + dx, y: yC + dy, size: size, weight: DashFontWeight.heavy, color: rgba(247.0, 249.0, 250.0, 1.0), align: DashTextAlign.right, kern: -2.0, glowColor: withAlpha(accent, 0.16 + 0.30 * nm))
+    canvas.drawText(text: big, x: xR + dx, y: yC + dy, size: size, weight: DashFontWeight.heavy, color: accent, align: DashTextAlign.right, kern: -2.0, glowColor: withAlpha(accent, 0.35 + 0.30 * nm))
     if mode >= 1 && mode <= 4 {
         canvas.drawText(text: "KM/H", x: 976.0, y: 338.0, size: 18.0, weight: DashFontWeight.bold, color: withAlpha(accent, 1.0), align: DashTextAlign.right, kern: 10.0)
         let delta = mode == 4 ? "Δ -1.84 · NEW BEST" : "Δ -0.21 · PERSONAL BEST"

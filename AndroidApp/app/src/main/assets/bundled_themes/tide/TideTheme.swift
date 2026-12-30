@@ -540,9 +540,9 @@ private func tdNumeral(canvas: DashCanvas, _ s: TelemetrySnapshot, _ mode: Int, 
     let gw = tdNumWidth(glyph, size)
     let white = rgba(255.0, 255.0, 255.0)
     canvas.setFontDesign(design: DashFontDesign.standard)
-    canvas.drawText(text: glyph, x: nx, y: tdMid(ny, size), size: size, weight: DashFontWeight.medium, color: rgba(238.0, 251.0, 248.0), align: DashTextAlign.right, kern: -0.015 * size, glowColor: withAlpha(mixColor(acc, white, 0.35), 0.42 + 0.40 * nm))
+    canvas.drawText(text: glyph, x: nx, y: tdMid(ny, size), size: size, weight: DashFontWeight.medium, color: acc, align: DashTextAlign.right, kern: -0.015 * size, glowColor: withAlpha(mixColor(acc, white, 0.35), 0.42 + 0.40 * nm))
     if !lock {
-        canvas.drawText(text: "km/h", x: nx - gw - 22.0, y: tdMid(ny - 4.0, 26.0), size: 26.0, weight: DashFontWeight.medium, color: rgba(143.0, 199.0, 196.0), align: DashTextAlign.right, kern: 6.0)
+        canvas.drawText(text: "km/h", x: nx - gw - 22.0, y: tdMid(ny - 4.0, 26.0), size: 26.0, weight: DashFontWeight.medium, color: withAlpha(acc, 0.90), align: DashTextAlign.right, kern: 6.0)
     }
 }
 
@@ -552,6 +552,7 @@ private func tdRidingCol(
     ctx: DashThemeContext,
     s: TelemetrySnapshot,
     mode: Int,
+    accent: DashColor,
     gearName: String,
     gearRaw: Int,
     kw: Double,
@@ -568,15 +569,15 @@ private func tdRidingCol(
     let low = ctx.battery.hasData && (ctx.battery.percent ?? 0.0) <= 15.0
     let pct = ctx.battery.hasData ? ctx.battery.percentText : "--"
 
-    tdGearCodeDraw(canvas, xL, 86.0, mode, gearRaw, cool, alpha)
+    tdGearCodeDraw(canvas, xL, 86.0, mode, gearRaw, accent, alpha)
     canvas.setFontDesign(design: DashFontDesign.standard)
     if two {
         let w0 = mode == 4 ? "ZEEHO" : "HILL"
         let w1 = mode == 4 ? "SPORT" : "HOLD"
-        canvas.drawText(text: w0, x: xL, y: tdMid(114.0, 32.0), size: 32.0, weight: DashFontWeight.medium, color: withAlpha(soft, alpha), align: DashTextAlign.left, kern: 4.0)
-        canvas.drawText(text: w1, x: xL, y: tdMid(148.0, 32.0), size: 32.0, weight: DashFontWeight.medium, color: withAlpha(soft, alpha), align: DashTextAlign.left, kern: 4.0)
+        canvas.drawText(text: w0, x: xL, y: tdMid(114.0, 32.0), size: 32.0, weight: DashFontWeight.medium, color: withAlpha(accent, alpha), align: DashTextAlign.left, kern: 4.0)
+        canvas.drawText(text: w1, x: xL, y: tdMid(148.0, 32.0), size: 32.0, weight: DashFontWeight.medium, color: withAlpha(accent, alpha), align: DashTextAlign.left, kern: 4.0)
     } else {
-        canvas.drawText(text: gearName, x: xL, y: tdMid(140.0, 54.0), size: 54.0, weight: DashFontWeight.medium, color: withAlpha(soft, alpha), align: DashTextAlign.left, kern: 6.0)
+        canvas.drawText(text: gearName, x: xL, y: tdMid(140.0, 54.0), size: 54.0, weight: DashFontWeight.medium, color: withAlpha(accent, alpha), align: DashTextAlign.left, kern: 6.0)
     }
     canvas.setFontDesign(design: DashFontDesign.mecha)
 
@@ -586,7 +587,7 @@ private func tdRidingCol(
     let cLow = low ? red : soft
     tdRow(canvas, xL, xR, y0, "BATTERY", pct, cLow, cool, vs, alpha)
     tdRow(canvas, xL, xR, y0 + st, "RANGE", tdRangeText(s), soft, cool, vs, alpha)
-    tdRow(canvas, xL, xR, y0 + st * 2.0, "POWER", tdPowerText(kw), isRegen ? grn : soft, cool, vs, alpha)
+    tdRow(canvas, xL, xR, y0 + st * 2.0, "POWER", tdPowerText(kw), isRegen ? grn : accent, cool, vs, alpha)
     tdRow(canvas, xL, xR, y0 + st * 3.0, "VOLT", tdVoltText(ctx), soft, cool, vs, alpha)
     tdRow(canvas, xL, xR, y0 + st * 4.0, "TRIP", "\(fmt1(s.displayedTripDistanceKm)) km", soft, cool, vs, alpha)
 }
@@ -855,7 +856,7 @@ public func drawTideTheme(
     // 骑行态左栏
     let aR = 1.0 - smoothstep(dClamp(musicMix / 0.55, 0.0, 1.0))
     if aR > 0.01 {
-        tdRidingCol(canvas, ctx, s, mode, gearName, gearRaw, kw, isRegen, aR)
+        tdRidingCol(canvas, ctx, s, mode, accent, gearName, gearRaw, kw, isRegen, aR)
     }
 
     // 液面管 + 刻度

@@ -64,12 +64,13 @@ private func maGearName(_ mode: Int) -> String {
 }
 
 private func maGearColor(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(140.0, 158.0, 180.0) }
-    if mode == 0 || mode == 5 { return rgba(79.0, 168.0, 222.0) }
-    if mode == -1 { return rgba(245.0, 140.0, 42.0) }
-    if mode == 2 { return rgba(46.0, 214.0, 148.0) }
+    if mode == -2 { return rgba(148.0, 168.0, 192.0) }
+    if mode == 0 || mode == 5 { return rgba(56.0, 178.0, 255.0) }
+    if mode == -1 { return rgba(255.0, 122.0, 28.0) }
+    if mode == 1 { return rgba(154.0, 166.0, 182.0) }
+    if mode == 2 { return rgba(34.0, 232.0, 188.0) }
     if mode == 4 { return rgba(226.0, 35.0, 26.0) }
-    return rgba(79.0, 168.0, 222.0)
+    return rgba(255.0, 182.0, 48.0)
 }
 
 private func maLockGlyph(_ mode: Int) -> String {
@@ -92,7 +93,7 @@ private func maArc(canvas: DashCanvas, _ cx: Double, _ cy: Double, _ r: Double, 
     canvas.drawArc(cx: cx, cy: cy, radius: r, startDeg: a0 - 90.0, endDeg: a1 - 90.0, color: col, lineWidth: w, cap: cap)
 }
 
-private func maDrawPowerGauge(canvas: DashCanvas, cx: Double, cy: Double, r: Double, kw: Double, isRegen: Bool, alpha: Double, nm: Double, t: Double) {
+private func maDrawPowerGauge(canvas: DashCanvas, cx: Double, cy: Double, r: Double, kw: Double, isRegen: Bool, alpha: Double, nm: Double, t: Double, mode: Int) {
     let red = rgba(226.0, 35.0, 26.0)
     let regen = rgba(46.0, 228.0, 162.0)
     let chrome = rgba(202.0, 208.0, 216.0)
@@ -131,14 +132,14 @@ private func maDrawPowerGauge(canvas: DashCanvas, cx: Double, cy: Double, r: Dou
     canvas.drawLine(
         x1: maPtX(cx, -r * 0.16, ang), y1: maPtY(cy, -r * 0.16, ang),
         x2: maPtX(cx, r * 0.78, ang), y2: maPtY(cy, r * 0.78, ang),
-        color: withAlpha(isRegen ? regen : red, alpha), width: 4.0, cap: DashLineCap.round
+        color: withAlpha(isRegen ? regen : maGearColor(mode), alpha), width: 4.0, cap: DashLineCap.round
     )
     canvas.fillCircle(cx: cx, cy: cy, radius: 9.0, color: withAlpha(chrome, alpha))
     canvas.fillCircle(cx: cx, cy: cy, radius: 4.0, color: rgba(12.0, 13.0, 16.0, alpha))
 
     let kwText = isRegen ? "-\(fmt1(dAbs(kw)))" : fmt1(dMax(0.0, kw))
     canvas.drawText(text: kwText, x: cx, y: cy + r * 0.44, size: 28.0, weight: DashFontWeight.heavy, color: withAlpha(isRegen ? regen : ink, alpha), align: DashTextAlign.center, monoDigits: true)
-    canvas.drawText(text: "kW", x: cx, y: cy + r * 0.68, size: 12.0, weight: DashFontWeight.bold, color: withAlpha(isRegen ? regen : red, alpha), align: DashTextAlign.center, kern: 1.5)
+    canvas.drawText(text: "kW", x: cx, y: cy + r * 0.68, size: 12.0, weight: DashFontWeight.bold, color: withAlpha(isRegen ? regen : maGearColor(mode), alpha), align: DashTextAlign.center, kern: 1.5)
 }
 
 private func maDrawBatteryGauge(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnapshot, cx: Double, cy: Double, r: Double) {
@@ -212,7 +213,7 @@ private func maDrawCenterSpeed(canvas: DashCanvas, s: TelemetrySnapshot, cx: Dou
     canvas.drawLine(
         x1: maPtX(cx, -r * 0.16, ang), y1: maPtY(cy, -r * 0.16, ang),
         x2: maPtX(cx, r * 0.78, ang), y2: maPtY(cy, r * 0.78, ang),
-        color: red, width: 4.8, cap: DashLineCap.round
+        color: maGearColor(mode), width: 4.8, cap: DashLineCap.round
     )
     canvas.fillCircle(cx: cx, cy: cy, radius: 11.0, color: chrome)
     canvas.fillCircle(cx: cx, cy: cy, radius: 4.5, color: rgba(12.0, 13.0, 16.0))
@@ -221,15 +222,16 @@ private func maDrawCenterSpeed(canvas: DashCanvas, s: TelemetrySnapshot, cx: Dou
     let mainText = lock != "" ? lock : "\(roundInt(dClamp(s.speedKmh, 0.0, 999.0)))"
     canvas.drawPill(
         rect: DashRect(x: cx - 72.0, y: cy + 26.0, width: 144.0, height: 80.0),
-        fill: rgba(7.0, 8.0, 11.0, 0.92), stroke: withAlpha(maGearColor(mode), 0.65), radius: 12.0
+        fill: rgba(7.0, 8.0, 11.0, 0.92), stroke: withAlpha(maGearColor(mode), 0.90), radius: 12.0
     )
     canvas.drawText(
         text: mainText, x: cx, y: cy + 66.0, size: 68.0, weight: DashFontWeight.heavy,
-        color: lock != "" ? maGearColor(mode) : ink, align: DashTextAlign.center, monoDigits: true
+        color: lock != "" ? maGearColor(mode) : ink, align: DashTextAlign.center, monoDigits: true,
+        glowColor: withAlpha(maGearColor(mode), 0.50)
     )
     canvas.drawText(
         text: lock != "" ? maGearName(mode) : "KM/H", x: cx, y: cy + 120.0, size: 13.5,
-        weight: DashFontWeight.bold, color: red, align: DashTextAlign.center, kern: 2.4
+        weight: DashFontWeight.bold, color: maGearColor(mode), align: DashTextAlign.center, kern: 2.4
     )
 }
 
@@ -332,9 +334,9 @@ public func drawMartini917Theme(
     canvas.drawText(text: "LE MANS 1971", x: 32.0, y: 60.0, size: 12.5, weight: DashFontWeight.bold, color: rgba(92.0, 102.0, 118.0), align: DashTextAlign.left, kern: 2.6)
 
     // Top-right Gear pill + iconic M roundel
-    let gpCol = mode == 4 ? red : navy
+    let gpCol = maGearColor(mode)
     canvas.drawPill(rect: DashRect(x: 696.0, y: 16.0, width: 230.0, height: 42.0), fill: gpCol, stroke: rgba(0.0, 0.0, 0.0, 0.0), radius: 21.0)
-    canvas.drawText(text: gearName, x: 811.0, y: 40.0, size: strLen(gearName) > 8 ? 17.5 : 21.0, weight: DashFontWeight.heavy, color: rgba(255.0, 255.0, 255.0), align: DashTextAlign.center, kern: 2.0)
+    canvas.drawText(text: gearName, x: 811.0, y: 40.0, size: strLen(gearName) > 8 ? 17.5 : 21.0, weight: DashFontWeight.heavy, color: (mode == -1 || mode == 4) ? rgba(255.0, 255.0, 255.0) : navy, align: DashTextAlign.center, kern: 2.0)
     canvas.fillCircle(cx: 966.0, cy: 38.0, radius: 24.0, color: red)
     canvas.drawArc(cx: 966.0, cy: 38.0, radius: 24.0, startDeg: 0.0, endDeg: 360.0, color: navy, lineWidth: 2.5, cap: DashLineCap.butt)
     canvas.setFontDesign(design: DashFontDesign.serifOS)
@@ -351,7 +353,7 @@ public func drawMartini917Theme(
 
     let aDial = 1.0 - smoothstep(dClamp(musicMix / 0.55, 0.0, 1.0))
     if aDial > 0.02 {
-        maDrawPowerGauge(canvas, cx: 176.0, cy: 222.0, r: 116.0, kw: kw, isRegen: isRegen, alpha: aDial, nm: nm, t: t)
+        maDrawPowerGauge(canvas, cx: 176.0, cy: 222.0, r: 116.0, kw: kw, isRegen: isRegen, alpha: aDial, nm: nm, t: t, mode: mode)
     }
     let aMus = smoothstep(dClamp((musicMix - 0.25) / 0.65, 0.0, 1.0))
     if aMus > 0.02 {

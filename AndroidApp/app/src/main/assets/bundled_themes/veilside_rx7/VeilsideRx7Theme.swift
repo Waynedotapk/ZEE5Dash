@@ -65,10 +65,11 @@ private func rxGearName(_ mode: Int) -> String {
 
 private func rxGearColor(_ mode: Int) -> DashColor {
     if mode == -2 { return rgba(148.0, 168.0, 192.0) }
-    if mode == 0 || mode == 5 { return rgba(56.0, 189.0, 248.0) }
-    if mode == -1 { return rgba(245.0, 158.0, 11.0) }
-    if mode == 2 { return rgba(46.0, 232.0, 168.0) }
-    if mode == 4 { return rgba(255.0, 42.0, 60.0) }
+    if mode == 0 || mode == 5 { return rgba(56.0, 178.0, 255.0) }
+    if mode == -1 { return rgba(255.0, 122.0, 28.0) }
+    if mode == 1 { return rgba(154.0, 166.0, 182.0) }
+    if mode == 2 { return rgba(34.0, 232.0, 188.0) }
+    if mode == 4 { return rgba(255.0, 32.0, 62.0) }
     return rgba(255.0, 90.0, 20.0)
 }
 
@@ -139,7 +140,8 @@ private func rxDrawRotaryPod(
     r: Double,
     kw: Double,
     rotDeg: Double,
-    alpha: Double
+    alpha: Double,
+    gearCol: DashColor
 ) {
     let orCol = rgba(255.0, 90.0, 20.0)
     let or2 = rgba(255.0, 146.0, 43.0)
@@ -148,8 +150,8 @@ private func rxDrawRotaryPod(
     let isRegen = kw < -0.05
     let isZero = dAbs(kw) <= 0.05
     let absKw = dAbs(kw)
-    let activeCol = isRegen ? regCol : (isZero ? rgba(100.0, 116.0, 139.0) : (kw >= 4.2 ? redCol : orCol))
-    let glowCol = isRegen ? rgba(56.0, 189.0, 248.0) : (isZero ? rgba(148.0, 163.0, 184.0) : or2)
+    let activeCol = isRegen ? regCol : (isZero ? rgba(100.0, 116.0, 139.0) : gearCol)
+    let glowCol = isRegen ? rgba(56.0, 189.0, 248.0) : (isZero ? rgba(148.0, 163.0, 184.0) : gearCol)
 
     // Bezel + obsidian well
     canvas.fillCircle(cx: cx, cy: cy, radius: r + 7.0, color: rgba(35.0, 39.0, 52.0, alpha))
@@ -261,6 +263,7 @@ private func rxDrawRotaryPod(
 
 private func rxDrawSpeedDial(canvas: DashCanvas, s: TelemetrySnapshot, cx: Double, cy: Double, r: Double, mode: Int, nm: Double, t: Double) {
     let orCol = rgba(255.0, 90.0, 20.0)
+    let gearCol = rxGearColor(mode)
     let red = rgba(226.0, 35.0, 26.0)
     let ringCol = rgba(42.0, 47.0, 61.0)
     let tickCol = rgba(255.0, 228.0, 196.0)
@@ -302,25 +305,26 @@ private func rxDrawSpeedDial(canvas: DashCanvas, s: TelemetrySnapshot, cx: Doubl
     canvas.drawLine(
         x1: rxPtX(cx, -r * 0.16, ang), y1: rxPtY(cy, -r * 0.16, ang),
         x2: rxPtX(cx, r * 0.77, ang), y2: rxPtY(cy, r * 0.77, ang),
-        color: orCol, width: 5.5, cap: DashLineCap.round
+        color: gearCol, width: 5.5, cap: DashLineCap.round
     )
     canvas.fillCircle(cx: cx, cy: cy, radius: 12.0, color: ringCol)
     canvas.fillCircle(cx: cx, cy: cy, radius: 5.0, color: rgba(16.0, 18.0, 22.0))
 
     let lock = rxLockGlyph(mode)
     let mainText = lock != "" ? lock : "\(roundInt(dClamp(s.speedKmh, 0.0, 999.0)))"
-    canvas.drawPill(rect: DashRect(x: cx - 77.0, y: cy + 24.0, width: 154.0, height: 80.0), fill: rgba(7.0, 9.0, 13.0, 0.94), stroke: withAlpha(orCol, 0.80), radius: 14.0)
+    canvas.drawPill(rect: DashRect(x: cx - 77.0, y: cy + 24.0, width: 154.0, height: 80.0), fill: rgba(7.0, 9.0, 13.0, 0.94), stroke: withAlpha(gearCol, 0.90), radius: 14.0)
     canvas.drawText(
         text: mainText, x: cx, y: cy + 65.0, size: 75.0, weight: DashFontWeight.heavy,
-        color: lock != "" ? rxGearColor(mode) : rgba(255.0, 255.0, 255.0), align: DashTextAlign.center, monoDigits: true
+        color: lock != "" ? gearCol : rgba(255.0, 255.0, 255.0), align: DashTextAlign.center, monoDigits: true,
+        glowColor: withAlpha(gearCol, 0.45)
     )
     canvas.drawText(
         text: lock != "" ? rxGearName(mode) : "KM/H", x: cx, y: cy + 124.0, size: 15.5,
-        weight: DashFontWeight.heavy, color: orCol, align: DashTextAlign.center, kern: 2.6
+        weight: DashFontWeight.heavy, color: gearCol, align: DashTextAlign.center, kern: 2.6
     )
 }
 
-private func rxDrawMusicCard(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnapshot, alpha: Double) {
+private func rxDrawMusicCard(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnapshot, alpha: Double, gearCol: DashColor) {
     let x0 = 26.0
     let y0 = 94.0
     let w = 314.0
@@ -330,7 +334,7 @@ private func rxDrawMusicCard(canvas: DashCanvas, ctx: DashThemeContext, s: Telem
     let white = rgba(252.0, 252.0, 255.0, alpha)
     let sub = rgba(168.0, 180.0, 198.0, alpha)
 
-    canvas.drawPill(rect: DashRect(x: x0, y: y0, width: w, height: h), fill: rgba(17.0, 19.0, 26.0, 0.96 * alpha), stroke: orCol, radius: 16.0)
+    canvas.drawPill(rect: DashRect(x: x0, y: y0, width: w, height: h), fill: rgba(17.0, 19.0, 26.0, 0.96 * alpha), stroke: withAlpha(gearCol, alpha), radius: 16.0)
     let asz = 78.0
     if s.mediaHasArt {
         canvas.drawImage(name: "__media_album_art", cx: x0 + 16.0 + asz * 0.5, cy: y0 + 16.0 + asz * 0.5, width: asz, height: asz, alpha: alpha)
@@ -359,7 +363,7 @@ private func rxDrawMusicCard(canvas: DashCanvas, ctx: DashThemeContext, s: Telem
     let l0 = strWrapLine(lyric, 11, 0)
     let l1 = strWrapLine(lyric, 11, 1)
     if strLen(l0) > 0 {
-        canvas.drawText(text: l0, x: x0 + 16.0, y: y0 + 206.0, size: 26.0, weight: DashFontWeight.heavy, color: withAlpha(white, alpha * (0.3 + 0.7 * lFade)), align: DashTextAlign.left, glowColor: withAlpha(orCol, 0.36 * alpha))
+        canvas.drawText(text: l0, x: x0 + 16.0, y: y0 + 206.0, size: 26.0, weight: DashFontWeight.heavy, color: withAlpha(white, alpha * (0.3 + 0.7 * lFade)), align: DashTextAlign.left, glowColor: withAlpha(gearCol, 0.36 * alpha))
     }
     if strLen(l1) > 0 {
         canvas.drawText(text: l1, x: x0 + 16.0, y: y0 + 250.0, size: 26.0, weight: DashFontWeight.heavy, color: withAlpha(white, 0.94 * alpha), align: DashTextAlign.left)
@@ -392,6 +396,7 @@ public func drawVeilsideRx7Theme(
     let sy = work.height / 480.0
     let mode = rxModeFromGear(ctx.effectiveGear)
     let gearName = rxGearName(mode)
+    let gearCol = rxGearColor(mode)
     let musicMix = smoothstep(dClamp(ctx.fx.mediaMix, 0.0, 1.0))
     let hasPower = ctx.signals.hasPower
     let rawW = s.vehiclePowerWatts ?? ctx.fx.lastValidPowerWatts
@@ -442,8 +447,8 @@ public func drawVeilsideRx7Theme(
     canvas.drawText(text: snapshotClockText(s), x: 128.0, y: 60.0, size: 22.0, weight: DashFontWeight.heavy, color: rgba(248.0, 250.0, 252.0), align: DashTextAlign.left, monoDigits: true)
     canvas.drawText(text: "TRIP \(fmt1(s.displayedTripDistanceKm)) km", x: 212.0, y: 60.0, size: 16.0, weight: DashFontWeight.bold, color: rgba(156.0, 163.0, 175.0), align: DashTextAlign.left, monoDigits: true)
 
-    canvas.drawPill(rect: DashRect(x: 412.0, y: 40.0, width: 216.0, height: 42.0), fill: mode == 4 ? rgba(255.0, 34.0, 56.0) : rgba(24.0, 28.0, 38.0), stroke: orCol, radius: 21.0)
-    canvas.drawText(text: gearName, x: 520.0, y: 62.0, size: strLen(gearName) > 8 ? 18.0 : 22.0, weight: DashFontWeight.heavy, color: rgba(255.0, 255.0, 255.0), align: DashTextAlign.center, kern: 2.0)
+    canvas.drawPill(rect: DashRect(x: 412.0, y: 40.0, width: 216.0, height: 42.0), fill: gearCol, stroke: withAlpha(gearCol, 0.9), radius: 21.0)
+    canvas.drawText(text: gearName, x: 520.0, y: 62.0, size: strLen(gearName) > 8 ? 18.0 : 22.0, weight: DashFontWeight.heavy, color: (mode == -2 || mode == 0 || mode == 1 || mode == 2 || mode == 5) ? rgba(10.0, 14.0, 22.0) : rgba(255.0, 255.0, 255.0), align: DashTextAlign.center, kern: 2.0)
 
     var voltStr = "-- V"
     if let v = ctx.battery.voltageVolts { voltStr = "\(fmt1(v)) V" }
@@ -452,11 +457,11 @@ public func drawVeilsideRx7Theme(
     // Left Pod: High-RPM Bi-Directional Wankel Rotary Dial <-> Music Card
     let aDial = 1.0 - smoothstep(dClamp(musicMix / 0.55, 0.0, 1.0))
     if aDial > 0.02 {
-        rxDrawRotaryPod(canvas, cx: 186.0, cy: 264.0, r: 148.0, kw: displayKw, rotDeg: rotDeg, alpha: aDial)
+        rxDrawRotaryPod(canvas, cx: 186.0, cy: 264.0, r: 148.0, kw: displayKw, rotDeg: rotDeg, alpha: aDial, gearCol: gearCol)
     }
     let aMus = smoothstep(dClamp((musicMix - 0.25) / 0.65, 0.0, 1.0))
     if aMus > 0.02 {
-        rxDrawMusicCard(canvas, ctx, s, alpha: aMus)
+        rxDrawMusicCard(canvas, ctx, s, alpha: aMus, gearCol: gearCol)
     }
 
     // Center Pod: Massive Hero Speedometer
@@ -472,7 +477,7 @@ public func drawVeilsideRx7Theme(
     let batArcCol = low ? rgba(255.0, 42.0, 60.0) : amb
 
     canvas.fillCircle(cx: bx, cy: by, radius: br + 7.0, color: rgba(35.0, 39.0, 52.0))
-    canvas.drawArc(cx: bx, cy: by, radius: br + 7.0, startDeg: 0.0, endDeg: 360.0, color: orCol, lineWidth: 2.5, cap: DashLineCap.butt)
+    canvas.drawArc(cx: bx, cy: by, radius: br + 7.0, startDeg: 0.0, endDeg: 360.0, color: gearCol, lineWidth: 2.5, cap: DashLineCap.butt)
     canvas.fillCircle(cx: bx, cy: by, radius: br, color: rgba(7.0, 8.0, 12.0))
     rxArc(canvas, bx, by, br - 12.0, -135.0, 135.0, rgba(255.0, 255.0, 255.0, 0.11), 11.0, DashLineCap.round)
     if pctD > 0.5 {

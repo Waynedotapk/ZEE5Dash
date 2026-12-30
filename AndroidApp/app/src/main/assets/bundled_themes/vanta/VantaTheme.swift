@@ -997,12 +997,12 @@ private func vaDial(
     if isLock {
         canvas.drawGradientText(text: glyph, x: 0.0, y: 4.0, size: 124.0, colors: [rgba(240.0, 248.0, 255.0, 1.0), withAlpha(mixColor(accent, white, 0.45), 1.0), withAlpha(accent, 1.0)], glowColor: withAlpha(accent, 0.42), skew: 0.0, align: DashTextAlign.center, kern: 0.0, horizontal: false)
     } else {
-        canvas.drawGradientText(text: glyph, x: 0.0, y: 4.0, size: 124.0, colors: [rgba(255.0, 255.0, 255.0, 1.0), rgba(232.0, 238.0, 248.0, 1.0), rgba(169.0, 185.0, 207.0, 1.0)], glowColor: withAlpha(accent, 0.38), skew: (mode == 4 ? 0.12 : 0.0), align: DashTextAlign.center, kern: 0.0, horizontal: false)
+        canvas.drawGradientText(text: glyph, x: 0.0, y: 4.0, size: 124.0, colors: [rgba(240.0, 248.0, 255.0, 1.0), withAlpha(mixColor(accent, white, 0.45), 1.0), withAlpha(accent, 1.0)], glowColor: withAlpha(accent, 0.42), skew: (mode == 4 ? 0.12 : 0.0), align: DashTextAlign.center, kern: 0.0, horizontal: false)
     }
     if isLock {
         canvas.drawText(text: vaLockSub(mode), x: 0.0, y: 70.0, size: 13.5, weight: DashFontWeight.bold, color: withAlpha(accent, 0.96), align: DashTextAlign.center, kern: 4.4)
     } else {
-        canvas.drawText(text: "KM/H", x: 0.0, y: 70.0, size: 13.5, weight: DashFontWeight.bold, color: rgba(178.0, 194.0, 216.0, 0.86), align: DashTextAlign.center, kern: 4.4)
+        canvas.drawText(text: "KM/H", x: 0.0, y: 70.0, size: 13.5, weight: DashFontWeight.bold, color: withAlpha(accent, 0.85), align: DashTextAlign.center, kern: 4.4)
     }
     canvas.drawText(text: "VANTA", x: 0.0, y: 91.0, size: 8.0, weight: DashFontWeight.bold, color: rgba(150.0, 166.0, 192.0, 0.52), align: DashTextAlign.center, kern: 4.2)
 

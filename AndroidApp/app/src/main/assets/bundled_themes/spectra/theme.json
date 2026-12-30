@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "spectra",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "minAppVersion": "1.6.8",
   "name": "Sound Spectra Ring",
   "shortTag": "SPECTRA",

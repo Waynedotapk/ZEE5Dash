@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "ronin",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "minAppVersion": "1.6.8",
   "name": "Ronin Blade Dial",
   "shortTag": "RONIN",

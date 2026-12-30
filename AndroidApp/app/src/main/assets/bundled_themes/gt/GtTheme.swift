@@ -340,25 +340,25 @@ private func gtBiBarSkew(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Doub
 // ===========================================================================
 
 private func gtC1(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(150, 160, 180) }
-    if (mode == 0 || mode == 5) { return rgba(201, 163, 92) }
-    if mode == -1 { return rgba(224, 128, 64) }
-    if mode == 1 { return rgba(190, 184, 168) }
-    if mode == 2 { return rgba(96, 190, 150) }
-    if mode == 3 { return rgba(191, 59, 44) }
-    if mode == 4 { return rgba(255, 80, 60) }
-    return rgba(191, 59, 44)
+    if mode == -2 { return rgba(148, 168, 192) }
+    if (mode == 0 || mode == 5) { return rgba(56, 178, 255) }
+    if mode == -1 { return rgba(255, 122, 28) }
+    if mode == 1 { return rgba(154, 166, 182) }
+    if mode == 2 { return rgba(34, 200, 160) }
+    if mode == 3 { return rgba(170, 54, 42) }
+    if mode == 4 { return rgba(255, 32, 62) }
+    return rgba(170, 54, 42)
 }
 
 private func gtC2(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(110, 120, 140) }
-    if (mode == 0 || mode == 5) { return rgba(120, 150, 180) }
-    if mode == -1 { return rgba(201, 163, 92) }
-    if mode == 1 { return rgba(140, 140, 136) }
-    if mode == 2 { return rgba(201, 163, 92) }
-    if mode == 3 { return rgba(201, 163, 92) }
-    if mode == 4 { return rgba(230, 200, 140) }
-    return rgba(201, 163, 92)
+    if mode == -2 { return rgba(120, 130, 145) }
+    if (mode == 0 || mode == 5) { return rgba(150, 215, 255) }
+    if mode == -1 { return rgba(255, 175, 95) }
+    if mode == 1 { return rgba(185, 192, 202) }
+    if mode == 2 { return rgba(125, 220, 185) }
+    if mode == 3 { return rgba(210, 120, 100) }
+    if mode == 4 { return rgba(255, 120, 135) }
+    return rgba(210, 120, 100)
 }
 
 // 主字：正向档显示速度数字，锁止档显示 P / H / N / R
@@ -763,11 +763,11 @@ private func gtDial(canvas: DashCanvas, s: TelemetrySnapshot, mode: Int, ds: Dou
             let cellX = cx - 78.0 * ds + toDouble(ci) * 25.5 * ds
             canvas.drawPill(rect: DashRect(x: cellX, y: cy + 88.0 * ds, width: 23.0 * ds, height: 34.0 * ds), fill: rgba(15.0, 14.0, 12.0, alpha), stroke: rgba(141.0, 134.0, 117.0, alpha), radius: 2.0 * ds)
             let dgt = ci == 0 ? s0 : (ci == 1 ? s1 : (ci == 2 ? s2 : s3))
-            canvas.drawText(text: dgt, x: cellX + 11.5 * ds, y: cy + 105.0 * ds, size: 26.0 * ds, weight: DashFontWeight.bold, color: rgba(242.0, 234.0, 217.0, alpha), align: DashTextAlign.center)
+            canvas.drawText(text: dgt, x: cellX + 11.5 * ds, y: cy + 105.0 * ds, size: 26.0 * ds, weight: DashFontWeight.bold, color: withAlpha(gtC1(mode), alpha), align: DashTextAlign.center)
             ci = ci + 1
         }
     }
-    canvas.drawText(text: "KM/H", x: cx + 78.0 * ds, y: cy + 98.0 * ds, size: 9.5 * ds, weight: DashFontWeight.bold, color: ink, align: DashTextAlign.right, kern: 2.2)
+    canvas.drawText(text: "KM/H", x: cx + 78.0 * ds, y: cy + 98.0 * ds, size: 9.5 * ds, weight: DashFontWeight.bold, color: withAlpha(gtC1(mode), alpha), align: DashTextAlign.right, kern: 2.2)
     canvas.drawText(text: "SPEED", x: cx + 78.0 * ds, y: cy + 114.0 * ds, size: 8.5 * ds, weight: DashFontWeight.medium, color: rgba(122.0, 108.0, 82.0, alpha), align: DashTextAlign.right, kern: 1.6)
 
     // 指针
@@ -775,7 +775,7 @@ private func gtDial(canvas: DashCanvas, s: TelemetrySnapshot, mode: Int, ds: Dou
     let ang = -135.0 + frac * 270.0 + nm * 1.8 * dSin(t * 47.0)
     let tipR = 180.0 * ds
     let tailR = -30.0 * ds
-        canvas.drawLine(x1: gtX(cx, tailR, ang), y1: gtY(cy, tailR, ang), x2: gtX(cx, tipR, ang), y2: gtY(cy, tipR, ang), color: withAlpha(rgba(191.0, 59.0, 44.0), alpha), width: 3.6 * ds, cap: DashLineCap.round)
+        canvas.drawLine(x1: gtX(cx, tailR, ang), y1: gtY(cy, tailR, ang), x2: gtX(cx, tipR, ang), y2: gtY(cy, tipR, ang), color: withAlpha(gtC1(mode), alpha), width: 3.6 * ds, cap: DashLineCap.round)
     // 中心帽
         canvas.fillCircle(cx: cx, cy: cy, radius: 12.5 * ds, color: rgba(150.0, 154.0, 159.0, alpha))
     canvas.fillCircle(cx: cx - 2.2 * ds, cy: cy - 2.6 * ds, radius: 7.0 * ds, color: rgba(238.0, 241.0, 243.0, 0.72 * alpha))

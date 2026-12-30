@@ -341,25 +341,25 @@ private func nrBiBarSkew(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Doub
 // ===========================================================================
 
 private func nrC1(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(140, 136, 128) }
-    if (mode == 0 || mode == 5) { return rgba(232, 223, 205) }
-    if mode == -1 { return rgba(230, 120, 60) }
-    if mode == 1 { return rgba(200, 192, 176) }
-    if mode == 2 { return rgba(96, 200, 150) }
-    if mode == 3 { return rgba(224, 40, 47) }
-    if mode == 4 { return rgba(255, 66, 44) }
-    return rgba(224, 40, 47)
+    if mode == -2 { return rgba(148, 168, 192) }
+    if (mode == 0 || mode == 5) { return rgba(56, 178, 255) }
+    if mode == -1 { return rgba(255, 122, 28) }
+    if mode == 1 { return rgba(154, 166, 182) }
+    if mode == 2 { return rgba(34, 232, 188) }
+    if mode == 3 { return rgba(255, 182, 48) }
+    if mode == 4 { return rgba(255, 32, 62) }
+    return rgba(255, 182, 48)
 }
 
 private func nrC2(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(100, 96, 90) }
-    if (mode == 0 || mode == 5) { return rgba(200, 190, 170) }
-    if mode == -1 { return rgba(200, 190, 170) }
-    if mode == 1 { return rgba(150, 144, 132) }
-    if mode == 2 { return rgba(200, 190, 170) }
-    if mode == 3 { return rgba(200, 190, 170) }
-    if mode == 4 { return rgba(255, 200, 120) }
-    return rgba(200, 190, 170)
+    if mode == -2 { return rgba(120, 130, 145) }
+    if (mode == 0 || mode == 5) { return rgba(150, 215, 255) }
+    if mode == -1 { return rgba(255, 175, 95) }
+    if mode == 1 { return rgba(185, 192, 202) }
+    if mode == 2 { return rgba(125, 240, 205) }
+    if mode == 3 { return rgba(255, 215, 130) }
+    if mode == 4 { return rgba(255, 120, 135) }
+    return rgba(255, 215, 130)
 }
 
 // 主字：正向档显示速度数字，锁止档显示 P / H / N / R
@@ -688,14 +688,14 @@ private func nrNumeral(canvas: DashCanvas, s: TelemetrySnapshot, mode: Int, acce
     // 硬投影
     canvas.drawText(text: big, x: xR + 6.0 + dx, y: yC + 6.0, size: size, weight: DashFontWeight.heavy, color: rgba(0.0, 0.0, 0.0, 0.72), align: DashTextAlign.right, kern: -3.0)
     // 象牙白主字
-    canvas.drawText(text: big, x: xR + dx, y: yC, size: size, weight: DashFontWeight.heavy, color: ivory, align: DashTextAlign.right, kern: -3.0, glowColor: withAlpha(mixColor(accent, rgba(255.0, 200.0, 160.0), 0.5), 0.10 + 0.30 * nm))
+    canvas.drawText(text: big, x: xR + dx, y: yC, size: size, weight: DashFontWeight.heavy, color: accent, align: DashTextAlign.right, kern: -3.0, glowColor: withAlpha(accent, 0.35 + 0.30 * nm))
     // 血红横条
     let bw = 216.0 * dLerp(1.0, 0.9, musicMix)
     canvas.fillRect(rect: DashRect(x: xR - 4.0 - bw, y: 330.0, width: bw, height: 7.0), color: withAlpha(accent, 0.98))
     if mode >= 1 && mode <= 4 {
-        canvas.drawText(text: "KM/H", x: 978.0, y: 362.0, size: 21.0, weight: DashFontWeight.bold, color: rgba(216.0, 207.0, 189.0, 0.96), align: DashTextAlign.right, kern: 12.0)
+        canvas.drawText(text: "KM/H", x: 978.0, y: 362.0, size: 21.0, weight: DashFontWeight.bold, color: withAlpha(accent, 0.96), align: DashTextAlign.right, kern: 12.0)
     } else {
-        canvas.drawText(text: nrBigCaption(mode), x: 978.0, y: 362.0, size: 17.0, weight: DashFontWeight.bold, color: rgba(216.0, 207.0, 189.0, 0.96), align: DashTextAlign.right, kern: 3.4)
+        canvas.drawText(text: nrBigCaption(mode), x: 978.0, y: 362.0, size: 17.0, weight: DashFontWeight.bold, color: withAlpha(accent, 0.96), align: DashTextAlign.right, kern: 3.4)
     }
 }
 
@@ -708,7 +708,7 @@ private func nrLeft(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnaps
     canvas.drawText(text: "NOIR · \(nCode(mode, gearRaw))", x: xL, y: 54.0, size: 12.0, weight: DashFontWeight.semibold, color: sub, align: DashTextAlign.left, kern: 4.6)
 
     let gs = gearName == "ZEEHO SPORT" ? 44.0 : 64.0
-    canvas.drawText(text: gearName, x: xL - 4.0, y: 122.0, size: gs * u, weight: DashFontWeight.heavy, color: ivory, align: DashTextAlign.left, kern: 8.0)
+    canvas.drawText(text: gearName, x: xL - 4.0, y: 122.0, size: gs * u, weight: DashFontWeight.heavy, color: withAlpha(accent, alpha), align: DashTextAlign.left, kern: 8.0)
     canvas.fillRect(rect: DashRect(x: xL, y: 164.0, width: 92.0, height: 6.0), color: withAlpha(accent, alpha))
     // 斜体衬线标语
     canvas.setFontDesign(design: DashFontDesign.serifOS)
@@ -727,7 +727,7 @@ private func nrLeft(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnaps
             nrLineRow(canvas, xL + 16.0, 440.0, y, "RANGE", nrRangeText(s), sub, ivory, alpha)
         }
         if i == 2 {
-            nrLineRow(canvas, xL + 16.0, 440.0, y, "POWER", nrPowerText(kw), sub, isRegen ? accent : ivory, alpha)
+            nrLineRow(canvas, xL + 16.0, 440.0, y, "POWER", nrPowerText(kw), sub, isRegen ? rgba(70.0, 230.0, 170.0, alpha) : withAlpha(accent, alpha), alpha)
         }
         if i == 3 {
             nrLineRow(canvas, xL + 16.0, 440.0, y, "VOLT", ctx.battery.voltageText ?? "--", sub, ivory, alpha)

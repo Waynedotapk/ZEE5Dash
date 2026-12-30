@@ -341,25 +341,25 @@ private func feBiBarSkew(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Doub
 // ===========================================================================
 
 private func feC1(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(150, 166, 198) }
-    if (mode == 0 || mode == 5) { return rgba(77, 224, 255) }
-    if mode == -1 { return rgba(255, 160, 90) }
-    if mode == 1 { return rgba(190, 200, 220) }
-    if mode == 2 { return rgba(110, 236, 196) }
+    if mode == -2 { return rgba(148, 168, 192) }
+    if (mode == 0 || mode == 5) { return rgba(56, 178, 255) }
+    if mode == -1 { return rgba(255, 122, 28) }
+    if mode == 1 { return rgba(154, 166, 182) }
+    if mode == 2 { return rgba(34, 232, 188) }
     if mode == 3 { return rgba(176, 107, 255) }
-    if mode == 4 { return rgba(255, 86, 120) }
+    if mode == 4 { return rgba(255, 32, 62) }
     return rgba(176, 107, 255)
 }
 
 private func feC2(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(104, 116, 144) }
-    if (mode == 0 || mode == 5) { return rgba(255, 226, 122) }
-    if mode == -1 { return rgba(176, 107, 255) }
-    if mode == 1 { return rgba(120, 136, 168) }
-    if mode == 2 { return rgba(77, 224, 255) }
-    if mode == 3 { return rgba(77, 224, 255) }
-    if mode == 4 { return rgba(255, 226, 122) }
-    return rgba(77, 224, 255)
+    if mode == -2 { return rgba(120, 130, 145) }
+    if (mode == 0 || mode == 5) { return rgba(150, 215, 255) }
+    if mode == -1 { return rgba(255, 175, 95) }
+    if mode == 1 { return rgba(195, 202, 212) }
+    if mode == 2 { return rgba(125, 240, 205) }
+    if mode == 3 { return rgba(205, 165, 255) }
+    if mode == 4 { return rgba(255, 120, 135) }
+    return rgba(205, 165, 255)
 }
 
 // 主字：正向档显示速度数字，锁止档显示 P / H / N / R

@@ -257,10 +257,10 @@ private func drawZlMusicHeader(
         size: speedPt,
         colors: [
             rgba(255.0, 255.0, 255.0, alpha),
-            rgba(220.0, 228.0, 238.0, alpha),
-            rgba(140.0, 150.0, 164.0, alpha)
+            withAlpha(mixColor(modeAccent, rgba(255.0, 255.0, 255.0), 0.45), alpha),
+            withAlpha(modeAccent, alpha)
         ],
-        glowColor: rgba(0.0, 0.0, 0.0, 0.0),
+        glowColor: withAlpha(modeAccent, 0.45 * alpha),
         skew: isSport ? 0.14 : 0.0,
         align: DashTextAlign.left,
         kern: 0.0,
@@ -761,10 +761,10 @@ private func drawZlIdleCluster(
         size: speedPt,
         colors: [
             rgba(255.0, 255.0, 255.0, alpha),
-            rgba(220.0, 228.0, 238.0, alpha),
-            rgba(138.0, 148.0, 160.0, alpha)
+            withAlpha(mixColor(modeAccent, rgba(255.0, 255.0, 255.0), 0.45), alpha),
+            withAlpha(modeAccent, alpha)
         ],
-        glowColor: rgba(0.0, 0.0, 0.0, 0.0),
+        glowColor: withAlpha(modeAccent, 0.45 * alpha),
         skew: isSport ? 0.14 : 0.0,
         align: DashTextAlign.center,
         kern: 0.0,

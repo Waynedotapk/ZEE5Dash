@@ -963,12 +963,12 @@ private func axDial(
     if isLock {
         canvas.drawGradientText(text: glyph, x: 0.0, y: 4.0, size: 134.0, colors: [rgba(240.0, 248.0, 255.0, 1.0), withAlpha(mixColor(accent, white, 0.50), 1.0), withAlpha(accent, 1.0)], glowColor: withAlpha(accent, 0.34), skew: 0.0, align: DashTextAlign.center, kern: 0.0, horizontal: false)
     } else {
-        canvas.drawGradientText(text: glyph, x: 0.0, y: 4.0, size: 134.0, colors: [rgba(255.0, 255.0, 255.0, 1.0), rgba(230.0, 236.0, 246.0, 1.0), rgba(170.0, 186.0, 210.0, 1.0)], glowColor: withAlpha(accent, 0.30), skew: 0.0, align: DashTextAlign.center, kern: 0.0, horizontal: false)
+        canvas.drawGradientText(text: glyph, x: 0.0, y: 4.0, size: 134.0, colors: [rgba(240.0, 248.0, 255.0, 1.0), withAlpha(mixColor(accent, white, 0.50), 1.0), withAlpha(accent, 1.0)], glowColor: withAlpha(accent, 0.34), skew: 0.0, align: DashTextAlign.center, kern: 0.0, horizontal: false)
     }
     if isLock {
         canvas.drawText(text: axLockSub(mode), x: 0.0, y: 70.0, size: 10.5, weight: DashFontWeight.medium, color: withAlpha(accent, 0.96), align: DashTextAlign.center, kern: 5.5)
     } else {
-        canvas.drawText(text: "KM/H", x: 0.0, y: 70.0, size: 10.5, weight: DashFontWeight.medium, color: rgba(190.0, 204.0, 224.0, 0.66), align: DashTextAlign.center, kern: 5.5)
+        canvas.drawText(text: "KM/H", x: 0.0, y: 70.0, size: 10.5, weight: DashFontWeight.medium, color: withAlpha(accent, 0.85), align: DashTextAlign.center, kern: 5.5)
     }
     canvas.drawText(text: "AXIOM", x: 0.0, y: 90.0, size: 7.5, weight: DashFontWeight.semibold, color: rgba(170.0, 186.0, 210.0, 0.36), align: DashTextAlign.center, kern: 5.0)
 
