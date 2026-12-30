@@ -1,14 +1,13 @@
 {
   "schemaVersion": 1,
   "id": "outrun",
-  "version": "1.0.2",
+  "version": "2.0.0",
   "minAppVersion": "1.6.8",
-  "name": "Sunset Outrun Grid",
-  "shortTag": "OUTRUN",
-  "subtitle": "合成波霓虹网格 · 条纹夕阳 · 巨型铬字右锚 · 霓虹百叶过场 · 耀斑氮气",
-  "description": "极核 AE5i (1024×480) 1980s 合成波复古仪表：地平线上的条纹夕阳（48 分带渐变 + 4 道经典切口）、青色霓虹山脊、洋红透视网格地面（横线随车速与氮气加速滚动、纵线消失点随倾角左右轻摆）。巨型铬金渐变大字速度数字始终右对齐锚定，骑行态 330px，背后衬 7 档主色辉光（ASSIST 银 / ECO 薄荷 / STREET 洋红 / ZEEHO SPORT 炽红 / H 坡道青 / N 空档青 / P 驻车冰紫 / R 倒车橙）。骑行态左栏为斜体档位大字 + 4 格斜切档位条 + 霓虹数据卡（BATTERY / RANGE / POWER / VOLT / TRIP）。放歌时巨型字缩至 90%（297px）仍居右，左紧凑条保留电量% / 续航 km / 功率 / 电压 / 行程 / 信号律动 / 时钟，中栏为封面 + 霓虹大字歌词舞台与进度条。切入 SPORT 触发 1.20s 幻彩百叶过场（洋红/青色百叶交错合拢 → 夕阳下的 ZEEHO SPORT 铬字重影收敛 → 百叶退场）。氮气为夕阳耀斑 + 视平线爆亮 + 18 条霓虹速度线 + 铬字青/品红色散 + 上下霓虹边线 + 四角括号 + 档位色脉冲（零灯柱）。",
-  "author": "MUSE",
-  "authorUrl": "https://github.com/zyfzsi/NinebotDash",
+  "name": "Gemini Neon",
+  "shortTag": "NEON",
+  "subtitle": "24h 朝阳/落日/霓虹月 · 0–72km/h 车速霓虹变色 · 护眼低频高速网格 · 通透玻璃歌词大屏",
+  "description": "Salute for Gemini Neon —— 为极核 AE5i（1024×480）深度重铸的霓虹合成波通勤座舱。背景天象跟随实时时间与季节日照自动演进（清晨朝阳 → 午后晴空 → 经典条纹落日 → 深夜霓虹弯月与流星）；透视霓虹高速网格采用真实车速积分（0 km/h 驻车静止、随车速低频丝滑推进并带近景柔暗防晃眼）；右锚巨型速度数字与右上 SALUTE FOR GEMINI NEON 铭牌按 0–72 km/h 实车曲线同步霓虹升温（冰青 → 紫粉 → 橙金 → 炽红白芯色散）；全系 7 档视觉色彩联动，音乐态采用高通透玻璃宽幅大字歌词舞台 + 底部全宽五格超大遥测坞，保留 1.2s SPORT 霓虹百叶过场与夕阳耀斑氮气。",
+  "author": "Waynedotapk & Gemini Neon",
   "license": "GPL-3.0-only",
   "appearance": "dark",
   "brands": [
@@ -27,7 +26,6 @@
   "entryFile": "OutrunTheme.swift",
   "entry": "drawOutrunTheme",
   "nitroEntry": "drawOutrunNitro",
-  "preview": "preview.jpg",
   "assets": [],
   "capabilities": {
     "reactive": true,

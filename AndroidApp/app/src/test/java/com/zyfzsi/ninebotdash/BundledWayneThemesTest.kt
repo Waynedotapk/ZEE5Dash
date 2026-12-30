@@ -165,8 +165,9 @@ class BundledWayneThemesTest {
                 )
             }
 
-            // Smoke test all 8 new motorsport/livery themes in Music, Sport, Regen, and Nitro modes
+            // Smoke test all 8 new motorsport/livery themes + upgraded Gemini Neon (outrun) in Music, Sport, Regen, and Nitro modes
             val newSlugs = listOf(
+                "outrun",
                 "gulf_gt40", "martini_917", "jps_lotus72", "alitalia_stratos",
                 "marlboro_mp4", "veilside_rx7", "bayside_r34", "rally_555"
             )
@@ -273,5 +274,18 @@ class BundledWayneThemesTest {
         )
         assertEquals("wheelPhase must stay stationary in Hill Hold", wHold, state.wheelPhase, 1e-6)
         assertEquals("rotorPhase must stay stationary in Hill Hold", rHold, state.rotorPhase, 1e-6)
+
+        // Verify Gemini Neon grid phase: stationary at 0 km/h, smooth low-frequency advance at 72 km/h
+        state.neonGridPhase = 0.25
+        state.lastStamp -= 0.05
+        beginReactiveThemeFrame("veilside_rx7", canvas, state, powerFx, s0.copy(speedKmh = 0.0))
+        assertEquals("neonGridPhase must stay stationary at 0 km/h", 0.25, state.neonGridPhase, 1e-6)
+
+        state.lastStamp -= 0.10
+        beginReactiveThemeFrame("veilside_rx7", canvas, state, powerFx, s0.copy(speedKmh = 72.0))
+        assertTrue(
+            "neonGridPhase should smoothly advance (~0.03 per 0.1s) at 72 km/h: ${state.neonGridPhase}",
+            state.neonGridPhase > 0.27 && state.neonGridPhase < 0.30
+        )
     }
 }

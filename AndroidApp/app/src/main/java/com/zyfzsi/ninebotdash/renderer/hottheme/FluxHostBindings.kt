@@ -737,7 +737,7 @@ object FluxHostBindings {
             "gearShiftElapsedSec" -> obj.gearShiftElapsedSec; "gearShiftProgress" -> obj.gearShiftProgress; "gearShiftPulse" -> obj.gearShiftPulse
             "speedFrac" -> obj.speedFrac; "loadOutFrac" -> obj.loadOutFrac; "loadRegenFrac" -> obj.loadRegenFrac; "loadHoldFrac" -> obj.loadHoldFrac
             "scaleKW" -> obj.scaleKW; "redlineGlow" -> obj.redlineGlow; "batFrac" -> obj.batFrac; "deltaSpeedFrac" -> obj.deltaSpeedFrac
-            "headingSmooth" -> obj.headingSmooth; "gPeak" -> obj.gPeak; "gPeakStamp" -> obj.gPeakStamp; "ambientPhase" -> obj.ambientPhase; "wheelPhase" -> obj.wheelPhase; "rotorPhase" -> obj.rotorPhase
+            "headingSmooth" -> obj.headingSmooth; "gPeak" -> obj.gPeak; "gPeakStamp" -> obj.gPeakStamp; "ambientPhase" -> obj.ambientPhase; "wheelPhase" -> obj.wheelPhase; "rotorPhase" -> obj.rotorPhase; "neonGridPhase" -> obj.neonGridPhase; "seasonSunShiftHours" -> obj.seasonSunShiftHours
             "warpPhase" -> obj.warpPhase; "starPhase" -> obj.starPhase; "railPulsePhase" -> obj.railPulsePhase
             "lastHeading" -> obj.lastHeading; "rollOffset" -> obj.rollOffset; "warpSurge" -> obj.warpSurge
             "lastValidPowerWatts" -> obj.lastValidPowerWatts
@@ -861,6 +861,8 @@ object FluxHostBindings {
             "ambientPhase" -> FluxValue.DoubleVal(obj.ambientPhase)
             "wheelPhase" -> FluxValue.DoubleVal(obj.wheelPhase)
             "rotorPhase" -> FluxValue.DoubleVal(obj.rotorPhase)
+            "neonGridPhase" -> FluxValue.DoubleVal(obj.neonGridPhase)
+            "seasonSunShiftHours" -> FluxValue.DoubleVal(obj.seasonSunShiftHours)
             "warpPhase" -> FluxValue.DoubleVal(obj.warpPhase)
             "starPhase" -> FluxValue.DoubleVal(obj.starPhase)
             "railPulsePhase" -> FluxValue.DoubleVal(obj.railPulsePhase)
@@ -1191,6 +1193,8 @@ object FluxHostBindings {
                 "ambientPhase" -> { obj.ambientPhase = value.asDouble(line); return }
                 "wheelPhase" -> { obj.wheelPhase = value.asDouble(line); return }
                 "rotorPhase" -> { obj.rotorPhase = value.asDouble(line); return }
+                "neonGridPhase" -> { obj.neonGridPhase = value.asDouble(line); return }
+                "seasonSunShiftHours" -> { obj.seasonSunShiftHours = value.asDouble(line); return }
                 "warpPhase" -> { obj.warpPhase = value.asDouble(line); return }
                 "starPhase" -> { obj.starPhase = value.asDouble(line); return }
                 "railPulsePhase" -> { obj.railPulsePhase = value.asDouble(line); return }

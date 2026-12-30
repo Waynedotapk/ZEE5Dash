@@ -1,16 +1,19 @@
-// Copyright (c) 2026 MUSE & ZEE5Dash Contributors
-// OUTRUN v1.0 — Synthwave Neon Grid Cluster for ZEEHO AE5i (1024x480)
-// striped sunset + magenta perspective grid + cyan neon ridges · giant chrome right-anchored speed numeral
-// music stage (90% numeral stays right) · neon-slat sport cinema · sunset-flare nitro
+// Copyright (c) 2026 Waynedotapk & ZEE5Dash Contributors (GPL-3.0-only)
+// Gemini Neon v2.0 — Salute for Gemini Neon · 24h Diurnal Synthwave Cluster for ZEEHO AE5i (1024x480)
+// Features: 0–72 km/h live neon speed spectrum + synced SALUTE FOR GEMINI NEON header
+//           24h + seasonal celestial sky (Sunrise -> Midday -> Classic Outrun Sunset -> Cyber Moon & Shooting Star)
+//           Anti-dazzle speed-integrated neon perspective grid (ctx.fx.neonGridPhase) with road foreground fade
+//           Ultra-translucent commuter glass lyric stage + spacious 968x100 full-width bottom telemetry dock
+//           7-gear visual accents + 1.20s SPORT neon-blinds entry cinema + sunset-flare nitro
 
 import Foundation
 
 // @ninebot-theme
 // id: outrun
-// name: OUTRUN
-// shortTag: OUTRUN
-// subtitle: 合成波霓虹网格 · 条纹夕阳 · 巨型铬字右锚 · 霓虹百叶过场 · 耀斑氮气
-// author: MUSE
+// name: Gemini Neon
+// shortTag: NEON
+// subtitle: 24h 朝阳/落日/霓虹月 · 0–72km/h 车速霓虹变色 · 护眼低频高速网格 · 通透玻璃歌词大屏
+// author: Waynedotapk & Gemini Neon
 // appearance: dark
 // brands: all
 // screens: all
@@ -25,41 +28,22 @@ import Foundation
 // usesGear: true
 // customWallpaper: false
 
+private let gnPi: Double = 3.141592653589793
+private let gnHorizon: Double = 248.0
 
-private let orRad: Double = 0.017453292519943295
-private let orTau: Double = 6.283185307179586
-private let orPi: Double = 3.141592653589793
+// MARK: - Gear Resolution & 7-Gear Neon Palette
 
-private let orPalette = DashThemePalette(
-    isDark: true,
-    bgPrimary: rgba(5.0, 6.0, 8.0),
-    surfaceFill: rgba(13.0, 16.0, 22.0),
-    surfaceStroke: rgba(164.0, 178.0, 198.0, 0.30),
-    trackFill: rgba(28.0, 34.0, 46.0),
-    textPrimary: rgba(246.0, 249.0, 255.0),
-    textSecondary: rgba(192.0, 204.0, 220.0),
-    textMuted: rgba(124.0, 138.0, 158.0),
-    accentPrimary: rgba(255.0, 32.0, 62.0),
-    accentSecondary: rgba(255.0, 182.0, 48.0),
-    accentWarn: rgba(255.0, 118.0, 24.0),
-    accentDanger: rgba(255.0, 30.0, 60.0),
-    accentRegen: rgba(46.0, 232.0, 158.0)
-)
-
-// MARK: - 7 档解析（逐项显式判断：-3=P / -2=H / -1=R / 0=N / 1=ASSIST / 2=ECO / 3=STREET / 4=ZEEHO SPORT）
-// 返回内部 mode：-2=PARK, 0=HILL HOLD, 5=NEUTRAL, -1=REVERSE, 1..4=正向档
-
-private func orModeFromGear(_ gear: VehicleGearReading) -> Int {
+private func gnModeFromGear(_ gear: VehicleGearReading) -> Int {
     if !gear.hasData { return 3 }
     if let raw = gear.rawValue {
-        if raw == -3 { return -2 }
-        if raw == -2 { return 0 }
-        if raw == -1 { return -1 }
-        if raw == 0 { return 5 }
-        if raw == 1 { return 1 }
-        if raw == 2 { return 2 }
-        if raw == 3 { return 3 }
-        if raw == 4 { return 4 }
+        if raw == -3 { return -2 } // PARK
+        if raw == -2 { return 0 }  // HILL HOLD
+        if raw == -1 { return -1 } // REVERSE
+        if raw == 0 { return 5 }   // NEUTRAL
+        if raw == 1 { return 1 }   // ASSIST
+        if raw == 2 { return 2 }   // ECO
+        if raw == 3 { return 3 }   // STREET
+        if raw == 4 { return 4 }   // ZEEHO SPORT
         return 3
     }
     let lbl = gear.label
@@ -74,21 +58,17 @@ private func orModeFromGear(_ gear: VehicleGearReading) -> Int {
     return 3
 }
 
-private func orMode(_ ctx: DashThemeContext) -> Int {
-    return orModeFromGear(ctx.effectiveGear)
+private func gnGearAccent(_ mode: Int) -> DashColor {
+    if mode == -2 { return rgba(148.0, 168.0, 192.0) } // P: cool steel
+    if mode == 0 || mode == 5 { return rgba(56.0, 189.0, 248.0) } // H/N: ice azure
+    if mode == -1 { return rgba(255.0, 138.0, 36.0) }  // R: amber copper
+    if mode == 1 { return rgba(203.0, 213.0, 225.0) }  // ASSIST: titanium silver
+    if mode == 2 { return rgba(34.0, 240.0, 184.0) }   // ECO: glacier mint
+    if mode == 4 { return rgba(255.0, 30.0, 66.0) }    // ZEEHO SPORT: racing crimson
+    return rgba(255.0, 45.0, 149.0)                    // STREET: neon magenta
 }
 
-private func orAccent(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(138.0, 174.0, 214.0) }
-    if mode == 0 || mode == 5 { return rgba(56.0, 178.0, 255.0) }
-    if mode == -1 { return rgba(255.0, 122.0, 28.0) }
-    if mode == 1 { return rgba(154.0, 166.0, 182.0) }
-    if mode == 2 { return rgba(34.0, 232.0, 188.0) }
-    if mode == 4 { return rgba(255.0, 32.0, 62.0) }
-    return rgba(255.0, 182.0, 48.0)
-}
-
-private func orName(_ mode: Int) -> String {
+private func gnGearName(_ mode: Int) -> String {
     if mode == -2 { return "PARK" }
     if mode == 0 { return "HILL HOLD" }
     if mode == 5 { return "NEUTRAL" }
@@ -99,24 +79,29 @@ private func orName(_ mode: Int) -> String {
     return "STREET"
 }
 
-private func orRaw(_ mode: Int) -> Int {
-    if mode >= 1 && mode <= 4 { return mode }
-    return 0
-}
-
-private func orLockGlyph(_ mode: Int) -> String {
-    if mode == -2 { return "P" }
-    if mode == 0 { return "H" }
-    return ""
-}
-
-private func orLockSub(_ mode: Int) -> String {
-    if mode == -2 { return "LOCKED" }
+private func gnGearShort(_ mode: Int) -> String {
+    if mode == -2 { return "PARK" }
     if mode == 0 { return "HOLD" }
-    return ""
+    if mode == 5 { return "NEUT" }
+    if mode == -1 { return "REVERSE" }
+    if mode == 1 { return "ASSIST" }
+    if mode == 2 { return "ECO" }
+    if mode == 4 { return "SPORT" }
+    return "STREET"
 }
 
-private func orLetter(_ mode: Int) -> String {
+private func gnGearCode(_ mode: Int) -> String {
+    if mode == -2 { return "GEAR P" }
+    if mode == 0 { return "GEAR H" }
+    if mode == 5 { return "GEAR N" }
+    if mode == -1 { return "GEAR R" }
+    if mode == 1 { return "GEAR 01" }
+    if mode == 2 { return "GEAR 02" }
+    if mode == 4 { return "GEAR S" }
+    return "GEAR 03"
+}
+
+private func gnLockGlyph(_ mode: Int) -> String {
     if mode == -2 { return "P" }
     if mode == 0 { return "H" }
     if mode == 5 { return "N" }
@@ -124,678 +109,644 @@ private func orLetter(_ mode: Int) -> String {
     return ""
 }
 
-private func orMd(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(40.0, 48.0, 62.0) }
-    if mode == 0 || mode == 5 { return rgba(38.0, 50.0, 68.0) }
-    if mode == 2 { return rgba(42.0, 60.0, 70.0) }
-    if mode == 3 { return rgba(62.0, 56.0, 46.0) }
-    if mode == 4 { return rgba(40.0, 42.0, 50.0) }
-    if mode == -1 { return rgba(66.0, 48.0, 36.0) }
-    return rgba(48.0, 53.0, 62.0)
-}
+// MARK: - Math & Clock Helpers
 
-private func orMl(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(168.0, 184.0, 206.0) }
-    if mode == 0 || mode == 5 { return rgba(178.0, 202.0, 232.0) }
-    if mode == 2 { return rgba(194.0, 222.0, 230.0) }
-    if mode == 3 { return rgba(226.0, 212.0, 188.0) }
-    if mode == 4 { return rgba(178.0, 184.0, 198.0) }
-    if mode == -1 { return rgba(226.0, 196.0, 164.0) }
-    return rgba(186.0, 192.0, 204.0)
-}
-
-private func orFmtMMSS(_ totalSec: Double) -> String {
-    let sec = iMax(0, roundInt(totalSec))
-    let mins = sec / 60
-    let rem = sec - mins * 60
-    if mins >= 60 {
-        let hrs = mins / 60
-        let mm = mins - hrs * 60
-        return "\(hrs):\(fmtInt2(mm)):\(fmtInt2(rem))"
-    }
-    return "\(mins):\(fmtInt2(rem))"
-}
-
-
-
-private func orPill(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Double, _ h: Double, _ r: Double, _ fill: DashColor) {
-    if w <= 0.1 || h <= 0.1 { return }
-    canvas.drawPill(rect: DashRect(x: x, y: y, width: w, height: h), fill: fill, stroke: rgba(0.0, 0.0, 0.0, 0.0), radius: r)
-}
-
-private func orPill2(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Double, _ h: Double, _ r: Double, _ fill: DashColor, _ stroke: DashColor) {
-    if w <= 0.1 || h <= 0.1 { return }
-    canvas.drawPill(rect: DashRect(x: x, y: y, width: w, height: h), fill: fill, stroke: stroke, radius: r)
-}
-
-private func orSeg(canvas: DashCanvas, _ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, _ color: DashColor, _ w: Double) {
-    canvas.drawLine(x1: x1, y1: y1, x2: x2, y2: y2, color: color, width: w, cap: DashLineCap.butt)
-}
-
-private func orSegR(canvas: DashCanvas, _ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, _ color: DashColor, _ w: Double) {
-    canvas.drawLine(x1: x1, y1: y1, x2: x2, y2: y2, color: color, width: w, cap: DashLineCap.round)
-}
-
-private func orDot(canvas: DashCanvas, _ x: Double, _ y: Double, _ r: Double, _ color: DashColor) {
-    canvas.fillCircle(cx: x, cy: y, radius: r, color: color)
-}
-
-private func orRing(canvas: DashCanvas, _ cx: Double, _ cy: Double, _ r: Double, _ color: DashColor, _ w: Double) {
-    canvas.drawArc(cx: cx, cy: cy, radius: r, startDeg: 0.0, endDeg: 360.0, color: color, lineWidth: w, cap: DashLineCap.butt)
-}
-
-private func orTri(canvas: DashCanvas, _ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, _ x3: Double, _ y3: Double, _ fill: DashColor) {
-    let path = DashPath()
-    path.moveTo(x1, y1)
-    path.lineTo(x2, y2)
-    path.lineTo(x3, y3)
-    path.close()
-    canvas.fillPath(path: path, color: fill)
-}
-
-private func orQuad(canvas: DashCanvas, _ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, _ x3: Double, _ y3: Double, _ x4: Double, _ y4: Double, _ fill: DashColor) {
-    let path = DashPath()
-    path.moveTo(x1, y1)
-    path.lineTo(x2, y2)
-    path.lineTo(x3, y3)
-    path.lineTo(x4, y4)
-    path.close()
-    canvas.fillPath(path: path, color: fill)
-}
-
-private func orQuadS(canvas: DashCanvas, _ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, _ x3: Double, _ y3: Double, _ x4: Double, _ y4: Double, _ fill: DashColor, _ stroke: DashColor, _ sw: Double) {
-    let path = DashPath()
-    path.moveTo(x1, y1)
-    path.lineTo(x2, y2)
-    path.lineTo(x3, y3)
-    path.lineTo(x4, y4)
-    path.close()
-    canvas.fillPath(path: path, color: fill)
-    canvas.strokePath(path: path, color: stroke, lineWidth: sw, cap: DashLineCap.butt, join: DashLineJoin.miter)
-}
-
-private func orHair(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Double, _ h: Double, _ color: DashColor) {
-    canvas.fillRect(rect: DashRect(x: x, y: y, width: w, height: h), color: color)
-}
-
-
-
-// 齐平分段条（frac 0..1；halo=1 时带柔光底）
-private func orSegBarH(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Double, _ h: Double, _ n: Int, _ frac: Double, _ col: DashColor, _ alpha: Double, _ gap: Double, _ radius: Double, _ halo: Double) {
-    if n <= 0 || w <= 1.0 { return }
-    let sw = (w - gap * toDouble(n - 1)) / toDouble(n)
-    var i = 0
-    while i < n {
-        let bx = x + toDouble(i) * (sw + gap)
-        orPill(canvas, bx, y, sw, h, radius, rgba(28.0, 35.0, 48.0, 0.95 * alpha))
-        let f = dClamp(frac * toDouble(n) - toDouble(i), 0.0, 1.0)
-        if f > 0.02 {
-            let fw = dMax(sw * 0.18, sw * f)
-            if halo > 0.01 {
-                orPill(canvas, bx - 1.0, y - 1.5, fw + 2.0, h + 3.0, radius + 1.0, withAlpha(col, 0.20 * alpha * halo))
-            }
-            orPill2(canvas, bx, y, fw, h, radius, withAlpha(col, 0.95 * alpha), withAlpha(lightenColor(col, 0.25), 0.45 * alpha))
-        }
-        i = i + 1
-    }
-}
-
-// 斜切分段条（平行四边形）
-private func orSegBarSkew(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Double, _ h: Double, _ n: Int, _ frac: Double, _ col: DashColor, _ alpha: Double, _ sk: Double, _ gap: Double) {
-    if n <= 0 || w <= 1.0 { return }
-    let sw = (w - gap * toDouble(n - 1) - sk) / toDouble(n)
-    var i = 0
-    while i < n {
-        let bx = x + toDouble(i) * (sw + gap)
-        orQuad(canvas, bx + sk, y, bx + sk + sw, y, bx + sw, y + h, bx, y + h, rgba(28.0, 35.0, 48.0, 0.95 * alpha))
-        let f = dClamp(frac * toDouble(n) - toDouble(i), 0.0, 1.0)
-        if f > 0.02 {
-            let fw = sw * f
-            orQuadS(canvas, bx + sk, y, bx + sk + fw, y, bx + fw, y + h, bx, y + h, withAlpha(col, 0.95 * alpha), withAlpha(lightenColor(col, 0.3), 0.4 * alpha), 1.0)
-        }
-        i = i + 1
-    }
-}
-
-// 中心零位双极条（kw：负=动能回收，正=输出）
-private func orBiBarH(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Double, _ h: Double, _ n: Int, _ zeroIdx: Int, _ kw: Double, _ alpha: Double, _ posCol: DashColor, _ negCol: DashColor, _ gap: Double, _ halo: Double) {
-    if n <= 0 || w <= 1.0 { return }
-    let sw = (w - gap * toDouble(n - 1)) / toDouble(n)
-    var i = 0
-    while i < n {
-        canvas.fillRect(rect: DashRect(x: x + toDouble(i) * (sw + gap), y: y, width: sw, height: h), color: rgba(26.0, 33.0, 46.0, 0.95 * alpha))
-        i = i + 1
-    }
-    let negN = zeroIdx
-    let posN = n - zeroIdx
-    if kw < -0.03 {
-        let cnt = roundInt(dClamp(-kw / 1.5, 0.0, 1.0) * toDouble(negN))
-        var j = 0
-        while j < cnt {
-            let bx = x + toDouble(zeroIdx - 1 - j) * (sw + gap)
-            if halo > 0.01 {
-                canvas.fillRect(rect: DashRect(x: bx - 0.6, y: y - 1.5, width: sw + 1.2, height: h + 3.0), color: withAlpha(negCol, 0.20 * alpha * halo))
-            }
-            canvas.fillRect(rect: DashRect(x: bx, y: y, width: sw, height: h), color: withAlpha(negCol, 0.95 * alpha))
-            j = j + 1
-        }
-    } else {
-        let cnt = roundInt(dClamp(kw / 7.2, 0.0, 1.0) * toDouble(posN))
-        var j = 0
-        while j < cnt {
-            let t = toDouble(j) / toDouble(iMax(1, posN - 1))
-            let col = mixColor(posCol, rgba(255.0, 255.0, 255.0), 0.10 + 0.50 * t * t)
-            let bx = x + toDouble(zeroIdx + j) * (sw + gap)
-            if halo > 0.01 {
-                canvas.fillRect(rect: DashRect(x: bx - 0.6, y: y - 1.5, width: sw + 1.2, height: h + 3.0), color: withAlpha(col, 0.18 * alpha * halo))
-            }
-            canvas.fillRect(rect: DashRect(x: bx, y: y, width: sw, height: h), color: withAlpha(col, 0.95 * alpha))
-            j = j + 1
-        }
-    }
-    let zx = x + w * (toDouble(zeroIdx) / toDouble(n))
-    canvas.fillRect(rect: DashRect(x: zx - 0.7, y: y - 4.0, width: 1.4, height: h + 8.0), color: rgba(230.0, 240.0, 252.0, 0.55 * alpha))
-}
-
-// 斜切双极条
-private func orBiBarSkew(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Double, _ h: Double, _ n: Int, _ zeroIdx: Int, _ kw: Double, _ alpha: Double, _ posCol: DashColor, _ negCol: DashColor) {
-    if n <= 0 || w <= 1.0 { return }
-    let gap = 2.0
-    let sk = 4.0
-    let sw = (w - gap * toDouble(n - 1) - sk) / toDouble(n)
-    var i = 0
-    while i < n {
-        let bx = x + toDouble(i) * (sw + gap)
-        orQuad(canvas, bx + sk, y, bx + sk + sw, y, bx + sw, y + h, bx, y + h, rgba(26.0, 33.0, 46.0, 0.95 * alpha))
-        i = i + 1
-    }
-    let negN = zeroIdx
-    let posN = n - zeroIdx
-    if kw < -0.03 {
-        let cnt = roundInt(dClamp(-kw / 1.5, 0.0, 1.0) * toDouble(negN))
-        var j = 0
-        while j < cnt {
-            let bx = x + toDouble(zeroIdx - 1 - j) * (sw + gap)
-            orQuad(canvas, bx + sk, y, bx + sk + sw, y, bx + sw, y + h, bx, y + h, withAlpha(negCol, 0.95 * alpha))
-            j = j + 1
-        }
-    } else {
-        let cnt = roundInt(dClamp(kw / 7.2, 0.0, 1.0) * toDouble(posN))
-        var j = 0
-        while j < cnt {
-            let t = toDouble(j) / toDouble(iMax(1, posN - 1))
-            let col = mixColor(posCol, rgba(255.0, 255.0, 255.0), 0.10 + 0.40 * t)
-            let bx = x + toDouble(zeroIdx + j) * (sw + gap)
-            orQuad(canvas, bx + sk, y, bx + sk + sw, y, bx + sw, y + h, bx, y + h, withAlpha(col, 0.95 * alpha))
-            j = j + 1
-        }
-    }
-    let zx = x + w * (toDouble(zeroIdx) / toDouble(n))
-    canvas.fillRect(rect: DashRect(x: zx - 0.7, y: y - 4.0, width: 1.4, height: h + 8.0), color: rgba(230.0, 240.0, 252.0, 0.55 * alpha))
-}
-
-
-// ============================================================================
-// OUTRUN — 霓虹网格（1980s 合成波 · 条纹夕阳 + 透视网格 · 时速永远右锚）
-// 文本 y 一律是字高中心（宿主 drawText: baseline = y + capH * 0.5）
-// ============================================================================
-
-private func orHash(_ i: Int) -> Double {
+private func gnHash(_ i: Int) -> Double {
     let v = dSin(toDouble(i) * 12.9898 + 4.1414) * 43758.5453
     return v - toDouble(floorInt(v))
 }
 
-private func orFrac(_ x: Double) -> Double {
+private func gnFrac(_ x: Double) -> Double {
     return x - toDouble(floorInt(x))
 }
 
-private func orSqrt(_ v: Double) -> Double {
+private func gnSqrt(_ v: Double) -> Double {
     if v <= 0.0 { return 0.0 }
     var x = v > 1.0 ? v : 1.0
     var i = 0
-    while i < 8 {
+    while i < 7 {
         x = 0.5 * (x + v / x)
         i = i + 1
     }
     return x
 }
 
-// 霓虹 7 档主色：P 冰紫 / H·N 青 / R 橙 / ASSIST 银 / ECO 薄荷 / STREET 洋红 / SPORT 炽红
-private func orNeon(_ mode: Int) -> DashColor {
-    if mode == -2 { return rgba(148.0, 168.0, 192.0) }
-    if mode == 0 || mode == 5 { return rgba(95.0, 246.0, 255.0) }
-    if mode == -1 { return rgba(255.0, 154.0, 60.0) }
-    if mode == 1 { return rgba(196.0, 204.0, 224.0) }
-    if mode == 2 { return rgba(60.0, 240.0, 190.0) }
-    if mode == 4 { return rgba(255.0, 32.0, 62.0) }
-    return rgba(255.0, 45.0, 149.0)
+private func gnDigit(_ ch: String) -> Int {
+    if ch == "1" { return 1 }
+    if ch == "2" { return 2 }
+    if ch == "3" { return 3 }
+    if ch == "4" { return 4 }
+    if ch == "5" { return 5 }
+    if ch == "6" { return 6 }
+    if ch == "7" { return 7 }
+    if ch == "8" { return 8 }
+    if ch == "9" { return 9 }
+    return 0
 }
 
-private func orTwoLine(_ mode: Int) -> Bool {
-    return mode == 4 || mode == 0
+// Parses "HH:MM" from snapshotClockText(s) into fractional hour [0.0, 24.0)
+private func gnClockHours(_ clockStr: String) -> Double {
+    if strLen(clockStr) < 5 { return 18.16 }
+    let h = gnDigit(strCharAt(clockStr, 0)) * 10 + gnDigit(strCharAt(clockStr, 1))
+    let m = gnDigit(strCharAt(clockStr, 3)) * 10 + gnDigit(strCharAt(clockStr, 4))
+    return dClamp(toDouble(h) + toDouble(m) / 60.0, 0.0, 23.99)
 }
 
-private func orWord(_ mode: Int, _ which: Int) -> String {
-    if mode == 4 { return which == 0 ? "ZEEHO" : "SPORT" }
-    if mode == 0 { return which == 0 ? "HILL" : "HOLD" }
-    return orName(mode)
+private func gnFmtMMSS(_ totalSec: Double) -> String {
+    let sec = iMax(0, roundInt(totalSec))
+    let mins = sec / 60
+    let rem = sec - mins * 60
+    return "\(fmtInt2(mins)):\(fmtInt2(rem))"
 }
 
-private func orGearCode(_ mode: Int, _ raw: Int) -> String {
-    if mode == -2 { return "GEAR P" }
-    if mode == 0 { return "GEAR H" }
-    if mode == 5 { return "GEAR N" }
-    if mode == -1 { return "GEAR R" }
-    return "GEAR 0\(raw)"
+// MARK: - Speed-Reactive Neon Spectrum (Calibrated to real AE5i 0–72 km/h!)
+// 0–22: Ice Cyan | 22–42: Cyber Violet-Magenta | 42–58: Sunset Amber-Gold | 58–72+: Laser Crimson Overdrive
+
+private func gnSpeedMidColor(_ spd: Double) -> DashColor {
+    let cCyan = rgba(95.0, 246.0, 255.0)
+    let cSky = rgba(70.0, 210.0, 255.0)
+    let cMag = rgba(218.0, 68.0, 255.0)
+    let cGold = rgba(255.0, 184.0, 48.0)
+    let cCrim = rgba(255.0, 24.0, 72.0)
+    if spd <= 22.0 {
+        return mixColor(cCyan, cSky, dClamp(spd / 22.0, 0.0, 1.0))
+    }
+    if spd <= 42.0 {
+        return mixColor(cSky, cMag, (spd - 22.0) / 20.0)
+    }
+    if spd <= 58.0 {
+        return mixColor(cMag, cGold, (spd - 42.0) / 16.0)
+    }
+    return mixColor(cGold, cCrim, dClamp((spd - 58.0) / 14.0, 0.0, 1.0))
 }
 
-private func orLockLabel(_ mode: Int) -> String {
-    if mode == -2 { return "PARK · LOCKED" }
-    if mode == 0 { return "HILL HOLD" }
-    if mode == -1 { return "REVERSE" }
-    if mode == 5 { return "NEUTRAL" }
-    return ""
+private func gnSpeedBotColor(_ spd: Double) -> DashColor {
+    let c0 = rgba(0.0, 185.0, 255.0)
+    let c1 = rgba(90.0, 130.0, 255.0)
+    let c2 = rgba(255.0, 45.0, 149.0)
+    let c3 = rgba(255.0, 108.0, 24.0)
+    let c4 = rgba(255.0, 14.0, 54.0)
+    if spd <= 22.0 {
+        return mixColor(c0, c1, dClamp(spd / 22.0, 0.0, 1.0))
+    }
+    if spd <= 42.0 {
+        return mixColor(c1, c2, (spd - 22.0) / 20.0)
+    }
+    if spd <= 58.0 {
+        return mixColor(c2, c3, (spd - 42.0) / 16.0)
+    }
+    return mixColor(c3, c4, dClamp((spd - 58.0) / 14.0, 0.0, 1.0))
 }
 
-private func orGlyph(_ s: TelemetrySnapshot, _ mode: Int) -> String {
-    let l = orLetter(mode)
-    if l != "" { return l }
-    return dashboardSpeedText(s)
+// MARK: - 24h + Seasonal Celestial Phase (0=Sunrise, 1=Midday, 2=Sunset, 3=Cyber Moon)
+
+private func gnSkyMode(_ hr: Double, _ shift: Double) -> Int {
+    let dawnStart = 5.8 - shift * 0.75
+    let dawnEnd = dawnStart + 3.6
+    let sunsetStart = 16.2 + shift * 0.85
+    let sunsetEnd = sunsetStart + 3.1
+    if hr >= dawnStart && hr < dawnEnd { return 0 }
+    if hr >= dawnEnd && hr < sunsetStart { return 1 }
+    if hr >= sunsetStart && hr <= sunsetEnd { return 2 }
+    return 3
 }
 
-private func orRangeText(_ s: TelemetrySnapshot) -> String {
-    if let rk = s.vehicleRangeKm { return "\(fmt0(rk)) km" }
-    return "-- km"
+private func gnSkyLabel(_ skyMode: Int) -> String {
+    if skyMode == 0 { return "清晨朝阳" }
+    if skyMode == 1 { return "午后晴空" }
+    if skyMode == 2 { return "经典落日" }
+    return "深夜霓虹月"
 }
 
-private func orVoltText(_ ctx: DashThemeContext) -> String {
-    if let vt = ctx.battery.voltageText { return vt }
-    return "--"
+// MARK: - Translucent Glass Card & Crisp Shadowed Text Helpers
+
+private func gnGlassCard(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Double, _ h: Double, _ r: Double, _ borderCol: DashColor, _ accentCol: DashColor, _ alpha: Double) {
+    let box = DashRect(x: x, y: y, width: w, height: h)
+    let p = DashPath()
+    p.addRoundedRect(box, r)
+    canvas.fillPath(path: p, color: rgba(7.0, 3.0, 19.0, 0.30 * alpha))
+    canvas.strokePath(path: p, color: withAlpha(borderCol, 0.48 * alpha), lineWidth: 1.4, cap: DashLineCap.butt, join: DashLineJoin.round)
+    // Top-left neon signature bar + corner L-brackets
+    canvas.fillRect(rect: DashRect(x: x + 14.0, y: y - 1.5, width: 52.0, height: 2.8), color: withAlpha(accentCol, 0.92 * alpha))
+    let bl = 11.0
+    let cTick = withAlpha(accentCol, 0.88 * alpha)
+    canvas.fillRect(rect: DashRect(x: x - 1.0, y: y - 1.0, width: bl, height: 2.0), color: cTick)
+    canvas.fillRect(rect: DashRect(x: x - 1.0, y: y - 1.0, width: 2.0, height: bl), color: cTick)
+    canvas.fillRect(rect: DashRect(x: x + w - bl + 1.0, y: y + h - 1.0, width: bl, height: 2.0), color: cTick)
+    canvas.fillRect(rect: DashRect(x: x + w - 1.0, y: y + h - bl + 1.0, width: 2.0, height: bl), color: cTick)
 }
 
-private func orPowerText(_ kw: Double) -> String {
-    let a = dAbs(kw)
-    let num = a >= 10.0 ? fmt0(a) : fmt1(a)
-    if kw < -0.03 { return "-\(num) kW" }
-    return "\(num) kW"
+private func gnCrispText(
+    canvas: DashCanvas,
+    _ text: String,
+    _ x: Double,
+    _ y: Double,
+    _ size: Double,
+    _ weight: DashFontWeight,
+    _ color: DashColor,
+    _ align: DashTextAlign,
+    _ skew: Double,
+    _ kern: Double,
+    _ glow: DashColor
+) {
+    // Pass 1: crisp dark backing offset so text stays razor-sharp over translucent neon glass
+    canvas.drawText(
+        text: text, x: x, y: y + 1.4, size: size, weight: weight,
+        color: rgba(4.0, 2.0, 12.0, 0.78), align: align, skew: skew, kern: kern
+    )
+    // Pass 2: luminous foreground text
+    canvas.drawText(
+        text: text, x: x, y: y, size: size, weight: weight,
+        color: color, align: align, glowColor: glow, skew: skew, kern: kern
+    )
 }
 
-// 圆角卡片（DashPath.addRoundedRect）
-private func orPanel(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Double, _ h: Double, _ r: Double, _ fill: DashColor, _ stroke: DashColor, _ sw: Double) {
-    let path = DashPath()
-    path.addRoundedRect(DashRect(x: x, y: y, width: w, height: h), r)
-    canvas.fillPath(path: path, color: fill)
-    canvas.strokePath(path: path, color: stroke, lineWidth: sw, cap: DashLineCap.butt, join: DashLineJoin.round)
-}
+// MARK: - Celestial Sun / Cyber Moon + Wireframe Mountains + Anti-Dazzle Neon Grid
 
-private func orRidge(canvas: DashCanvas, _ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, _ x3: Double, _ y3: Double, _ fill: DashColor, _ stroke: DashColor, _ lw: Double) {
-    let path = DashPath()
-    path.moveTo(x1, y1)
-    path.lineTo(x2, y2)
-    path.lineTo(x3, y3)
-    path.close()
-    canvas.fillPath(path: path, color: fill)
-    canvas.strokePath(path: path, color: stroke, lineWidth: lw, cap: DashLineCap.butt, join: DashLineJoin.round)
-}
-
-// 条纹夕阳（只画地平线以上的半圆：48 条水平分带 + 4 道经典切口）
-private func orSun(canvas: DashCanvas, _ cx: Double, _ cy: Double, _ r: Double, _ accent: DashColor) {
-    let bh = r / 48.0
+private func gnDrawSun(canvas: DashCanvas, _ cx: Double, _ cy: Double, _ r: Double, _ topC: DashColor, _ midC: DashColor, _ botC: DashColor, _ cutC: DashColor) {
+    // Draw horizontal gradient strips clipped above horizon (24 bands -> crisp + low draw-call budget)
+    let bands = 24
+    let step = (r * 2.0) / toDouble(bands)
     var i = 0
-    while i < 48 {
-        let yy = cy - r + toDouble(i) * bh
-        let dy = (yy + bh * 0.5 - cy) / r
-        let hw = r * orSqrt(1.0 - dy * dy) * 1.012
-        let tt = (yy - (cy - r)) / r
-        var col = rgba(255.0, 228.0, 92.0)
-        if tt < 0.5 {
-            col = mixColor(rgba(255.0, 228.0, 92.0), rgba(255.0, 154.0, 60.0), dClamp(tt / 0.5, 0.0, 1.0))
-        } else {
-            col = mixColor(rgba(255.0, 154.0, 60.0), rgba(255.0, 45.0, 149.0), dClamp((tt - 0.5) / 0.5, 0.0, 1.0))
+    while i < bands {
+        let yy = cy - r + toDouble(i) * step
+        if yy < gnHorizon {
+            let bh = dMin(step + 0.9, gnHorizon - yy)
+            let dy = (yy + bh * 0.5 - cy) / r
+            let sq = 1.0 - dy * dy
+            if sq > 0.002 {
+                let hw = r * gnSqrt(sq) * 1.01
+                let tt = dClamp((yy - (cy - r)) / (r * 2.0), 0.0, 1.0)
+                let col = tt < 0.5 ? mixColor(topC, midC, tt * 2.0) : mixColor(midC, botC, (tt - 0.5) * 2.0)
+                canvas.fillRect(rect: DashRect(x: cx - hw, y: yy, width: hw * 2.0, height: bh), color: col)
+            }
         }
-        canvas.fillRect(rect: DashRect(x: cx - hw, y: yy, width: hw * 2.0, height: bh + 0.8), color: mixColor(col, accent, 0.45))
         i = i + 1
     }
+    // 4 retro synthwave scanline cutouts across lower half
     var k = 0
     while k < 4 {
-        var syF = 0.60
-        var shF = 0.060
-        if k == 1 {
-            syF = 0.70
-            shF = 0.082
-        } else if k == 2 {
-            syF = 0.80
-            shF = 0.104
-        } else if k == 3 {
-            syF = 0.885
-            shF = 0.128
+        let f = 0.24 + toDouble(k) * 0.16
+        let y0 = cy + r * (f - 0.10)
+        let sh = 2.8 + toDouble(k) * 2.3
+        if y0 < gnHorizon {
+            let dy2 = (y0 + sh * 0.5 - cy) / r
+            let sq2 = 1.0 - dy2 * dy2
+            if sq2 > 0.002 {
+                let hw2 = r * gnSqrt(sq2) * 1.02
+                canvas.fillRect(rect: DashRect(x: cx - hw2, y: y0, width: hw2 * 2.0, height: dMin(sh, gnHorizon - y0)), color: cutC)
+            }
         }
-        let y0 = cy - r + r * syF
-        let sh = r * shF
-        let dy2 = (y0 + sh * 0.5 - cy) / r
-        let hw2 = r * orSqrt(1.0 - dy2 * dy2) * 1.02
-        canvas.fillRect(rect: DashRect(x: cx - hw2, y: y0, width: hw2 * 2.0, height: sh), color: rgba(26.0, 7.0, 46.0))
         k = k + 1
     }
 }
 
-// 背景：天空渐变 + 星点 + 夕阳 + 青色山脊 + 透视网格地面 + 视平线
-private func orBackground(canvas: DashCanvas, _ t: Double, _ nm: Double, _ sf: Double, _ lean: Double, _ accent: DashColor) {
-    canvas.fillLinearGradient(
-        rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 248.0),
-        x1: 0.0, y1: 0.0, x2: 0.0, y2: 248.0,
-        colors: [rgba(6.0, 2.0, 15.0), rgba(27.0, 7.0, 51.0), rgba(58.0, 12.0, 68.0)],
-        locations: [0.0, 0.55, 1.0]
-    )
-    // 星空（40 颗，随 t 闪烁）
-    var i = 0
-    while i < 40 {
-        let sx = orFrac(dSin(toDouble(i) * 3.17 + 1.3) * 43.1) * 1024.0
-        let sy = 10.0 + orFrac(dSin(toDouble(i) * 5.31 + 2.1) * 17.7) * 220.0
-        let sr = 0.9 + orFrac(dSin(toDouble(i) * 7.73 + 0.4) * 91.3) * 1.3
-        let tw = 0.28 + 0.45 * orHash(i) + 0.22 * dSin(t * (0.9 + orHash(i + 9) * 1.8) + toDouble(i) * 1.7)
-        canvas.fillCircle(cx: sx, cy: sy, radius: sr, color: rgba(255.0, 240.0, 255.0, dClamp(tw, 0.0, 1.0)))
-        i = i + 1
+private func gnDrawMountain(canvas: DashCanvas, _ x1: Double, _ xm: Double, _ ym: Double, _ x2: Double, _ ridgeOff: Double, _ edgeCol: DashColor, _ accent: DashColor) {
+    let p = DashPath()
+    p.moveTo(x1, gnHorizon)
+    p.lineTo(xm, ym)
+    p.lineTo(x2, gnHorizon)
+    p.close()
+    canvas.fillPath(path: p, color: rgba(16.0, 5.0, 34.0, 0.96))
+    canvas.strokePath(path: p, color: withAlpha(edgeCol, 0.84), lineWidth: 1.7, cap: DashLineCap.butt, join: DashLineJoin.round)
+    canvas.drawLine(x1: xm, y1: ym, x2: xm + ridgeOff, y2: gnHorizon, color: withAlpha(accent, 0.36), width: 1.0, cap: DashLineCap.butt)
+}
+
+private func gnDrawScene(
+    canvas: DashCanvas,
+    _ hr: Double,
+    _ seasonShift: Double,
+    _ skyMode: Int,
+    _ t: Double,
+    _ gridPhase: Double,
+    _ spdFrac: Double,
+    _ nm: Double,
+    _ lean: Double,
+    _ accent: DashColor
+) {
+    let dawnStart = 5.8 - seasonShift * 0.75
+    let dawnEnd = dawnStart + 3.6
+    let sunsetStart = 16.2 + seasonShift * 0.85
+    let sunsetEnd = sunsetStart + 3.1
+
+    var skyTop = rgba(4.0, 2.0, 14.0)
+    var skyMid = rgba(14.0, 6.0, 36.0)
+    var skyBot = rgba(36.0, 10.0, 68.0)
+    var starAlpha = 1.0
+    var sunX = 460.0
+    var sunY = 122.0
+    var sunR = 76.0
+    var bodyTop = rgba(235.0, 250.0, 255.0)
+    var bodyMid = rgba(110.0, 238.0, 255.0)
+    var bodyBot = rgba(165.0, 92.0, 255.0)
+
+    if skyMode == 0 {
+        let f = dClamp((hr - dawnStart) / 3.6, 0.0, 1.0)
+        skyTop = mixColor(rgba(12.0, 8.0, 36.0), rgba(18.0, 32.0, 92.0), f)
+        skyMid = mixColor(rgba(72.0, 26.0, 76.0), rgba(42.0, 78.0, 152.0), f)
+        skyBot = mixColor(rgba(255.0, 116.0, 82.0), rgba(255.0, 198.0, 112.0), f)
+        starAlpha = dClamp(1.0 - f * 2.2, 0.0, 0.82)
+        sunX = dLerp(260.0, 410.0, f)
+        sunY = dLerp(255.0, 128.0, f)
+        sunR = dLerp(136.0, 98.0, f)
+        bodyTop = rgba(255.0, 250.0, 200.0)
+        bodyMid = mixColor(rgba(255.0, 192.0, 92.0), accent, 0.16)
+        bodyBot = mixColor(rgba(255.0, 88.0, 118.0), accent, 0.28)
+    } else if skyMode == 1 {
+        let span = dMax(1.0, sunsetStart - dawnEnd)
+        let f = dClamp((hr - dawnEnd) / span, 0.0, 1.0)
+        skyTop = rgba(10.0, 22.0, 76.0)
+        skyMid = rgba(28.0, 56.0, 138.0)
+        skyBot = rgba(98.0, 42.0, 146.0)
+        starAlpha = 0.08
+        sunX = dLerp(410.0, 560.0, f)
+        let arcD = f - 0.45
+        sunY = 98.0 + arcD * arcD * 110.0
+        sunR = 86.0
+        bodyTop = rgba(255.0, 255.0, 235.0)
+        bodyMid = mixColor(rgba(255.0, 232.0, 125.0), accent, 0.16)
+        bodyBot = mixColor(rgba(0.0, 232.0, 255.0), accent, 0.28)
+    } else if skyMode == 2 {
+        let f = dClamp((hr - sunsetStart) / 3.1, 0.0, 1.0)
+        skyTop = mixColor(rgba(14.0, 16.0, 62.0), rgba(8.0, 2.0, 22.0), f)
+        skyMid = mixColor(rgba(44.0, 18.0, 92.0), rgba(36.0, 8.0, 66.0), f)
+        skyBot = mixColor(rgba(148.0, 36.0, 118.0), rgba(92.0, 14.0, 88.0), f)
+        starAlpha = dClamp((f - 0.35) * 1.4, 0.0, 0.80)
+        sunX = dLerp(560.0, 480.0, f)
+        sunY = dLerp(136.0, 246.0, f)
+        sunR = dLerp(96.0, 142.0, f)
+        bodyTop = rgba(255.0, 236.0, 98.0)
+        bodyMid = mixColor(rgba(255.0, 136.0, 52.0), accent, 0.18)
+        bodyBot = mixColor(rgba(255.0, 36.0, 148.0), accent, 0.32)
+    } else {
+        let nHr = hr >= sunsetEnd ? (hr - sunsetEnd) : (hr + (24.0 - sunsetEnd))
+        let nSpan = dMax(4.0, 24.0 - (sunsetEnd - dawnStart))
+        let f = dClamp(nHr / nSpan, 0.0, 1.0)
+        sunX = dLerp(310.0, 610.0, f)
+        sunY = 126.0 - dSin(f * gnPi) * 34.0
+        sunR = 74.0
     }
-    // 夕阳余晖
+
+    // 1. Sky Gradient
+    canvas.fillLinearGradient(
+        rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: gnHorizon),
+        x1: 0.0, y1: 0.0, x2: 0.0, y2: gnHorizon,
+        colors: [skyTop, skyMid, skyBot],
+        locations: [0.0, 0.58, 1.0]
+    )
+
+    // 2. Twinkling Starfield + Night Shooting Star
+    if starAlpha > 0.02 {
+        var si = 0
+        while si < 28 {
+            let sx = gnFrac(dSin(toDouble(si) * 3.17 + 1.3) * 43.1) * 1024.0
+            let sy = 10.0 + gnFrac(dSin(toDouble(si) * 5.31 + 2.1) * 17.7) * 218.0
+            let sr = 0.85 + toDouble(si % 3) * 0.45
+            let tw = 0.35 + 0.65 * (0.5 + 0.5 * dSin(t * 1.8 + toDouble(si) * 1.37))
+            canvas.fillCircle(cx: sx, cy: sy, radius: sr, color: rgba(242.0, 248.0, 255.0, starAlpha * tw))
+            si = si + 1
+        }
+        if skyMode == 3 {
+            let cyc = gnFrac(t * 0.22)
+            if cyc < 0.14 {
+                let p = cyc / 0.14
+                let mx = dLerp(840.0, 540.0, p)
+                let my = dLerp(34.0, 124.0, p)
+                canvas.drawLine(x1: mx, y1: my, x2: mx + 68.0, y2: my - 21.0, color: rgba(160.0, 248.0, 255.0, 0.85 * (1.0 - p)), width: 2.0, cap: DashLineCap.round)
+            }
+        }
+    }
+
+    // 3. Celestial Halo + Sun / Cyber Crescent Moon
+    let haloCol = skyMode == 3 ? rgba(95.0, 246.0, 255.0) : bodyMid
     canvas.drawRadialGradient(
-        cx: 430.0, cy: 244.0, radius: 250.0,
-        colors: [withAlpha(accent, 0.30 + 0.24 * nm), withAlpha(accent, 0.14), withAlpha(accent, 0.0)],
+        cx: sunX, cy: sunY, radius: sunR * 2.35,
+        colors: [withAlpha(haloCol, 0.42 + 0.18 * nm), withAlpha(bodyBot, 0.14), rgba(0.0, 0.0, 0.0, 0.0)],
+        locations: [0.0, 0.52, 1.0]
+    )
+    if skyMode == 3 {
+        // Cyber Neon Crescent Moon
+        canvas.fillCircle(cx: sunX, cy: sunY, radius: sunR, color: rgba(128.0, 240.0, 255.0))
+        canvas.fillCircle(cx: sunX + sunR * 0.36, cy: sunY - sunR * 0.18, radius: sunR * 0.86, color: withAlpha(skyMid, 0.96))
+        canvas.drawArc(cx: sunX, cy: sunY, radius: sunR, startDeg: 0.0, endDeg: 360.0, color: rgba(95.0, 246.0, 255.0, 0.55), lineWidth: 1.8, cap: DashLineCap.butt)
+    } else {
+        gnDrawSun(canvas, sunX, sunY, sunR, bodyTop, bodyMid, bodyBot, withAlpha(skyBot, 0.92))
+    }
+
+    // 4. Full-Width Synthwave Wireframe Mountain Range
+    let mBase = skyMode == 0 ? rgba(255.0, 196.0, 120.0) : rgba(95.0, 246.0, 255.0)
+    let mEdge = mixColor(mBase, accent, 0.38)
+    gnDrawMountain(canvas, 0.0, 78.0, 178.0, 162.0, 18.0, mEdge, accent)
+    gnDrawMountain(canvas, 118.0, 212.0, 152.0, 314.0, -16.0, mEdge, accent)
+    gnDrawMountain(canvas, 262.0, 344.0, 194.0, 428.0, 14.0, mEdge, accent)
+    gnDrawMountain(canvas, 548.0, 636.0, 158.0, 728.0, -18.0, mEdge, accent)
+    gnDrawMountain(canvas, 682.0, 774.0, 176.0, 868.0, 16.0, mEdge, accent)
+    gnDrawMountain(canvas, 838.0, 922.0, 164.0, 1024.0, -16.0, mEdge, accent)
+
+    // 5. Highway Floor + Shimmering Celestial Road Reflection
+    canvas.fillLinearGradient(
+        rect: DashRect(x: 0.0, y: gnHorizon, width: 1024.0, height: 480.0 - gnHorizon),
+        x1: 0.0, y1: gnHorizon, x2: 0.0, y2: 480.0,
+        colors: [rgba(34.0, 7.0, 58.0), rgba(12.0, 4.0, 26.0), rgba(5.0, 2.0, 13.0)],
         locations: [0.0, 0.55, 1.0]
     )
-    orSun(canvas, 430.0, 248.0, 142.0, accent)
-    // 青色霓虹山脊（地平线右侧三座）
-    let ridgeFill = rgba(18.0, 4.0, 32.0, 0.97)
-    let ridgeStroke = withAlpha(accent, 0.72)
-    orRidge(canvas, 560.0, 248.0, 640.0, 162.0, 720.0, 248.0, ridgeFill, ridgeStroke, 1.6)
-    orRidge(canvas, 690.0, 248.0, 772.0, 186.0, 854.0, 248.0, ridgeFill, ridgeStroke, 1.6)
-    orRidge(canvas, 860.0, 248.0, 912.0, 204.0, 964.0, 248.0, ridgeFill, ridgeStroke, 1.6)
-    // 地面
-    canvas.fillLinearGradient(
-        rect: DashRect(x: 0.0, y: 248.0, width: 1024.0, height: 232.0),
-        x1: 0.0, y1: 248.0, x2: 0.0, y2: 480.0,
-        colors: [rgba(30.0, 7.0, 48.0), rgba(10.0, 3.0, 20.0)],
-        locations: [0.0, 1.0]
+    canvas.drawRadialGradient(
+        cx: sunX, cy: gnHorizon + 42.0, radius: 185.0,
+        colors: [withAlpha(haloCol, 0.24), withAlpha(accent, 0.10), rgba(0.0, 0.0, 0.0, 0.0)],
+        locations: [0.0, 0.55, 1.0]
     )
-    // 横向网格线（随车速 / 氮气滚动加速，向观察者推进）
-    let gs = 0.075 + 0.15 * sf + 0.30 * nm
+
+    // 6. Dual-Tone Neon Perspective Highway Grid (Anti-Dazzle + Speed-Integrated!)
+    let neonHot = mixColor(rgba(255.0, 45.0, 149.0), accent, 0.52)
+    let neonCyan = rgba(0.0, 245.0, 255.0)
+    let boost = 0.74 + spdFrac * 0.36 + nm * 0.25
+
+    // Longitudinal perspective rails (subtle lean shift, dimmed near bottom dock)
+    let vpx = 512.0 + lean * 1.1
+    var k = -6
+    while k <= 6 {
+        let xb = 512.0 + toDouble(k) * 156.0
+        let isEdge = k == -2 || k == 2
+        let isCenter = k == 0
+        let railCol = isEdge ? neonCyan : (isCenter ? rgba(255.0, 255.0, 255.0) : neonHot)
+        let rAlpha = isEdge ? 0.64 : (isCenter ? 0.16 : 0.32 * boost)
+        let rw = isEdge ? 2.1 : 1.2
+        canvas.drawLine(x1: vpx, y1: gnHorizon, x2: xb, y2: 480.0, color: withAlpha(railCol, rAlpha), width: rw, cap: DashLineCap.butt)
+        k = k + 1
+    }
+
+    // Horizontal rushing neon waves driven by calm ctx.fx.neonGridPhase (0 km/h = STILL!)
     var j = 0
-    while j < 12 {
-        let p = orFrac(toDouble(j) / 12.0 + t * gs)
+    while j < 11 {
+        let p = gnFrac(toDouble(j) / 11.0 + gridPhase)
         if p >= 0.03 {
-            let pp = p * p * (0.62 + 0.38 * p)
-            let yy = 248.0 + 232.0 * pp
-            let a = dClamp((0.16 + 0.56 * p) * (0.85 + 0.35 * nm), 0.0, 1.0)
-            canvas.fillRect(rect: DashRect(x: 0.0, y: yy, width: 1024.0, height: 0.9 + 1.9 * p), color: withAlpha(accent, a))
+            let depth = p * p * (0.58 + 0.42 * p)
+            let yy = gnHorizon + (480.0 - gnHorizon) * depth
+            // Foreground anti-dazzle envelope: brightest in open mid-road (260..342), softly dims under dock (y > 342)
+            let dockFade = yy <= 342.0 ? 1.0 : dLerp(1.0, 0.26, dClamp((yy - 342.0) / 92.0, 0.0, 1.0))
+            let a = dClamp((0.18 + 0.68 * p) * boost * dockFade, 0.0, 0.92)
+            let lw = 1.0 + 1.8 * p
+            let rowCol = j % 3 == 0 ? mixColor(neonCyan, neonHot, 0.42) : neonHot
+            canvas.fillRect(rect: DashRect(x: 0.0, y: yy - lw * 1.1, width: 1024.0, height: lw * 3.2), color: withAlpha(rowCol, a * 0.24))
+            canvas.fillRect(rect: DashRect(x: 0.0, y: yy, width: 1024.0, height: lw), color: withAlpha(mixColor(rowCol, rgba(255.0, 255.0, 255.0), 0.24 * p), a))
         }
         j = j + 1
     }
-    // 纵向网格线（消失点随倾角左右偏移 = 压弯时地面轻摆）
-    let vpx = 512.0 + lean * 1.0
-    var k = 0
-    while k <= 12 {
-        let xb = 512.0 + (toDouble(k) - 6.0) * 176.0
-        canvas.drawLine(x1: vpx, y1: 248.0, x2: xb, y2: 480.0, color: withAlpha(accent, 0.46 + 0.20 * nm), width: 1.5, cap: DashLineCap.butt)
-        k = k + 1
-    }
-    // 视平线光带
-    canvas.fillRect(rect: DashRect(x: 0.0, y: 240.0, width: 1024.0, height: 14.0), color: withAlpha(accent, 0.20 + 0.12 * nm))
-    canvas.fillRect(rect: DashRect(x: 0.0, y: 246.6, width: 1024.0, height: 2.8), color: withAlpha(accent, 0.95))
-    canvas.fillRect(rect: DashRect(x: 0.0, y: 247.4, width: 1024.0, height: 1.0), color: rgba(255.0, 240.0, 255.0, 0.55))
+
+    // Blazing Neon Horizon Laser Strip
+    canvas.fillRect(rect: DashRect(x: 0.0, y: gnHorizon - 8.0, width: 1024.0, height: 16.0), color: withAlpha(neonHot, 0.24 + 0.14 * nm))
+    canvas.fillRect(rect: DashRect(x: 0.0, y: gnHorizon - 1.5, width: 1024.0, height: 3.0), color: withAlpha(neonHot, 0.95))
+    canvas.fillRect(rect: DashRect(x: 0.0, y: gnHorizon - 0.5, width: 1024.0, height: 1.1), color: rgba(255.0, 250.0, 255.0, 0.85))
 }
 
-// 封面：宿主动态专辑封面优先，否则画一张迷你“夕阳 + 网格”占位
-private func orCover(canvas: DashCanvas, _ s: TelemetrySnapshot, _ x: Double, _ y: Double, _ sz: Double, _ alpha: Double, _ accent: DashColor) {
-    if s.mediaHasArt {
-        canvas.drawImage(name: "__media_album_art", cx: x + sz * 0.5, cy: y + sz * 0.5, width: sz, height: sz, alpha: alpha)
-        return
-    }
+// MARK: - Top-Right Synced Neon Tribute Header ("SALUTE FOR GEMINI NEON")
+
+private func gnDrawTopRightTribute(canvas: DashCanvas, _ spdMid: DashColor, _ spdFrac: Double) {
+    let col = mixColor(spdMid, rgba(255.0, 255.0, 255.0), 0.22)
+    let glow = withAlpha(spdMid, 0.72 + spdFrac * 0.26)
+    gnCrispText(
+        canvas, "SALUTE FOR GEMINI NEON", 986.0, 34.0, 14.5,
+        DashFontWeight.heavy, withAlpha(col, 0.96), DashTextAlign.right, 0.14, 2.2, glow
+    )
+    let lineW = 148.0 + spdFrac * 96.0
     canvas.fillLinearGradient(
-        rect: DashRect(x: x, y: y, width: sz, height: sz),
-        x1: 0.0, y1: y, x2: 0.0, y2: y + sz,
-        colors: [rgba(26.0, 7.0, 51.0, alpha), rgba(58.0, 12.0, 68.0, alpha)],
+        rect: DashRect(x: 986.0 - lineW, y: 49.0, width: lineW, height: 1.8),
+        x1: 986.0 - lineW, y1: 49.0, x2: 986.0, y2: 49.0,
+        colors: [rgba(0.0, 0.0, 0.0, 0.0), withAlpha(spdMid, 0.88)],
         locations: [0.0, 1.0]
     )
-    orSun(canvas, x + sz * 0.5, y + sz * 0.72, sz * 0.30, accent)
-    canvas.fillRect(rect: DashRect(x: x, y: y + sz * 0.72, width: sz, height: sz * 0.28), color: rgba(18.0, 4.0, 31.0, alpha))
-    var k = 0
-    while k <= 4 {
-        let xb = x + sz * (0.5 + (toDouble(k) - 2.0) * 0.26)
-        canvas.drawLine(x1: x + sz * 0.5, y1: y + sz * 0.72, x2: xb, y2: y + sz, color: withAlpha(accent, 0.80 * alpha), width: 1.0, cap: DashLineCap.butt)
-        k = k + 1
-    }
-    canvas.drawLine(x1: x, y1: y + sz * 0.84, x2: x + sz, y2: y + sz * 0.84, color: withAlpha(accent, 0.80 * alpha), width: 1.0, cap: DashLineCap.butt)
-    let bc = withAlpha(accent, 0.55 * alpha)
-    canvas.drawLine(x1: x, y1: y, x2: x + sz, y2: y, color: bc, width: 1.2, cap: DashLineCap.butt)
-    canvas.drawLine(x1: x, y1: y + sz, x2: x + sz, y2: y + sz, color: bc, width: 1.2, cap: DashLineCap.butt)
-    canvas.drawLine(x1: x, y1: y, x2: x, y2: y + sz, color: bc, width: 1.2, cap: DashLineCap.butt)
-    canvas.drawLine(x1: x + sz, y1: y, x2: x + sz, y2: y + sz, color: bc, width: 1.2, cap: DashLineCap.butt)
 }
 
-// 巨型铬金速度数字（右对齐锚定 · 骑行 330 / 音乐 90% = 297）
-private func orNumeral(canvas: DashCanvas, _ s: TelemetrySnapshot, _ mode: Int, _ accent: DashColor, _ mx: Double, _ t: Double, _ nm: Double) {
-    let glyph = orGlyph(s, mode)
-    let lock = glyph == "P" || glyph == "H" || glyph == "R" || glyph == "N"
-    var size = 330.0
+// MARK: - Hero Speed Numeral (Right-Anchored · 0–72 km/h Neon Spectrum)
+
+private func gnDrawSpeedHero(canvas: DashCanvas, _ s: TelemetrySnapshot, _ mode: Int, _ accent: DashColor, _ spdMid: DashColor, _ spdBot: DashColor, _ spdFrac: Double, _ musicMix: Double, _ t: Double, _ nm: Double) {
+    let lock = gnLockGlyph(mode)
+    let glyph = lock != "" ? lock : dashboardSpeedText(s)
+    let isLocked = lock != ""
+    var size = dLerp(290.0, 260.0, musicMix)
     if strLen(glyph) >= 3 {
-        size = 248.0
-    } else if lock {
-        size = 356.0
+        size = dLerp(222.0, 206.0, musicMix)
+    } else if isLocked {
+        size = dLerp(310.0, 276.0, musicMix)
     }
-    size = size * dLerp(1.0, 0.9, mx)
-    let cy = dLerp(206.0, 204.0, mx)
-    let nx = 956.0 + dSin(t * 72.0) * 2.6 * nm
-    let lcol = withAlpha(accent, 0.95)
-    let lglow = withAlpha(accent, 0.65)
-    let label = orLockLabel(mode)
-    if label != "" {
-        canvas.drawText(text: label, x: 982.0, y: dLerp(354.0, 348.0, mx), size: dLerp(22.0, 20.0, mx), weight: DashFontWeight.bold, color: lcol, align: DashTextAlign.right, glowColor: lglow, kern: dLerp(8.0, 7.0, mx))
-    } else {
-        canvas.drawText(text: "KM/H", x: 982.0, y: dLerp(354.0, 348.0, mx), size: dLerp(22.0, 20.0, mx), weight: DashFontWeight.bold, color: lcol, align: DashTextAlign.right, glowColor: lglow, kern: dLerp(8.0, 7.0, mx))
+    let cy = dLerp(202.0, 194.0, musicMix)
+    let nx = 986.0 + dSin(t * 72.0) * 2.4 * nm
+    let activeMid = isLocked ? accent : spdMid
+    let activeBot = isLocked ? mixColor(accent, rgba(20.0, 10.0, 40.0), 0.25) : spdBot
+
+    // High-speed Neon Chromatic Aberration Split (ramps up 56..72 km/h or Nitro!)
+    let overdrive = isLocked ? 0.0 : dClamp((s.speedKmh - 56.0) / 16.0, 0.0, 1.0)
+    let chroma = dMax(overdrive, nm)
+    if chroma > 0.02 {
+        let off = 6.0 * chroma
+        canvas.drawText(text: glyph, x: nx - off, y: cy, size: size, weight: DashFontWeight.heavy, color: rgba(0.0, 245.0, 255.0, 0.44 * chroma), align: DashTextAlign.right, skew: 0.14, kern: -0.015 * size)
+        canvas.drawText(text: glyph, x: nx + off, y: cy, size: size, weight: DashFontWeight.heavy, color: rgba(255.0, 24.0, 72.0, 0.48 * chroma), align: DashTextAlign.right, skew: 0.14, kern: -0.015 * size)
     }
-    // 氮气：铬字青/品红双色散
-    if nm > 0.01 {
-        let off = 6.5 * nm
-        canvas.drawText(text: glyph, x: nx - off, y: cy, size: size, weight: DashFontWeight.heavy, color: rgba(95.0, 246.0, 255.0, 0.60 * nm), align: DashTextAlign.right, skew: 0.14, kern: -0.015 * size)
-        canvas.drawText(text: glyph, x: nx + off, y: cy, size: size, weight: DashFontWeight.heavy, color: rgba(255.0, 45.0, 149.0, 0.60 * nm), align: DashTextAlign.right, skew: 0.14, kern: -0.015 * size)
-    }
+
     canvas.drawGradientText(
         text: glyph, x: nx, y: cy, size: size,
-        colors: [rgba(255.0, 255.0, 255.0), mixColor(accent, rgba(255.0, 255.0, 255.0), 0.35), accent, mixColor(accent, rgba(255.0, 210.0, 74.0), 0.30)],
-        glowColor: withAlpha(accent, 0.45 + 0.45 * nm),
+        colors: [rgba(255.0, 255.0, 255.0), activeMid, activeBot],
+        glowColor: withAlpha(activeMid, 0.58 + 0.34 * dMax(spdFrac, nm)),
         skew: 0.14, align: DashTextAlign.right, kern: -0.015 * size, horizontal: false
     )
+
+    // Unit + Calibrated Neon Speed Bar right underneath
+    let unitY = dLerp(320.0, 308.0, musicMix)
+    let unitText = isLocked ? gnGearName(mode) : "KM/H"
+    gnCrispText(canvas, unitText, nx, unitY, 20.0, DashFontWeight.heavy, withAlpha(activeMid, 0.98), DashTextAlign.right, 0.14, 3.0, withAlpha(activeMid, 0.72))
+
+    let bw = 250.0
+    let bx = nx - bw
+    let by = unitY + 17.0
+    canvas.drawPill(rect: DashRect(x: bx, y: by, width: bw, height: 7.0), fill: rgba(255.0, 255.0, 255.0, 0.14), stroke: rgba(0.0, 0.0, 0.0, 0.0), radius: 3.5)
+    if !isLocked && spdFrac > 0.01 {
+        let fw = dMax(10.0, bw * spdFrac)
+        canvas.fillLinearGradient(
+            rect: DashRect(x: bx, y: by, width: fw, height: 7.0),
+            x1: bx, y1: by, x2: bx + bw, y2: by,
+            colors: [rgba(95.0, 246.0, 255.0), rgba(218.0, 68.0, 255.0), rgba(255.0, 184.0, 48.0), rgba(255.0, 24.0, 72.0)],
+            locations: [0.0, 0.35, 0.70, 1.0]
+        )
+    }
 }
 
-// 骑行态左栏：GEAR 标签 + 斜体档位大字 + 4 格斜切档位条 + 数据卡
-private func orRidingLeft(
-    canvas: DashCanvas,
-    ctx: DashThemeContext,
-    s: TelemetrySnapshot,
-    mode: Int,
-    accent: DashColor,
-    gearName: String,
-    gearRaw: Int,
-    kw: Double,
-    isRegen: Bool,
-    alpha: Double
-) {
-    if alpha <= 0.01 { return }
-    canvas.setFontDesign(design: DashFontDesign.mecha)
-    let x0 = 48.0
-    let two = orTwoLine(mode)
-    let paper = rgba(245.0, 240.0, 255.0, alpha)
-    canvas.drawText(text: orGearCode(mode, gearRaw), x: x0, y: 88.0, size: 18.0, weight: DashFontWeight.bold, color: withAlpha(accent, alpha), align: DashTextAlign.left, glowColor: withAlpha(accent, 0.55 * alpha), kern: 4.0)
-    if two {
-        canvas.drawText(text: orWord(mode, 0), x: x0 - 2.0, y: 120.0, size: 50.0, weight: DashFontWeight.heavy, color: withAlpha(accent, alpha), align: DashTextAlign.left, glowColor: withAlpha(accent, 0.75 * alpha), skew: 0.16)
-        canvas.drawText(text: orWord(mode, 1), x: x0 - 2.0, y: 170.0, size: 50.0, weight: DashFontWeight.heavy, color: withAlpha(accent, alpha), align: DashTextAlign.left, glowColor: withAlpha(accent, 0.75 * alpha), skew: 0.16)
-    } else {
-        let gl = strLen(gearName)
-        let ns = gl >= 7 ? 58.0 : 66.0
-        canvas.drawText(text: gearName, x: x0 - 2.0, y: 150.0, size: ns, weight: DashFontWeight.heavy, color: withAlpha(accent, alpha), align: DashTextAlign.left, glowColor: withAlpha(accent, 0.75 * alpha), skew: 0.16)
-    }
-    // 4 格斜切档位条（正向档点亮当前档）
-    let lit = (mode >= 1 && mode <= 4) ? mode - 1 : -1
+// MARK: - Left Zone: Open-Sky Riding Gear Hero <-> Spacious Translucent Music Stage
+
+private func gnDrawRidingLeft(canvas: DashCanvas, _ mode: Int, _ accent: DashColor, _ alpha: Double) {
+    if alpha <= 0.02 { return }
+    gnCrispText(canvas, "ZEEHO AE5i · GEMINI NEON", 36.0, 44.0, 15.0, DashFontWeight.bold, rgba(95.0, 246.0, 255.0, alpha), DashTextAlign.left, 0.0, 2.6, rgba(95.0, 246.0, 255.0, 0.55 * alpha))
+    let gName = gnGearName(mode)
+    let gSz = strLen(gName) > 7 ? 56.0 : 68.0
+    gnCrispText(canvas, gName, 34.0, 118.0, gSz, DashFontWeight.heavy, withAlpha(accent, alpha), DashTextAlign.left, 0.16, 1.2, withAlpha(accent, 0.72 * alpha))
+
+    let lit = (mode >= 1 && mode <= 4) ? mode : 0
     var i = 0
     while i < 4 {
-        let bx = x0 + toDouble(i) * 78.0
-        let by = 204.0
-        let bw = 58.0
-        let bh = 10.0
-        let sk = 3.4
+        let bx = 38.0 + toDouble(i) * 74.0
+        let by = 170.0
+        let bw = 56.0
+        let bh = 11.0
+        let sk = 6.0
         let bar = DashPath()
         bar.moveTo(bx + sk, by)
         bar.lineTo(bx + bw + sk, by)
         bar.lineTo(bx + bw, by + bh)
         bar.lineTo(bx, by + bh)
         bar.close()
-        if i == lit {
-            canvas.fillPath(path: bar, color: withAlpha(accent, alpha))
-            canvas.fillRect(rect: DashRect(x: bx - 2.0, y: by + bh + 4.0, width: bw + 2.0, height: 2.0), color: withAlpha(accent, 0.35 * alpha))
-        } else {
-            canvas.fillPath(path: bar, color: rgba(61.0, 34.0, 88.0, 0.95 * alpha))
-        }
+        canvas.fillPath(path: bar, color: i < lit ? withAlpha(accent, alpha) : rgba(255.0, 255.0, 255.0, 0.14 * alpha))
         i = i + 1
     }
-    // 数据卡
-    let cx0 = 44.0
-    let cy0 = 252.0
-    orPanel(canvas, cx0, cy0, 354.0, 186.0, 7.0, rgba(9.0, 3.0, 20.0, 0.80 * alpha), rgba(255.0, 45.0, 149.0, 0.42 * alpha), 1.3)
-    canvas.fillRect(rect: DashRect(x: cx0 + 12.0, y: cy0 - 1.5, width: 46.0, height: 3.0), color: withAlpha(accent, 0.95 * alpha))
-    let low = ctx.battery.hasData && (ctx.battery.percent ?? 0.0) <= 15.0
-    let pct = ctx.battery.hasData ? ctx.battery.percentText : "--"
-    let cyan = rgba(95.0, 246.0, 255.0, alpha)
-    let red = rgba(255.0, 72.0, 88.0, alpha)
-    let grn = rgba(70.0, 238.0, 158.0, alpha)
-    let lab = rgba(255.0, 155.0, 233.0, 0.88 * alpha)
-    canvas.drawText(text: "BATTERY", x: 62.0, y: 278.0, size: 15.5, weight: DashFontWeight.bold, color: lab, align: DashTextAlign.left, kern: 2.0)
-    canvas.drawText(text: pct, x: 382.0, y: 278.0, size: 20.0, weight: DashFontWeight.bold, color: low ? red : cyan, align: DashTextAlign.right)
-    canvas.drawText(text: "RANGE", x: 62.0, y: 310.5, size: 15.5, weight: DashFontWeight.bold, color: lab, align: DashTextAlign.left, kern: 2.0)
-    canvas.drawText(text: orRangeText(s), x: 382.0, y: 310.5, size: 20.0, weight: DashFontWeight.bold, color: cyan, align: DashTextAlign.right)
-    canvas.drawText(text: "POWER", x: 62.0, y: 343.0, size: 15.5, weight: DashFontWeight.bold, color: lab, align: DashTextAlign.left, kern: 2.0)
-    canvas.drawText(text: orPowerText(kw), x: 382.0, y: 343.0, size: 20.0, weight: DashFontWeight.bold, color: isRegen ? grn : cyan, align: DashTextAlign.right)
-    canvas.drawText(text: "VOLT", x: 62.0, y: 375.5, size: 15.5, weight: DashFontWeight.bold, color: lab, align: DashTextAlign.left, kern: 2.0)
-    canvas.drawText(text: orVoltText(ctx), x: 382.0, y: 375.5, size: 20.0, weight: DashFontWeight.bold, color: cyan, align: DashTextAlign.right)
-    canvas.drawText(text: "TRIP", x: 62.0, y: 408.0, size: 15.5, weight: DashFontWeight.bold, color: lab, align: DashTextAlign.left, kern: 2.0)
-    canvas.drawText(text: "\(fmt1(s.displayedTripDistanceKm)) km", x: 382.0, y: 408.0, size: 20.0, weight: DashFontWeight.bold, color: cyan, align: DashTextAlign.right)
 }
 
-// 音乐态左紧凑条：电量% / 续航 km / 功率 / 电压 / 行程 / 信号律动 / 时钟
-private func orMusicStrip(
-    canvas: DashCanvas,
-    ctx: DashThemeContext,
-    s: TelemetrySnapshot,
-    mode: Int,
-    accent: DashColor,
-    gearName: String,
-    gearRaw: Int,
-    kw: Double,
-    isRegen: Bool,
-    t: Double,
-    alpha: Double
-) {
-    let lx = 32.0
-    let ly = 30.0
-    let xl = 48.0
-    let xr = 214.0
-    orPanel(canvas, lx, ly, 196.0, 422.0, 10.0, rgba(8.0, 3.0, 18.0, 0.78 * alpha), rgba(255.0, 45.0, 149.0, 0.32 * alpha), 1.2)
-    canvas.fillRect(rect: DashRect(x: lx + 1.0, y: ly, width: 194.0, height: 3.0), color: withAlpha(accent, 0.95 * alpha))
-    canvas.setFontDesign(design: DashFontDesign.mecha)
-    let paper = rgba(245.0, 240.0, 255.0, alpha)
-    let mut = rgba(176.0, 122.0, 184.0, 0.95 * alpha)
-    let cyan = rgba(95.0, 246.0, 255.0, 0.92 * alpha)
-    let two = orTwoLine(mode)
-    let low = ctx.battery.hasData && (ctx.battery.percent ?? 0.0) <= 15.0
-    let pct = ctx.battery.hasData ? ctx.battery.percentText : "--"
+private func gnDrawMusicStage(canvas: DashCanvas, _ ctx: DashThemeContext, _ s: TelemetrySnapshot, _ accent: DashColor, _ t: Double, _ alpha: Double) {
+    if alpha <= 0.02 { return }
+    let x = 28.0
+    let y = 22.0
+    let w = 556.0
+    let h = 304.0
+    gnGlassCard(canvas, x, y, w, h, 14.0, rgba(95.0, 246.0, 255.0), accent, alpha)
 
-    canvas.drawText(text: orGearCode(mode, gearRaw), x: xl, y: 58.0, size: 12.0, weight: DashFontWeight.bold, color: withAlpha(accent, alpha), align: DashTextAlign.left, kern: 2.5)
-    canvas.drawText(text: gearName, x: xl, y: 82.0, size: two ? 13.5 : 17.0, weight: DashFontWeight.heavy, color: paper, align: DashTextAlign.left, glowColor: withAlpha(accent, 0.55 * alpha), skew: 0.12, kern: two ? 0.4 : 0.0)
-    canvas.fillRect(rect: DashRect(x: xl, y: 95.0, width: xr - xl, height: 1.0), color: rgba(120.0, 60.0, 150.0, 0.45 * alpha))
-    canvas.drawText(text: "BATTERY", x: xl, y: 113.0, size: 11.5, weight: DashFontWeight.bold, color: mut, align: DashTextAlign.left, kern: 2.0)
-    canvas.drawText(text: pct, x: xl - 2.0, y: 148.0, size: 38.0, weight: DashFontWeight.heavy, color: low ? rgba(255.0, 72.0, 88.0, alpha) : paper, align: DashTextAlign.left)
-    canvas.setFontDesign(design: DashFontDesign.standard)
-    canvas.drawText(text: "续航 \(orRangeText(s))", x: xl, y: 174.0, size: 13.0, weight: DashFontWeight.medium, color: cyan, align: DashTextAlign.left)
-    canvas.setFontDesign(design: DashFontDesign.mecha)
-    canvas.fillRect(rect: DashRect(x: xl, y: 188.0, width: xr - xl, height: 1.0), color: rgba(120.0, 60.0, 150.0, 0.45 * alpha))
-    canvas.drawText(text: "POWER", x: xl, y: 206.0, size: 11.5, weight: DashFontWeight.bold, color: mut, align: DashTextAlign.left, kern: 2.0)
-    canvas.drawText(text: orPowerText(kw), x: xl, y: 230.0, size: 20.0, weight: DashFontWeight.bold, color: isRegen ? rgba(70.0, 238.0, 158.0, alpha) : paper, align: DashTextAlign.left)
-    canvas.drawText(text: "VOLT", x: xl, y: 254.0, size: 11.5, weight: DashFontWeight.bold, color: mut, align: DashTextAlign.left, kern: 2.0)
-    canvas.drawText(text: orVoltText(ctx), x: xl, y: 273.0, size: 14.5, weight: DashFontWeight.bold, color: cyan, align: DashTextAlign.left)
-    canvas.drawText(text: "TRIP", x: xl, y: 297.0, size: 11.5, weight: DashFontWeight.bold, color: mut, align: DashTextAlign.left, kern: 2.0)
-    canvas.drawText(text: "\(fmt1(s.displayedTripDistanceKm)) km", x: xl, y: 316.0, size: 14.5, weight: DashFontWeight.bold, color: cyan, align: DashTextAlign.left)
-    // 信号律动条（6 根）
-    canvas.drawText(text: "SIGNAL", x: xl, y: 342.0, size: 11.5, weight: DashFontWeight.bold, color: mut, align: DashTextAlign.left, kern: 2.0)
-    var i = 0
-    while i < 6 {
-        let eh = 6.0 + 24.0 * dAbs(dSin(t * 3.4 + toDouble(i) * 1.1)) * (0.55 + 0.45 * dAbs(dSin(toDouble(i) * 1.7 + 0.4)))
-        canvas.fillRect(rect: DashRect(x: xl + toDouble(i) * 13.0, y: 396.0 - eh, width: 8.0, height: eh), color: withAlpha(mixColor(accent, rgba(95.0, 246.0, 255.0), toDouble(i) / 5.0), 0.86 * alpha))
-        i = i + 1
+    let ax = x + 18.0
+    let ay = y + 18.0
+    let asz = 74.0
+    if s.mediaHasArt {
+        canvas.drawImage(name: "__media_album_art", cx: ax + asz * 0.5, cy: ay + asz * 0.5, width: asz, height: asz, alpha: alpha)
+    } else {
+        canvas.fillLinearGradient(
+            rect: DashRect(x: ax, y: ay, width: asz, height: asz),
+            x1: ax, y1: ay, x2: ax + asz, y2: ay + asz,
+            colors: [withAlpha(accent, 0.85 * alpha), rgba(0.0, 245.0, 255.0, 0.85 * alpha)],
+            locations: [0.0, 1.0]
+        )
+        canvas.drawText(text: "NEON", x: ax + asz * 0.5, y: ay + asz * 0.52, size: 18.0, weight: DashFontWeight.heavy, color: rgba(9.0, 4.0, 22.0, alpha), align: DashTextAlign.center)
     }
-    canvas.drawText(text: "OUTRUN 86", x: xl, y: 420.0, size: 11.0, weight: DashFontWeight.bold, color: rgba(255.0, 45.0, 149.0, 0.75 * alpha), align: DashTextAlign.left, kern: 3.0)
-    canvas.drawText(text: snapshotClockText(s), x: xl, y: 442.0, size: 18.0, weight: DashFontWeight.bold, color: paper, align: DashTextAlign.left, kern: 1.5)
-}
 
-// 音乐态中栏：封面 + 歌名 + 霓虹大字歌词 + 进度
-private func orMusicLyric(
-    canvas: DashCanvas,
-    ctx: DashThemeContext,
-    s: TelemetrySnapshot,
-    accent: DashColor,
-    alpha: Double
-) {
-    let mx0 = 236.0
-    let my0 = 30.0
-    orPanel(canvas, mx0, my0, 362.0, 300.0, 10.0, rgba(10.0, 3.0, 24.0, 0.94 * alpha), rgba(95.0, 246.0, 255.0, 0.30 * alpha), 1.2)
-    canvas.fillRect(rect: DashRect(x: mx0 + 16.0, y: my0, width: 52.0, height: 3.0), color: rgba(95.0, 246.0, 255.0, 0.85 * alpha))
-    let lx0 = 252.0
-    let lx1 = 582.0
-    orCover(canvas, s, lx0, 46.0, 84.0, alpha, accent)
     canvas.setFontDesign(design: DashFontDesign.mecha)
-    canvas.drawText(text: "NOW PLAYING", x: lx0 + 98.0, y: 62.0, size: 10.5, weight: DashFontWeight.bold, color: rgba(255.0, 107.0, 214.0, alpha), align: DashTextAlign.left, kern: 2.5)
+    gnCrispText(canvas, "NOW PLAYING · BLUETOOTH LYRIC", ax + asz + 16.0, ay + 12.0, 11.0, DashFontWeight.bold, rgba(95.0, 246.0, 255.0, alpha), DashTextAlign.left, 0.0, 1.8, rgba(0.0, 0.0, 0.0, 0.0))
+
     canvas.setFontDesign(design: DashFontDesign.standard)
     let titleRaw = strLen(s.mediaAlbum) > 0 ? s.mediaAlbum : (strLen(s.mediaTitle) > 0 ? s.mediaTitle : s.mediaArtist)
     let titleLine = strWrapLine(titleRaw, 22, 0)
     let artistLine = strWrapLine(s.mediaArtist, 28, 0)
     if strLen(titleLine) > 0 {
-        canvas.drawText(text: titleLine, x: lx0 + 98.0, y: 84.0, size: 16.0, weight: DashFontWeight.bold, color: rgba(245.0, 240.0, 255.0, alpha), align: DashTextAlign.left, kern: 0.3)
+        gnCrispText(canvas, titleLine, ax + asz + 16.0, ay + 38.0, 21.0, DashFontWeight.heavy, rgba(255.0, 255.0, 255.0, alpha), DashTextAlign.left, 0.0, 0.3, rgba(0.0, 0.0, 0.0, 0.0))
     }
     if strLen(artistLine) > 0 {
-        canvas.drawText(text: artistLine, x: lx0 + 98.0, y: 104.0, size: 11.5, weight: DashFontWeight.medium, color: rgba(186.0, 170.0, 214.0, 0.90 * alpha), align: DashTextAlign.left, kern: 0.3)
+        gnCrispText(canvas, artistLine, ax + asz + 16.0, ay + 63.0, 14.0, DashFontWeight.medium, rgba(228.0, 220.0, 248.0, 0.92 * alpha), DashTextAlign.left, 0.0, 0.3, rgba(0.0, 0.0, 0.0, 0.0))
     }
+
+    // 6 smooth neon EQ bars top-right inside music card
+    var ei = 0
+    while ei < 6 {
+        let eh = 7.0 + 22.0 * dAbs(dSin(t * 2.8 + toDouble(ei) * 0.95))
+        let ex = x + w - 82.0 + toDouble(ei) * 11.0
+        let ecol = ei % 2 == 0 ? rgba(95.0, 246.0, 255.0, 0.90 * alpha) : withAlpha(accent, 0.90 * alpha)
+        canvas.fillRect(rect: DashRect(x: ex, y: ay + 58.0 - eh, width: 6.0, height: eh), color: ecol)
+        ei = ei + 1
+    }
+
+    canvas.fillRect(rect: DashRect(x: x + 18.0, y: y + 108.0, width: w - 36.0, height: 1.2), color: rgba(95.0, 246.0, 255.0, 0.22 * alpha))
+
+    // Previous Lyric + GIANT Wide Glowing Current Lyrics (2 lines, 516px wide!)
     let prev = ctx.fx.previousMediaTitle
     if strLen(prev) > 0 {
-        canvas.drawText(text: strWrapLine(prev, 30, 0), x: lx0, y: 158.0, size: 13.5, weight: DashFontWeight.medium, color: rgba(170.0, 150.0, 200.0, 0.55 * alpha), align: DashTextAlign.left, kern: 0.4)
+        gnCrispText(canvas, strWrapLine(prev, 34, 0), x + 20.0, y + 140.0, 15.0, DashFontWeight.medium, rgba(210.0, 198.0, 242.0, 0.80 * alpha), DashTextAlign.left, 0.0, 0.3, rgba(0.0, 0.0, 0.0, 0.0))
     }
     let lyric = strLen(ctx.fx.currentMediaTitle) > 0 ? ctx.fx.currentMediaTitle : s.mediaTitle
-    let fade = smoothstep(dClamp(ctx.fx.mediaLyricElapsedSec / 0.40, 0.0, 1.0))
-    let dy = (1.0 - fade) * 12.0
-    let la = alpha * (0.2 + 0.8 * fade)
-    let line0 = strWrapLine(lyric, 18, 0)
-    let line1 = strWrapLine(lyric, 18, 1)
+    let fade = smoothstep(dClamp(ctx.fx.mediaLyricElapsedSec / 0.38, 0.0, 1.0))
+    let dy = (1.0 - fade) * 10.0
+    let la = alpha * (0.25 + 0.75 * fade)
+    let line0 = strWrapLine(lyric, 24, 0)
+    let line1 = strWrapLine(lyric, 24, 1)
     if strLen(line0) > 0 {
-        canvas.drawText(text: line0, x: lx0, y: 206.0 + dy, size: 28.0, weight: DashFontWeight.bold, color: rgba(245.0, 240.0, 255.0, la), align: DashTextAlign.left, kern: 0.5, glowColor: rgba(95.0, 246.0, 255.0, 0.45 * la))
+        gnCrispText(canvas, line0, x + 20.0, y + 190.0 + dy, 31.0, DashFontWeight.heavy, rgba(255.0, 255.0, 255.0, la), DashTextAlign.left, 0.0, 0.4, rgba(0.0, 245.0, 255.0, 0.65 * la))
     }
     if strLen(line1) > 0 {
-        canvas.drawText(text: line1, x: lx0, y: 244.0 + dy, size: 28.0, weight: DashFontWeight.bold, color: rgba(245.0, 240.0, 255.0, la), align: DashTextAlign.left, kern: 0.5, glowColor: rgba(95.0, 246.0, 255.0, 0.45 * la))
+        gnCrispText(canvas, line1, x + 20.0, y + 234.0 + dy, 31.0, DashFontWeight.heavy, rgba(255.0, 255.0, 255.0, la), DashTextAlign.left, 0.0, 0.4, withAlpha(accent, 0.65 * la))
     }
+
+    // Progress Bar & Timers
     canvas.setFontDesign(design: DashFontDesign.mecha)
-    canvas.fillRect(rect: DashRect(x: lx0, y: 270.0, width: 58.0 * fade, height: 3.0), color: withAlpha(accent, alpha))
     let prog = dClamp(s.mediaProgress, 0.0, 1.0)
-    canvas.fillRect(rect: DashRect(x: lx0, y: 290.0, width: lx1 - lx0, height: 2.0), color: rgba(70.0, 40.0, 100.0, 0.9 * alpha))
-    if prog > 0.004 {
-        canvas.fillRect(rect: DashRect(x: lx0, y: 290.0, width: (lx1 - lx0) * prog, height: 2.0), color: withAlpha(accent, alpha))
+    let py = y + 272.0
+    let pw = w - 36.0
+    canvas.drawPill(rect: DashRect(x: x + 18.0, y: py, width: pw, height: 5.0), fill: rgba(255.0, 255.0, 255.0, 0.16 * alpha), stroke: rgba(0.0, 0.0, 0.0, 0.0), radius: 2.5)
+    if prog > 0.005 {
+        canvas.fillLinearGradient(
+            rect: DashRect(x: x + 18.0, y: py, width: dMax(6.0, pw * prog), height: 5.0),
+            x1: x + 18.0, y1: py, x2: x + 18.0 + pw, y2: py,
+            colors: [rgba(0.0, 245.0, 255.0, alpha), withAlpha(accent, alpha)],
+            locations: [0.0, 1.0]
+        )
     }
-    canvas.drawText(text: orFmtMMSS(s.mediaDurationSec * prog), x: lx0, y: 312.0, size: 11.0, weight: DashFontWeight.medium, color: rgba(176.0, 122.0, 184.0, 0.95 * alpha), align: DashTextAlign.left, kern: 0.6)
-    canvas.drawText(text: orFmtMMSS(s.mediaDurationSec), x: lx1, y: 312.0, size: 11.0, weight: DashFontWeight.medium, color: rgba(176.0, 122.0, 184.0, 0.95 * alpha), align: DashTextAlign.right, kern: 0.6)
+    gnCrispText(canvas, gnFmtMMSS(s.mediaDurationSec * prog), x + 18.0, py + 17.0, 12.0, DashFontWeight.bold, rgba(220.0, 232.0, 248.0, 0.90 * alpha), DashTextAlign.left, 0.0, 0.6, rgba(0.0, 0.0, 0.0, 0.0))
+    gnCrispText(canvas, gnFmtMMSS(s.mediaDurationSec), x + w - 18.0, py + 17.0, 12.0, DashFontWeight.bold, rgba(220.0, 232.0, 248.0, 0.90 * alpha), DashTextAlign.right, 0.0, 0.6, rgba(0.0, 0.0, 0.0, 0.0))
 }
 
-// SPORT 切档过场（1.20s：霓虹百叶合拢 → 夕阳下的 ZEEHO SPORT 铬字 + 重影收敛 → 百叶退场）
-private func orCinema(canvas: DashCanvas, _ s: Double) {
+// MARK: - Bottom Full-Width Translucent Telemetry Dock (Always Large & Spacious!)
+
+private func gnDrawBottomDock(canvas: DashCanvas, _ ctx: DashThemeContext, _ s: TelemetrySnapshot, _ mode: Int, _ accent: DashColor, _ kw: Double, _ isRegen: Bool, _ skyLabel: String) {
+    let x = 28.0
+    let y = 358.0
+    let w = 968.0
+    let h = 100.0
+    gnGlassCard(canvas, x, y, w, h, 14.0, rgba(255.0, 45.0, 149.0), accent, 1.0)
+
+    let batPct = ctx.battery.percent ?? 0
+    let low = ctx.battery.hasData && batPct <= 20
+    let batStr = ctx.battery.hasData ? "\(batPct)%" : "--"
+    var voltStr = "-- V"
+    if let v = ctx.battery.voltageVolts { voltStr = "\(fmt1(v)) V" }
+    var rngStr = "-- km"
+    if let rKm = s.vehicleRangeKm { rngStr = "\(roundInt(rKm)) km" }
+    let kwStr = isRegen ? "-\(fmt1(dAbs(kw))) kW" : "\(fmt1(dMax(0.0, kw))) kW"
+    let kwCol = isRegen ? rgba(46.0, 238.0, 168.0) : (kw > 4.0 ? rgba(255.0, 77.0, 109.0) : rgba(255.0, 184.0, 48.0))
+    let kwSub = isRegen ? "REGEN ACTIVE" : (kw > 4.0 ? "HIGH BOOST" : "DRIVE FLOW")
+
+    let cw = w / 5.0
+    var i = 0
+    while i < 5 {
+        let cx = x + toDouble(i) * cw
+        if i > 0 {
+            canvas.fillRect(rect: DashRect(x: cx, y: y + 18.0, width: 1.2, height: h - 36.0), color: rgba(255.0, 255.0, 255.0, 0.14))
+        }
+        canvas.setFontDesign(design: DashFontDesign.mecha)
+        if i == 0 {
+            gnCrispText(canvas, "MODE / GEAR", cx + 18.0, y + 21.0, 11.5, DashFontWeight.bold, rgba(226.0, 192.0, 248.0, 0.92), DashTextAlign.left, 0.0, 1.4, rgba(0.0, 0.0, 0.0, 0.0))
+            gnCrispText(canvas, gnGearShort(mode), cx + 18.0, y + 54.0, 28.0, DashFontWeight.heavy, accent, DashTextAlign.left, 0.14, 0.8, withAlpha(accent, 0.55))
+            gnCrispText(canvas, gnGearCode(mode), cx + 18.0, y + 83.0, 12.0, DashFontWeight.bold, rgba(204.0, 222.0, 245.0, 0.90), DashTextAlign.left, 0.0, 1.0, rgba(0.0, 0.0, 0.0, 0.0))
+        } else if i == 1 {
+            let bCol = low ? rgba(255.0, 68.0, 86.0) : rgba(95.0, 246.0, 255.0)
+            gnCrispText(canvas, "BATTERY", cx + 18.0, y + 21.0, 11.5, DashFontWeight.bold, rgba(226.0, 192.0, 248.0, 0.92), DashTextAlign.left, 0.0, 1.4, rgba(0.0, 0.0, 0.0, 0.0))
+            gnCrispText(canvas, batStr, cx + 18.0, y + 54.0, 34.0, DashFontWeight.heavy, bCol, DashTextAlign.left, 0.14, 0.4, withAlpha(bCol, 0.48))
+            gnCrispText(canvas, voltStr, cx + 18.0, y + 83.0, 12.5, DashFontWeight.bold, rgba(204.0, 222.0, 245.0, 0.90), DashTextAlign.left, 0.0, 0.8, rgba(0.0, 0.0, 0.0, 0.0))
+        } else if i == 2 {
+            gnCrispText(canvas, "EST. RANGE", cx + 18.0, y + 21.0, 11.5, DashFontWeight.bold, rgba(226.0, 192.0, 248.0, 0.92), DashTextAlign.left, 0.0, 1.4, rgba(0.0, 0.0, 0.0, 0.0))
+            gnCrispText(canvas, rngStr, cx + 18.0, y + 54.0, 32.0, DashFontWeight.heavy, rgba(248.0, 250.0, 252.0), DashTextAlign.left, 0.14, 0.4, rgba(255.0, 255.0, 255.0, 0.30))
+            gnCrispText(canvas, "AUTO-LEARNED", cx + 18.0, y + 83.0, 11.5, DashFontWeight.bold, rgba(204.0, 222.0, 245.0, 0.88), DashTextAlign.left, 0.0, 1.0, rgba(0.0, 0.0, 0.0, 0.0))
+        } else if i == 3 {
+            gnCrispText(canvas, "POWER", cx + 18.0, y + 21.0, 11.5, DashFontWeight.bold, rgba(226.0, 192.0, 248.0, 0.92), DashTextAlign.left, 0.0, 1.4, rgba(0.0, 0.0, 0.0, 0.0))
+            gnCrispText(canvas, kwStr, cx + 18.0, y + 54.0, 31.0, DashFontWeight.heavy, kwCol, DashTextAlign.left, 0.14, 0.4, withAlpha(kwCol, 0.50))
+            gnCrispText(canvas, kwSub, cx + 18.0, y + 83.0, 11.5, DashFontWeight.bold, rgba(204.0, 222.0, 245.0, 0.88), DashTextAlign.left, 0.0, 1.0, rgba(0.0, 0.0, 0.0, 0.0))
+        } else {
+            gnCrispText(canvas, "TRIP · TIME", cx + 18.0, y + 21.0, 11.5, DashFontWeight.bold, rgba(226.0, 192.0, 248.0, 0.92), DashTextAlign.left, 0.0, 1.4, rgba(0.0, 0.0, 0.0, 0.0))
+            gnCrispText(canvas, "\(fmt1(s.displayedTripDistanceKm)) km", cx + 18.0, y + 54.0, 26.0, DashFontWeight.heavy, rgba(226.0, 232.0, 240.0), DashTextAlign.left, 0.14, 0.4, rgba(95.0, 246.0, 255.0, 0.30))
+            canvas.setFontDesign(design: DashFontDesign.standard)
+            gnCrispText(canvas, "\(snapshotClockText(s)) · \(skyLabel)", cx + 18.0, y + 83.0, 12.0, DashFontWeight.bold, rgba(204.0, 222.0, 245.0, 0.90), DashTextAlign.left, 0.0, 0.4, rgba(0.0, 0.0, 0.0, 0.0))
+            canvas.setFontDesign(design: DashFontDesign.mecha)
+        }
+        i = i + 1
+    }
+}
+
+// MARK: - Preserved 1.20s SPORT Neon-Blinds Entry Cinema (mode == 4 ONLY!)
+
+private func gnSportCinema(canvas: DashCanvas, _ el: Double) {
     let cA = rgba(255.0, 45.0, 149.0)
     let cB = rgba(95.0, 246.0, 255.0)
     canvas.setFontDesign(design: DashFontDesign.mecha)
-    if s < 0.26 {
-        let p1 = smoothstep(dClamp(s / 0.26, 0.0, 1.0))
+    if el < 0.26 {
+        let p1 = smoothstep(dClamp(el / 0.26, 0.0, 1.0))
         let w = 1024.0 * p1
         var i = 0
         while i < 7 {
@@ -807,14 +758,14 @@ private func orCinema(canvas: DashCanvas, _ s: Double) {
             }
             i = i + 1
         }
-    } else if s < 0.86 {
+    } else if el < 0.86 {
         canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0), color: rgba(12.0, 3.0, 26.0))
-        let pp = (s - 0.26) / 0.60
+        let pp = (el - 0.26) / 0.60
         let conv = smoothstep(dClamp(pp / 0.75, 0.0, 1.0))
         canvas.drawRadialGradient(cx: 190.0, cy: 322.0, radius: 240.0, colors: [rgba(255.0, 170.0, 110.0, 0.42), rgba(255.0, 45.0, 149.0, 0.0)], locations: [0.0, 1.0])
-        orSun(canvas, 190.0, 322.0, 132.0, rgba(255.0, 32.0, 62.0))
+        gnDrawSun(canvas, 190.0, 322.0, 130.0, rgba(255.0, 236.0, 98.0), rgba(255.0, 136.0, 52.0), rgba(255.0, 32.0, 62.0), rgba(18.0, 4.0, 31.0))
         canvas.fillRect(rect: DashRect(x: 0.0, y: 322.0, width: 1024.0, height: 158.0), color: rgba(18.0, 4.0, 31.0))
-        canvas.fillRect(rect: DashRect(x: 0.0, y: 320.5, width: 1024.0, height: 2.6), color: rgba(255.0, 45.0, 149.0, 0.9))
+        canvas.fillRect(rect: DashRect(x: 0.0, y: 320.5, width: 1024.0, height: 2.6), color: rgba(255.0, 45.0, 149.0, 0.90))
         var j = 0
         while j < 4 {
             let pj = toDouble(j + 1) / 4.0
@@ -825,11 +776,11 @@ private func orCinema(canvas: DashCanvas, _ s: Double) {
         var k = 0
         while k <= 10 {
             let xb = 512.0 + (toDouble(k) - 5.0) * 150.0
-            canvas.drawLine(x1: 512.0, y1: 322.0, x2: xb, y2: 480.0, color: rgba(255.0, 45.0, 149.0, 0.5), width: 1.4, cap: DashLineCap.butt)
+            canvas.drawLine(x1: 512.0, y1: 322.0, x2: xb, y2: 480.0, color: rgba(255.0, 45.0, 149.0, 0.50), width: 1.4, cap: DashLineCap.butt)
             k = k + 1
         }
         let amp = dLerp(30.0, 0.0, conv)
-        let jit = dSin(s * 58.0) * amp * 0.22
+        let jit = dSin(el * 58.0) * amp * 0.22
         let sc = dLerp(1.05, 1.0, smoothstep(dClamp(pp / 0.45, 0.0, 1.0)))
         let ghostA = 0.75 * (1.0 - conv * 0.9)
         canvas.save()
@@ -847,14 +798,14 @@ private func orCinema(canvas: DashCanvas, _ s: Double) {
         )
         canvas.drawGradientText(
             text: "SPORT", x: 612.0, y: 244.0, size: 148.0,
-            colors: [rgba(255.0, 228.0, 92.0), rgba(255.0, 154.0, 60.0), rgba(255.0, 45.0, 149.0), rgba(255.0, 45.0, 149.0)],
+            colors: [rgba(255.0, 228.0, 92.0), rgba(255.0, 154.0, 60.0), rgba(255.0, 45.0, 149.0), rgba(255.0, 24.0, 72.0)],
             glowColor: rgba(255.0, 45.0, 149.0, 0.85), skew: 0.16, align: DashTextAlign.center, kern: -2.0, horizontal: false
         )
         canvas.restore()
-        canvas.drawText(text: "GEAR 04 · ZEEHO SPORT", x: 612.0, y: 442.0, size: 15.0, weight: DashFontWeight.bold, color: rgba(95.0, 246.0, 255.0, 0.95), align: DashTextAlign.center, glowColor: rgba(95.0, 246.0, 255.0, 0.45), kern: 6.0)
-        canvas.drawText(text: "OUTRUN · OVERDRIVE", x: 512.0, y: 36.0, size: 12.5, weight: DashFontWeight.bold, color: rgba(255.0, 107.0, 214.0, 0.9), align: DashTextAlign.center, kern: 8.0)
+        canvas.drawText(text: "GEAR S · ZEEHO SPORT", x: 612.0, y: 442.0, size: 15.0, weight: DashFontWeight.bold, color: rgba(95.0, 246.0, 255.0, 0.95), align: DashTextAlign.center, glowColor: rgba(95.0, 246.0, 255.0, 0.45), kern: 6.0)
+        canvas.drawText(text: "GEMINI NEON · OVERDRIVE", x: 512.0, y: 36.0, size: 12.5, weight: DashFontWeight.bold, color: rgba(255.0, 107.0, 214.0, 0.92), align: DashTextAlign.center, kern: 7.0)
     } else {
-        let p3 = smoothstep(dClamp((s - 0.86) / 0.34, 0.0, 1.0))
+        let p3 = smoothstep(dClamp((el - 0.86) / 0.34, 0.0, 1.0))
         let w = 1024.0 * (1.0 - p3)
         var i = 0
         while i < 7 {
@@ -869,6 +820,8 @@ private func orCinema(canvas: DashCanvas, _ s: Double) {
     }
 }
 
+// MARK: - Main Theme Entry
+
 public func drawOutrunTheme(
     canvas: DashCanvas,
     powerFX: PowerFXState,
@@ -878,68 +831,80 @@ public func drawOutrunTheme(
     let ctx = beginReactiveThemeFrame(themeKey: "outrun", canvas: canvas, state: reactiveFX, powerFX: powerFX, s: s)
     let stage = resolveResponsiveStage(ctx: ctx, policy: UpperLayoutPolicy.expandHeroWhenNoNav)
     let work = stage.workRect
-    let mode = orMode(ctx)
+    let sx = work.width / 1024.0
+    let sy = work.height / 480.0
+
+    let mode = gnModeFromGear(ctx.effectiveGear)
     let isSport = mode == 4
-    let accent = orNeon(mode)
-    let gearName = orName(mode)
-    let gearRaw = orRaw(mode)
+    let accent = gnGearAccent(mode)
     let musicMix = smoothstep(dClamp(ctx.fx.mediaMix, 0.0, 1.0))
     let hasPower = ctx.signals.hasPower
     let rawWatts = s.vehiclePowerWatts ?? ctx.fx.lastValidPowerWatts
     let activeWatts = hasPower ? rawWatts : 0.0
     let smoothWatts = hasPower ? ctx.fx.powerDialWattsSmooth + (activeWatts - ctx.fx.powerDialWattsSmooth) * 0.4 : 0.0
     let kw = smoothWatts / 1000.0
-    let isRegen = hasPower && kw < -0.03
-    let sx = work.width / 1024.0
-    let sy = work.height / 480.0
+    let isRegen = hasPower && kw < -0.05
+
     let t = ctx.now
     let nm = dClamp(ctx.fx.nitroMix, 0.0, 1.0)
-    let sf = dClamp(ctx.fx.speedFrac, 0.0, 1.0)
     let lean = dClamp(s.leanAngleDeg, -32.0, 32.0)
+    let refTop = dMin(dMax(25.0, s.maxScaleKmh), 72.0)
+    let spdFrac = (mode >= 1 && mode <= 4) ? dClamp(s.speedKmh / refTop, 0.0, 1.0) : 0.0
+    let effSpd = (mode >= 1 && mode <= 4) ? s.speedKmh : 0.0
+    let spdMid = gnSpeedMidColor(effSpd)
+    let spdBot = gnSpeedBotColor(effSpd)
 
-    canvas.fillRect(rect: DashRect(x: work.minX, y: work.minY, width: work.width, height: work.height), color: rgba(5.0, 6.0, 8.0))
+    let hr = gnClockHours(snapshotClockText(s))
+    let seasonShift = ctx.fx.seasonSunShiftHours
+    let skyMode = gnSkyMode(hr, seasonShift)
+    let skyLabel = gnSkyLabel(skyMode)
+
+    canvas.fillRect(rect: DashRect(x: work.minX, y: work.minY, width: work.width, height: work.height), color: rgba(4.0, 2.0, 14.0))
     canvas.save()
     canvas.setFontDesign(design: DashFontDesign.mecha)
     canvas.clipOutKeepouts()
     canvas.translate(dx: work.minX, dy: work.minY)
     canvas.scale(sx: sx, sy: sy)
 
-    orBackground(canvas, t, nm, sf, lean, accent)
+    // 1. 24h Diurnal Celestial Sky + Mountains + Anti-Dazzle Speed-Linked Neon Grid
+    gnDrawScene(canvas, hr, seasonShift, skyMode, t, ctx.fx.neonGridPhase, spdFrac, nm, lean, accent)
 
-    let hdrA = 1.0 - smoothstep(dClamp(musicMix / 0.45, 0.0, 1.0))
-    if hdrA > 0.02 {
-        canvas.drawText(text: "MUSE · OUTRUN 86", x: 48.0, y: 44.0, size: 15.0, weight: DashFontWeight.bold, color: rgba(255.0, 107.0, 214.0, hdrA), align: DashTextAlign.left, glowColor: rgba(255.0, 45.0, 149.0, 0.45 * hdrA), kern: 3.0)
-    }
-    canvas.drawText(text: "ZEEHO AE5i · \(snapshotClockText(s))", x: 976.0, y: 44.0, size: 14.0, weight: DashFontWeight.bold, color: rgba(176.0, 122.0, 184.0, 0.95), align: DashTextAlign.right, kern: 2.0)
+    // 2. Top-Right Synced Neon Tribute Header ("SALUTE FOR GEMINI NEON")
+    gnDrawTopRightTribute(canvas, gnLockGlyph(mode) != "" ? accent : spdMid, spdFrac)
 
-    let aR = 1.0 - smoothstep(dClamp(musicMix / 0.55, 0.0, 1.0))
-    if aR > 0.01 {
-        orRidingLeft(canvas: canvas, ctx: ctx, s: s, mode: mode, accent: accent, gearName: gearName, gearRaw: gearRaw, kw: kw, isRegen: isRegen, alpha: aR)
+    // 3. Left Zone: Open-Sky Gear Hero <-> Spacious Translucent Commuter Music Stage
+    let aRide = 1.0 - smoothstep(dClamp(musicMix / 0.55, 0.0, 1.0))
+    if aRide > 0.02 {
+        gnDrawRidingLeft(canvas, mode, accent, aRide)
     }
-    orNumeral(canvas, s, mode, accent, musicMix, t, nm)
-    let aM = smoothstep(dClamp(musicMix / 0.7, 0.0, 1.0))
-    if aM > 0.01 {
-        orMusicStrip(canvas: canvas, ctx: ctx, s: s, mode: mode, accent: accent, gearName: gearName, gearRaw: gearRaw, kw: kw, isRegen: isRegen, t: t, alpha: aM)
-        orMusicLyric(canvas: canvas, ctx: ctx, s: s, accent: accent, alpha: aM)
+    let aMus = smoothstep(dClamp((musicMix - 0.20) / 0.65, 0.0, 1.0))
+    if aMus > 0.02 {
+        gnDrawMusicStage(canvas, ctx, s, accent, t, aMus)
     }
 
+    // 4. Right Hero Speed Numeral (0–72 km/h Neon Spectrum)
+    gnDrawSpeedHero(canvas, s, mode, accent, spdMid, spdBot, spdFrac, musicMix, t, nm)
+
+    // 5. Bottom Full-Width Translucent Telemetry Dock (Zero shrinking in music mode!)
+    gnDrawBottomDock(canvas, ctx, s, mode, accent, kw, isRegen, skyLabel)
+
+    // 6. Preserved 1.20s SPORT Neon-Blinds Entry Cinema
     if isSport && ctx.effectiveGear.hasData && ctx.fx.gearShiftElapsedSec >= 0.0 && ctx.fx.gearShiftElapsedSec < 1.2 {
-        orCinema(canvas, ctx.fx.gearShiftElapsedSec)
+        gnSportCinema(canvas, ctx.fx.gearShiftElapsedSec)
     }
     canvas.restore()
 }
 
-// 氮气入口：夕阳耀斑 + 视平线爆亮 + 霓虹速度线 + 上下边线 + 四角括号 + 档位色脉冲（零灯柱）
+// MARK: - Preserved Sunset-Flare & Neon Speed-Line Nitro (Zero Side Pillars)
+
 public func drawOutrunNitro(canvas: DashCanvas, ctx: NitroEffectContext) {
     let nm = dClamp(ctx.fx.activeMix, 0.0, 1.0)
     if nm <= 0.01 { return }
     let sp = ctx.screen
-    let wW = sp.width - sp.leftInset - sp.rightInset
-    let wH = sp.height - sp.topInset - sp.bottomInset
-    let sx = wW / 1024.0
-    let sy = wH / 480.0
-    let mode = orModeFromGear(ctx.s.vehicleGear)
-    let acc = orNeon(mode)
+    let sx = (sp.width - sp.leftInset - sp.rightInset) / 1024.0
+    let sy = (sp.height - sp.topInset - sp.bottomInset) / 480.0
+    let mode = gnModeFromGear(ctx.s.vehicleGear)
+    let acc = gnGearAccent(mode)
     let nt = ctx.fx.effectTime
 
     canvas.save()
@@ -947,47 +912,41 @@ public func drawOutrunNitro(canvas: DashCanvas, ctx: NitroEffectContext) {
     canvas.translate(dx: sp.leftInset, dy: sp.topInset)
     canvas.scale(sx: sx, sy: sy)
 
-    // 起爆闪白
     if nt >= 0.0 && nt < 0.14 {
-        canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0), color: rgba(255.0, 240.0, 255.0, (1.0 - nt / 0.14) * 0.30))
+        canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0), color: rgba(255.0, 240.0, 255.0, (1.0 - nt / 0.14) * 0.28))
     }
-    // 夕阳耀斑
     canvas.drawRadialGradient(
-        cx: 430.0, cy: 248.0, radius: 250.0,
-        colors: [rgba(255.0, 214.0, 120.0, 0.42 * nm), rgba(255.0, 110.0, 120.0, 0.20 * nm), rgba(255.0, 45.0, 149.0, 0.0)],
+        cx: 480.0, cy: gnHorizon, radius: 260.0,
+        colors: [rgba(255.0, 214.0, 120.0, 0.40 * nm), rgba(255.0, 110.0, 120.0, 0.18 * nm), rgba(255.0, 45.0, 149.0, 0.0)],
         locations: [0.0, 0.6, 1.0]
     )
-    // 视平线高光
     canvas.fillRect(rect: DashRect(x: 0.0, y: 238.0, width: 1024.0, height: 20.0), color: rgba(95.0, 246.0, 255.0, 0.22 * nm))
     canvas.fillRect(rect: DashRect(x: 0.0, y: 245.0, width: 1024.0, height: 5.0), color: rgba(255.0, 45.0, 149.0, 0.85 * nm))
     canvas.fillRect(rect: DashRect(x: 0.0, y: 246.8, width: 1024.0, height: 2.2), color: rgba(255.0, 255.0, 255.0, 0.85 * nm))
-    // 霓虹速度线（18 条，自右向左掠过天空与地面两带）
+
     var i = 0
     while i < 18 {
         let top = i % 2 == 0
         let yA = top ? 26.0 : 272.0
         let yB = top ? 222.0 : 452.0
-        let ph = orFrac(nt * (1.7 + orHash(i + 5) * 1.3) + orHash(i + 21))
-        let len = 90.0 + 240.0 * orHash(i + 33)
+        let ph = gnFrac(nt * (1.7 + gnHash(i + 5) * 1.3) + gnHash(i + 21))
+        let len = 90.0 + 240.0 * gnHash(i + 33)
         let x = 1040.0 - ph * (1024.0 + len)
-        let y = yA + (yB - yA) * orHash(i + 41)
-        let a = nm * 0.72 * dSin(3.141592653589793 * ph)
+        let y = yA + (yB - yA) * gnHash(i + 41)
+        let a = nm * 0.70 * dSin(gnPi * ph)
         if a > 0.01 {
             let m3 = i % 3
             let col = m3 == 0 ? rgba(245.0, 240.0, 255.0, a) : (m3 == 1 ? rgba(95.0, 246.0, 255.0, a) : rgba(255.0, 45.0, 149.0, a))
-            let th = i % 4 == 0 ? 3.4 : 1.8
-            canvas.fillRect(rect: DashRect(x: x, y: y, width: len, height: th), color: col)
+            canvas.fillRect(rect: DashRect(x: x, y: y, width: len, height: i % 4 == 0 ? 3.2 : 1.8), color: col)
         }
         i = i + 1
     }
-    // 上下霓虹边线
+
     canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 3.0), color: rgba(95.0, 246.0, 255.0, 0.82 * nm))
     canvas.fillRect(rect: DashRect(x: 0.0, y: 477.0, width: 1024.0, height: 3.0), color: rgba(255.0, 45.0, 149.0, 0.82 * nm))
-    // 四角霓虹括号
     let bl = 26.0 + 8.0 * nm
-    let ba = 0.85 * nm
-    let cy = rgba(95.0, 246.0, 255.0, ba)
-    let pk = rgba(255.0, 45.0, 149.0, ba)
+    let cy = rgba(95.0, 246.0, 255.0, 0.85 * nm)
+    let pk = rgba(255.0, 45.0, 149.0, 0.85 * nm)
     canvas.fillRect(rect: DashRect(x: 14.0, y: 14.0, width: bl, height: 2.4), color: cy)
     canvas.fillRect(rect: DashRect(x: 14.0, y: 14.0, width: 2.4, height: bl), color: cy)
     canvas.fillRect(rect: DashRect(x: 1010.0 - bl, y: 14.0, width: bl, height: 2.4), color: cy)
@@ -996,7 +955,7 @@ public func drawOutrunNitro(canvas: DashCanvas, ctx: NitroEffectContext) {
     canvas.fillRect(rect: DashRect(x: 14.0, y: 466.0 - bl, width: 2.4, height: bl), color: pk)
     canvas.fillRect(rect: DashRect(x: 1010.0 - bl, y: 463.6, width: bl, height: 2.4), color: pk)
     canvas.fillRect(rect: DashRect(x: 1007.6, y: 466.0 - bl, width: 2.4, height: bl), color: pk)
-    // 底部档位色加速脉冲
+
     var k = 0
     while k < 3 {
         let w2 = 260.0 * nm * (0.55 + 0.45 * dSin(nt * 9.0 + toDouble(k) * 1.9))

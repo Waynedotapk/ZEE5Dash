@@ -166,6 +166,8 @@ class ReactiveThemeState {
     var ambientPhase: Double = 0.0
     var wheelPhase: Double = 0.0
     var rotorPhase: Double = 0.0
+    var neonGridPhase: Double = 0.0
+    var seasonSunShiftHours: Double = 0.0
 
     // Continuous 3D shuttle / starfield channels shared across dynamic themes
     var warpPhase: Double = 0.0
@@ -385,6 +387,9 @@ fun beginReactiveThemeFrame(themeKey: String, canvas: DashCanvas, state: Reactiv
         state.ambientPhase = 0.0
         state.wheelPhase = 0.0
         state.rotorPhase = 0.0
+        state.neonGridPhase = 0.0
+        val doy = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+        state.seasonSunShiftHours = 0.85 * kotlin.math.cos((doy - 172.0) * 6.283185307179586 / 365.0)
         val seed = dAbs(s.displayedTripDistanceKm * 3.17 + speed * 0.037 + dAbs(now) * 0.07)
         state.warpPhase = dRem(seed, 1.0)
         state.starPhase = dRem(seed * 1.43 + 0.27, 1.0)
@@ -568,6 +573,12 @@ fun beginReactiveThemeFrame(themeKey: String, canvas: DashCanvas, state: Reactiv
 
                 val rotorRps = dClamp(speed / 28.0, 0.40, 3.20) * driveDir
                 state.rotorPhase = ((state.rotorPhase + dt * rotorRps) % 1.0 + 1.0) % 1.0
+            }
+            if (speed >= 0.3) {
+                val neonSpdFrac = dClamp(speed / 72.0, 0.0, 1.0)
+                val nitroBoost = 1.0 + 0.65 * state.nitroMix
+                val gridRate = (0.035 + neonSpdFrac * 0.265) * nitroBoost * driveDir
+                state.neonGridPhase = ((state.neonGridPhase + dt * gridRate) % 1.0 + 1.0) % 1.0
             }
         }
         state.powerDialGSmooth = reactiveExpEase(state.powerDialGSmooth, gRaw, dt, 0.22)
