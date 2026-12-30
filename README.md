@@ -67,8 +67,8 @@
 - **断开车机即自动停投并结算行程**：Wi-Fi Direct 断开、车机热点断开或硬断电心跳丢失满 6 秒时，立即停止编码推流、将本次里程/时长/极速/均速/峰值功率/电耗以及**结束剩余电量 `%` 与自学习预估剩余续航 `km`** 写入本地 `ride_history.jsonl` 并置顶展示在「座舱」首页卡片，同步清零本次单程计数（防止常电控制器把上次里程带入下次骑行），经 5 秒断电防抖后自动回归零功耗待机。
 
 ### 3. 改装车双蓝牙直读（控制器 + 智能 BMS）
-- **外接控制器直读**：支持速牛（`SUNIU`，参数设置精简为单一「轮胎周长 `mm`」）、远驱（FarDriver）、凌博（Lingbo）、蓝石（Votol/BST）、雁鑫（Yanxin）、APT、AUSI、SPD 等；实时读取车速、电机功率（`W`）、动能回收与 **4 档实车档位映射（`1=ASSIST` / `2=ECO` / `3=STREET` / `4=ZEEHO SPORT`）**。
-- **蓝牙智能 BMS 直读**：支持蚂蚁保护板（ANT）、极空（JK）、嘉佰达（JBD）、达锂（DALY）、小哈锂电；基于实时剩余安时（`Ah`）与本地持久化自学习平均电耗（`Wh/km`）动态估算真实剩余续航，并支持在 App 内自定义三电温度与压差（`mV`）红线告警阈值。
+- **外接控制器直读**：支持速牛（`SUNIU`，内置 10 寸 / 12 寸分组胎规选择弹窗与手动 `mm` 微调）、远驱（FarDriver）、凌博（Lingbo）、蓝石（Votol/BST）、雁鑫（Yanxin）、APT、AUSI、SPD 等；实时读取车速、电机功率（`W`）、动能回收与 **7 档全实车档位映射（`1=ASSIST` / `2=ECO` / `3=STREET` / `4=ZEEHO SPORT` / `-1=R 倒车` / `-2=H 坡道驻车` / `-3=P 驻车`）**。
+- **蓝牙智能 BMS 直读与双层续航模型**：支持蚂蚁保护板（ANT）、极空（JK）、嘉佰达（JBD）、达锂（DALY）、小哈锂电；基于实时剩余安时（`Ah`）、10 段 SOC 效率曲线 + 20 km 滚动窗口自学习电耗（`Wh/km`）动态估算真实剩余续航，支持无默认值的自定义三电温度/压差（`mV`）红线告警，以及基于加减速数据的骑行战报打分评价。
 
 ### 4. 四通道实时蓝牙歌词与专辑封面
 - 面向 ColorOS / Flyme / 主流音乐 App 打造 `MediaLyricArbiter` 四通道歌词采集（`MediaSession` 回调 + 350ms 主动轮询 + `Notification.tickerText` / 魅族状态栏歌词标志 + `com.android.music.metachanged` 车载蓝牙广播），实时向仪表主题注入当前歌词、上一句歌词、歌名/专辑、歌手、播放进度及 `128×128` 圆角专辑封面（`__media_album_art`）。
@@ -81,9 +81,11 @@ App 现已内置 **36 套**专为 AE5i `1024×480` 满幅设计的 **7 档全视
 
 | 主题 | 预览 | 特点 | 独立包 |
 | :--- | :---: | :--- | :--- |
-| **ZEEHO GEAR**<br>`lfa_zeeho_sport` | <img src="AndroidApp/app/src/main/assets/bundled_themes/lfa_zeeho_sport/preview.jpg" alt="ZEEHO GEAR" width="260" /> | 居中运动圆表盘，0 km/h 仅保留极简圆环、起步信息分步进场；4 档独立色域 + 5 阶功率/动能回收刻度；切入 `ZEEHO SPORT` 触发三幕收缩进场动画；放歌时自动切入左歌曲封面/歌词、右电量功率的 Scheme B 滑移布局。 | [ZEEHO-GEAR.nd](exports/ZEEHO-GEAR.nd) |
-| **LFA 机械滑环**<br>`lfa_cluster` | <img src="AndroidApp/app/src/main/assets/bundled_themes/lfa_cluster/preview.jpg" alt="LFA 机械滑环" width="260" /> | 6 层 CNC 拉丝金属滑环，随 4 个档位动态变换金属材质（哑光原钛 / 冰钛 / 香槟金钛 / 锻造黑钛 + 猩红斜边）；支持 Sport 三幕进场动画与滑环右侧大封面实时歌词。 | [LFA-METAL.nd](exports/LFA-METAL.nd) |
-| **ZEEHO LYRIC v2.0**<br>`zeeho_lyric` | <img src="AndroidApp/app/src/main/assets/bundled_themes/zeeho_lyric/preview.jpg" alt="ZEEHO LYRIC v2.0" width="260" /> | 专为 6.2 寸小屏重构的左右分屏歌词座舱：顶部精简车速/功率条/档位电量，左侧 `152×152` 大封面 + 歌名/歌手 + 播放时长进度卡片，右侧左对齐 40–45pt 大字多行歌词与上一句回显；未放歌时退回居中大车速极简仪表。 | [ZEEHO-LYRIC.nd](exports/ZEEHO-LYRIC.nd) |
+| **Zeeho Gear**<br>`lfa_zeeho_sport` | <img src="AndroidApp/app/src/main/assets/bundled_themes/lfa_zeeho_sport/preview.jpg" alt="Zeeho Gear" width="260" /> | 居中运动圆表盘，0 km/h 仅保留极简圆环、起步信息分步进场；7 档全视觉独立色域 + 5 阶功率/动能回收刻度；切入 `ZEEHO SPORT` 触发三幕收缩进场动画；放歌时自动切入左歌曲封面/歌词、右电量功率的 Scheme B 滑移布局。 | [ZEEHO-GEAR.nd](exports/ZEEHO-GEAR.nd) |
+| **Lfa Metal Ring**<br>`lfa_cluster` | <img src="AndroidApp/app/src/main/assets/bundled_themes/lfa_cluster/preview.jpg" alt="Lfa Metal Ring" width="260" /> | 6 层 CNC 拉丝金属滑环，随 7 个档位（含 `R / H / P`）动态变换金属材质（哑光原钛 / 冰钛 / 香槟金钛 / 锻造黑钛 + 猩红斜边 / 冰蓝 / 铜橙 / 冷钢灰）；支持 Sport 三幕进场动画与滑环右侧大封面实时歌词。 | [LFA-METAL.nd](exports/LFA-METAL.nd) |
+| **Zeeho Lyric**<br>`zeeho_lyric` | <img src="AndroidApp/app/src/main/assets/bundled_themes/zeeho_lyric/preview.jpg" alt="Zeeho Lyric" width="260" /> | 专为 6.2 寸小屏重构的左右分屏歌词座舱：顶部精简车速/功率条/7 档换色电量，左侧 `152×152` 大封面 + 歌名/歌手 + 播放时长进度卡片，右侧左对齐 40–45pt 大字多行歌词与上一句回显；未放歌时退回居中大车速极简仪表。 | [ZEEHO-LYRIC.nd](exports/ZEEHO-LYRIC.nd) |
+
+> 其余 **33 套内置主题**（`Night Rotor` 航空涡轮、24 套 MUSE 机械/复古/图形系、以及 `Gulf Ford Gt40` / `Martini Porsche 917` / `Jps Lotus 72d` / `Alitalia Lancia Stratos` / `Marlboro Mclaren Mp4` / `Veilside Mazda Rx7` / `Bayside Gtr R34` / `Rally Subaru 555` 共 8 套赛事涂装与高转转子表盘）均已随 APK 预置打包，安装后即可在「主题」页直接预览、全屏模拟骑行与一键切换。
 
 ---
 
@@ -96,7 +98,8 @@ ZEE5Dash 沿用并扩展了 NinebotDash 的 **FluxVM 原生矢量沙盒引擎**�
 | 能力维度 | 主题可访问的宿主属性 / 接口 | 说明 |
 | :--- | :--- | :--- |
 | **满幅画布与缩放** | `ctx.screen`、`ctx.metrics`、`mPx / mWx / mHy / mSp / mLine`、`resolveResponsiveStage` | AE5i 6.2 寸为原生 `1024×480` 无黑边满幅，支持 `DashCanvas` 矢量图形、路径、渐变与贴图 |
-| **4 档实车档位与换挡动画** | `ctx.effectiveGear.hasData` / `.rawValue`（`-1 / 0 / 1..4`） / `.label`、`ctx.fx.gearShiftElapsedSec`、`ctx.fx.gearShiftDirection` | 映射 `1=ASSIST`（建议保持克制中性钛灰）、`2=ECO`、`3=STREET`、`4=ZEEHO SPORT`、`-1=REVERSE` |
+| **7 档全实车档位与换挡动画** | `ctx.effectiveGear.hasData` / `.rawValue`（`-3 / -2 / -1 / 0 / 1..4`） / `.label`、`ctx.fx.gearShiftElapsedSec`、`ctx.fx.gearShiftDirection` | 映射 `1=ASSIST`、`2=ECO`、`3=STREET`、`4=ZEEHO SPORT`、`-1=REVERSE`、`-2=HILL HOLD`、`-3=PARK` |
+| **动态满刻度与双向转子/涡轮相位** | `s.maxScaleKmh`、`ctx.fx.wheelPhase`、`ctx.fx.rotorPhase` | 全系表盘自动同步 App 满刻度（`25/60/80/100/120 km/h`）；`wheelPhase`（46 叶航空涡轮）与 `rotorPhase`（3.4 圈/秒高转三角转子）均支持正功率正转、0 kW 与 P/H 挡静止、动能回收反转 |
 | **实时车速与功率/回收** | `s.speedKmh`、`dashboardSpeedText(s)`、`s.vehiclePowerWatts`、`ctx.fx.powerDialWattsSmooth`、`s.peakPowerWatts`、`s.peakRegenWatts` | 功率单位为整瓦 `W`，负值表示动能回收；支持 `-1.5 ~ 8.0 kW` 或自适应量程 |
 | **电量、电压与自学习续航** | `ctx.battery.hasData` / `.percent` / `.percentText` / `.voltageVolts` / `.voltageText`、`s.vehicleRangeKm`、`s.displayedTripDistanceKm` | 直读 BMS 电量/电压与自学习 `Wh/km` 预估剩余续航 |
 | **实时蓝牙歌词与专辑封面** | `s.mediaPlaying`、`s.mediaTitle`、`s.mediaArtist`、`s.mediaAlbum`、`s.mediaProgress`、`s.mediaDurationSec`、`s.mediaHasArt`、`ctx.fx.mediaMix`、`ctx.fx.currentMediaTitle`、`ctx.fx.previousMediaTitle`、`ctx.fx.mediaLyricElapsedSec`、`canvas.drawImage(name: "__media_album_art", ...)` | 开启蓝牙歌词时 `mediaTitle` 为当前歌词、`mediaAlbum` 为歌名/专辑、`mediaArtist` 为歌手；`__media_album_art` 为宿主动态注入的 `128×128` 圆角封面 |
