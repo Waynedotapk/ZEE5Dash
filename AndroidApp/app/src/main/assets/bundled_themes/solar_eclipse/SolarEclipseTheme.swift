@@ -152,56 +152,21 @@ public func drawSolarEclipseTheme(canvas: DashCanvas, powerFX: PowerFXState, rea
     let hr = seClockHours(clockStr)
     let wk = s.weather.weatherKind
 
-    // 1. DUAL-BACKDROP GEAR-REACTIVE BASE (Original fiery Astra art in SPORT; crisp neutral moonlight art in other gears/regen)
+    // 1. PURE PHOTOGRAPHIC 7-GEAR BACKDROP DISPATCH (6 hue-graded 1024x480 WebPs, zero SRC_OVER blobs!)
     canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0), color: rgba(4.0, 8.0, 18.0))
-    let useFireBase = (mode == 4) && !isRegen
-    if useFireBase {
-        canvas.drawImage(name: "bg", cx: 512.0, cy: 240.0, width: 1024.0, height: 480.0, anchorX: 0.5, anchorY: 0.5, rotationDeg: 0.0, scaleX: 1.0, scaleY: 1.0, alpha: 1.0, additive: false)
-    } else {
-        canvas.drawImage(name: "bg_neutral", cx: 512.0, cy: 240.0, width: 1024.0, height: 480.0, anchorX: 0.5, anchorY: 0.5, rotationDeg: 0.0, scaleX: 1.0, scaleY: 1.0, alpha: 1.0, additive: false)
-        if mode == -1 && !isRegen {
-            canvas.drawImage(name: "bg", cx: 512.0, cy: 240.0, width: 1024.0, height: 480.0, anchorX: 0.5, anchorY: 0.5, rotationDeg: 0.0, scaleX: 1.0, scaleY: 1.0, alpha: 0.35, additive: false)
-        }
-
-        // 2. PURE GEAR-REACTIVE OUTER CORONA + HORIZON BURST + PERSPECTIVE HIGHWAY (ZERO GLASS BALL!)
-        // Outer solar corona bloom (strictly outside moon core, centered slightly lower toward horizon diamond-ring)
-        canvas.drawRadialGradient(
-            cx: 500.0, cy: 178.0, radius: 215.0,
-            colors: [withAlpha(sceneCol, 0.0), withAlpha(sceneCol, 0.52), withAlpha(sceneCol, 0.18), withAlpha(sceneCol, 0.0)],
-            locations: [0.44, 0.54, 0.72, 1.0]
-        )
-
-        // Horizon diamond-ring flare at road vanishing point (500, 270)
-        canvas.drawRadialGradient(
-            cx: 500.0, cy: 270.0, radius: 170.0,
-            colors: [rgba(255.0, 255.0, 255.0, 0.58), withAlpha(roadCol, 0.68), withAlpha(roadCol, 0.18), withAlpha(roadCol, 0.0)],
-            locations: [0.0, 0.22, 0.58, 1.0]
-        )
-
-        // Perspective Highway Neon Surface Trapezoid Wash
-        let roadPoly = DashPath()
-        roadPoly.moveTo(476.0, 272.0)
-        roadPoly.lineTo(524.0, 272.0)
-        roadPoly.lineTo(796.0, 480.0)
-        roadPoly.lineTo(204.0, 480.0)
-        roadPoly.close()
-        canvas.fillPath(path: roadPoly, color: withAlpha(roadCol, 0.24))
-
-        // 6 Converging Neon Highway Lane Rails
-        canvas.drawLine(x1: 500.0, y1: 272.0, x2: 198.0, y2: 480.0, color: withAlpha(roadCol, 0.56), width: 2.5, cap: DashLineCap.round)
-        canvas.drawLine(x1: 500.0, y1: 272.0, x2: 325.0, y2: 480.0, color: withAlpha(roadCol, 0.34), width: 1.4, cap: DashLineCap.round)
-        canvas.drawLine(x1: 500.0, y1: 272.0, x2: 428.0, y2: 480.0, color: withAlpha(roadCol, 0.28), width: 1.2, cap: DashLineCap.round)
-        canvas.drawLine(x1: 500.0, y1: 272.0, x2: 572.0, y2: 480.0, color: withAlpha(roadCol, 0.28), width: 1.2, cap: DashLineCap.round)
-        canvas.drawLine(x1: 500.0, y1: 272.0, x2: 675.0, y2: 480.0, color: withAlpha(roadCol, 0.34), width: 1.4, cap: DashLineCap.round)
-        canvas.drawLine(x1: 500.0, y1: 272.0, x2: 802.0, y2: 480.0, color: withAlpha(roadCol, 0.56), width: 2.5, cap: DashLineCap.round)
-
-        // CRITICAL: Pitch-black matte moon core punch-out so the eclipse is NEVER a glass ball!
-        canvas.drawRadialGradient(
-            cx: 500.0, cy: 166.0, radius: 105.0,
-            colors: [rgba(3.0, 5.0, 11.0, 0.96), rgba(3.0, 5.0, 11.0, 0.90), rgba(3.0, 5.0, 11.0, 0.0)],
-            locations: [0.0, 0.84, 1.0]
-        )
+    var bgName = "bg_cyan"
+    if isRegen || mode == 2 {
+        bgName = "bg_mint"
+    } else if mode == 4 {
+        bgName = "bg"
+    } else if mode == 1 {
+        bgName = "bg_lime"
+    } else if mode == -1 {
+        bgName = "bg_amber"
+    } else if mode == -2 {
+        bgName = "bg_neutral"
     }
+    canvas.drawImage(name: bgName, cx: 512.0, cy: 240.0, width: 1024.0, height: 480.0, anchorX: 0.5, anchorY: 0.5, rotationDeg: 0.0, scaleX: 1.0, scaleY: 1.0, alpha: 1.0, additive: false)
 
     // 3. 24H DIURNAL + WEATHER ATMOSPHERIC GLAZE (Pure feel, zero literal phase words!)
     if hr >= 9.5 && hr < 15.5 {
@@ -295,7 +260,7 @@ public func drawSolarEclipseTheme(canvas: DashCanvas, powerFX: PowerFXState, rea
     )
 
     // 8. TOP STATUS HEADER (Completely clear above inner-numbered dial!)
-    canvas.drawText(text: "ZEEHO", x: 34.0, y: 30.0, size: 22.0, weight: DashFontWeight.heavy, color: rgba(255.0, 255.0, 255.0, 0.96), align: DashTextAlign.left, skew: -0.22, kern: 2.0)
+    canvas.drawText(text: "ZEEHO", x: 34.0, y: 30.0, size: 22.0, weight: DashFontWeight.heavy, color: rgba(255.0, 255.0, 255.0, 0.96), align: DashTextAlign.left, skew: 0.20, kern: 2.0)
     canvas.fillRect(rect: DashRect(x: 132.0, y: 21.0, width: 1.0, height: 18.0), color: rgba(146.0, 173.0, 195.0, 0.42))
     canvas.drawText(text: clockStr, x: 148.0, y: 31.0, size: 21.0, weight: DashFontWeight.bold, color: rgba(242.0, 247.0, 255.0, 0.96), align: DashTextAlign.left, monoDigits: true)
 
@@ -343,7 +308,9 @@ public func drawSolarEclipseTheme(canvas: DashCanvas, powerFX: PowerFXState, rea
             canvas.drawText(text: "♫", x: coverX + 34.0, y: coverY + 35.0, size: 25.0, weight: DashFontWeight.bold, color: rgba(255.0, 255.0, 255.0, 0.94), align: DashTextAlign.center)
         }
 
-        canvas.drawText(text: s.media.title, x: 132.0, y: 140.0, size: 21.0, weight: DashFontWeight.bold, color: rgba(255.0, 255.0, 255.0, 0.98), align: DashTextAlign.left)
+        // In ZEE5Dash AVRCP Bluetooth Lyrics: s.media.title carries the live lyric line, s.media.album carries the song/album name.
+        let topSongTitle = strLen(s.media.album) > 0 ? s.media.album : "Now Playing"
+        canvas.drawText(text: topSongTitle, x: 132.0, y: 140.0, size: 19.5, weight: DashFontWeight.bold, color: rgba(255.0, 255.0, 255.0, 0.96), align: DashTextAlign.left)
         let subArtist = strLen(s.media.artist) > 0 ? s.media.artist : "Wayne feat. Gemini Neon"
         canvas.drawText(text: subArtist, x: 132.0, y: 166.0, size: 13.5, weight: DashFontWeight.medium, color: rgba(196.0, 214.0, 234.0, 0.84), align: DashTextAlign.left)
 
@@ -357,8 +324,9 @@ public func drawSolarEclipseTheme(canvas: DashCanvas, powerFX: PowerFXState, rea
             bi = bi + 1
         }
 
-        let lyricLine = strLen(s.media.album) > 0 ? s.media.album : s.media.title
-        canvas.drawText(text: lyricLine, x: 48.0, y: 226.0, size: 25.0, weight: DashFontWeight.bold, color: rgba(255.0, 255.0, 255.0, 0.98), align: DashTextAlign.left, glowColor: rgba(0.0, 0.0, 0.0, 0.78))
+        let lyricLine = s.media.title
+        let lyricSize = strLen(lyricLine) > 13 ? 21.0 : 25.0
+        canvas.drawText(text: lyricLine, x: 48.0, y: 226.0, size: lyricSize, weight: DashFontWeight.bold, color: rgba(255.0, 255.0, 255.0, 0.98), align: DashTextAlign.left, glowColor: rgba(0.0, 0.0, 0.0, 0.78))
 
         let barBg = DashPath()
         barBg.addRoundedRect(DashRect(x: 48.0, y: 268.0, width: 348.0, height: 4.0), 2.0)
@@ -437,27 +405,29 @@ public func drawSolarEclipseTheme(canvas: DashCanvas, powerFX: PowerFXState, rea
     // Active glowing progress arc + pointer tip
     if spdFrac > 0.005 {
         let activeEnd = startDeg + spdFrac * sweepDeg
-        canvas.drawArc(cx: dcx, cy: dcy, radius: dialR, startDeg: startDeg, endDeg: activeEnd, color: withAlpha(sceneCol, 0.32), lineWidth: 15.5, cap: DashLineCap.butt)
-        canvas.drawArc(cx: dcx, cy: dcy, radius: dialR, startDeg: startDeg, endDeg: activeEnd, color: sceneCol, lineWidth: 8.5, cap: DashLineCap.butt)
-        canvas.drawArc(cx: dcx, cy: dcy, radius: dialR + 3.5, startDeg: startDeg, endDeg: activeEnd, color: rgba(255.0, 244.0, 235.0, 0.84), lineWidth: 1.2, cap: DashLineCap.butt)
+        canvas.drawArc(cx: dcx, cy: dcy, radius: dialR, startDeg: startDeg, endDeg: activeEnd, color: withAlpha(sceneCol, 0.24), lineWidth: 13.0, cap: DashLineCap.butt)
+        canvas.drawArc(cx: dcx, cy: dcy, radius: dialR, startDeg: startDeg, endDeg: activeEnd, color: sceneCol, lineWidth: 8.0, cap: DashLineCap.butt)
+        canvas.drawArc(cx: dcx, cy: dcy, radius: dialR + 3.2, startDeg: startDeg, endDeg: activeEnd, color: rgba(255.0, 244.0, 235.0, 0.84), lineWidth: 1.1, cap: DashLineCap.butt)
 
         let tipRad = activeEnd * sePi / 180.0
-        canvas.drawLine(x1: dcx + 121.0 * dCos(tipRad), y1: dcy + 121.0 * dSin(tipRad), x2: dcx + 151.0 * dCos(tipRad), y2: dcy + 151.0 * dSin(tipRad), color: rgba(255.0, 255.0, 255.0, 0.98), width: 3.2, cap: DashLineCap.round)
-        canvas.drawRadialGlow(cx: dcx + dialR * dCos(tipRad), cy: dcy + dialR * dSin(tipRad), radius: 15.0, innerColor: rgba(255.0, 255.0, 255.0, 0.94), outerColor: withAlpha(sceneCol, 0.0))
+        canvas.drawLine(x1: dcx + 121.0 * dCos(tipRad), y1: dcy + 121.0 * dSin(tipRad), x2: dcx + 151.0 * dCos(tipRad), y2: dcy + 151.0 * dSin(tipRad), color: rgba(255.0, 255.0, 255.0, 0.98), width: 3.0, cap: DashLineCap.round)
+        canvas.drawRadialGlow(cx: dcx + dialR * dCos(tipRad), cy: dcy + dialR * dSin(tipRad), radius: 13.0, innerColor: rgba(255.0, 255.0, 255.0, 0.92), outerColor: withAlpha(sceneCol, 0.0))
     }
 
-    // Center Dial Readouts (sized cleanly inside inner numerals!)
+    // Center Dial Readouts (positive skew = forward italic in AndroidDashCanvas!)
     let readyText = isRegen ? "REGEN" : seReadyLabel(mode)
     let readyCol = isRegen ? mint : (mode == -1 ? rgba(255.0, 184.0, 56.0) : rgba(52.0, 245.0, 184.0, 0.95))
-    canvas.drawText(text: readyText, x: dcx, y: dcy - 68.0, size: 12.5, weight: DashFontWeight.bold, color: readyCol, align: DashTextAlign.center, skew: -0.14, kern: 2.0)
+    canvas.drawText(text: readyText, x: dcx, y: dcy - 68.0, size: 12.5, weight: DashFontWeight.bold, color: readyCol, align: DashTextAlign.center, skew: 0.14, kern: 2.0)
 
-    let spdStr = "\(roundInt(spd))"
+    let spdInt = roundInt(spd)
+    let spdStr = "\(spdInt)"
+    let spdSize = spdInt >= 100 ? 88.0 : 104.0
     let spdCol = (spd >= 62.0 && !isRegen) ? rgba(255.0, 236.0, 227.0) : rgba(255.0, 255.0, 255.0, 0.98)
-    canvas.drawText(text: spdStr, x: dcx - 4.0, y: dcy + 2.0, size: 106.0, weight: DashFontWeight.heavy, color: spdCol, align: DashTextAlign.center, monoDigits: true, glowColor: withAlpha(sceneCol, spd >= 45.0 ? 0.62 : 0.36), skew: -0.16)
-    canvas.drawText(text: "km/h", x: dcx, y: dcy + 62.0, size: 16.0, weight: DashFontWeight.bold, color: rgba(194.0, 207.0, 224.0, 0.90), align: DashTextAlign.center, skew: -0.12, kern: 2.2)
+    canvas.drawText(text: spdStr, x: dcx, y: dcy + 2.0, size: spdSize, weight: DashFontWeight.heavy, color: spdCol, align: DashTextAlign.center, monoDigits: true, glowColor: withAlpha(sceneCol, spd >= 45.0 ? 0.56 : 0.30), skew: 0.15)
+    canvas.drawText(text: "km/h", x: dcx, y: dcy + 62.0, size: 16.0, weight: DashFontWeight.bold, color: rgba(194.0, 207.0, 224.0, 0.90), align: DashTextAlign.center, skew: 0.12, kern: 2.2)
 
     let gearText = seGearLabel(mode)
-    canvas.drawText(text: "///   \(gearText)   ///", x: dcx, y: 344.0, size: 17.5, weight: DashFontWeight.heavy, color: sceneCol, align: DashTextAlign.center, glowColor: withAlpha(sceneCol, 0.52), skew: -0.15, kern: 1.8)
+    canvas.drawText(text: "///   \(gearText)   ///", x: dcx, y: 344.0, size: 17.5, weight: DashFontWeight.heavy, color: sceneCol, align: DashTextAlign.center, glowColor: withAlpha(sceneCol, 0.48), skew: 0.14, kern: 1.8)
 
     // 11. BOTTOM 5-CELL FROSTED GLASS DOCK (94px tall, translucent so highway glows through!)
     let dockY = 386.0
@@ -520,7 +490,7 @@ public func drawSolarEclipseTheme(canvas: DashCanvas, powerFX: PowerFXState, rea
             colors: [rgba(255.0, 101.0, 42.0, 0.0), rgba(255.0, 101.0, 42.0, 0.46 * fade), rgba(255.0, 101.0, 42.0, 0.0)],
             locations: [0.28, 0.42, 1.0]
         )
-        canvas.drawText(text: "ECLIPSE SPORT", x: 512.0, y: 214.0, size: 54.0, weight: DashFontWeight.heavy, color: rgba(255.0, 244.0, 236.0, 0.92 * fade), align: DashTextAlign.center, glowColor: rgba(255.0, 101.0, 42.0, 0.85 * fade), skew: -0.14)
+        canvas.drawText(text: "ECLIPSE SPORT", x: 512.0, y: 214.0, size: 54.0, weight: DashFontWeight.heavy, color: rgba(255.0, 244.0, 236.0, 0.92 * fade), align: DashTextAlign.center, glowColor: rgba(255.0, 101.0, 42.0, 0.85 * fade), skew: 0.14)
     }
 
     canvas.restore()

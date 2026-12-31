@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "solar_eclipse",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minAppVersion": "1.8.0",
   "name": "Solar Eclipse",
   "shortTag": "ECLIPSE",
@@ -16,7 +16,7 @@
   "nitroEntry": "drawSolarEclipseNitro",
   "nitroOpaqueTakeover": false,
   "entryFile": "SolarEclipseTheme.swift",
-  "assets": ["bg.webp", "bg_neutral.webp"],
+  "assets": ["bg.webp", "bg_cyan.webp", "bg_mint.webp", "bg_lime.webp", "bg_amber.webp", "bg_neutral.webp"],
   "capabilities": {
     "reactive": true,
     "navigation": false,
