@@ -76,17 +76,17 @@
 
 ---
 
-## 内置主题与独立包
+## 内置主题
 
-App 现已内置 **36 套**专为 AE5i `1024×480` 满幅设计的 **7 档全视觉换色（`ASSIST / ECO / STREET / ZEEHO SPORT / R / H / P`）+ 动态满刻度 + 实时歌词 + 专属无边柱氮气**主题（含 4 套核心原创、**24 套 DeepSeek 机械/复古/图形系**、8 套传奇赛事涂装与高转转子性能表盘，以及全屏交互式「模拟骑行」试玩舱），并在 [`exports/`](exports/) 目录提供独立 `.nd` 主题包：
+App 现已内置 **39 套**专为 AE5i `1024×480` 满幅设计的 **7 档全视觉换色（`ASSIST / ECO / STREET / ZEEHO SPORT / R / H / P`）+ 动态满刻度 + 实时歌词 + 60 FPS 电影级拉镜氮气**主题（含 `Solar Eclipse` 日蚀旗舰、2 套实况气象、`Gemini Neon` 旗舰、4 套核心原创、**24 套 DeepSeek 机械/复古/图形系**、8 套传奇赛事涂装与高转转子性能表盘，以及全屏交互式「模拟骑行」试玩舱）：
 
-| 主题 | 预览 | 特点 | 独立包 |
-| :--- | :---: | :--- | :--- |
-| **Zeeho Gear**<br>`lfa_zeeho_sport` | <img src="AndroidApp/app/src/main/assets/bundled_themes/lfa_zeeho_sport/preview.jpg" alt="Zeeho Gear" width="260" /> | 居中运动圆表盘，0 km/h 仅保留极简圆环、起步信息分步进场；7 档全视觉独立色域 + 5 阶功率/动能回收刻度；切入 `ZEEHO SPORT` 触发三幕收缩进场动画；放歌时自动切入左歌曲封面/歌词、右电量功率的 Scheme B 滑移布局。 | [ZEEHO-GEAR.nd](exports/ZEEHO-GEAR.nd) |
-| **Lfa Metal Ring**<br>`lfa_cluster` | <img src="AndroidApp/app/src/main/assets/bundled_themes/lfa_cluster/preview.jpg" alt="Lfa Metal Ring" width="260" /> | 6 层 CNC 拉丝金属滑环，随 7 个档位（含 `R / H / P`）动态变换金属材质（哑光原钛 / 冰钛 / 香槟金钛 / 锻造黑钛 + 猩红斜边 / 冰蓝 / 铜橙 / 冷钢灰）；支持 Sport 三幕进场动画与滑环右侧大封面实时歌词。 | [LFA-METAL.nd](exports/LFA-METAL.nd) |
-| **Zeeho Lyric**<br>`zeeho_lyric` | <img src="AndroidApp/app/src/main/assets/bundled_themes/zeeho_lyric/preview.jpg" alt="Zeeho Lyric" width="260" /> | 专为 6.2 寸小屏重构的左右分屏歌词座舱：顶部精简车速/功率条/7 档换色电量，左侧 `152×152` 大封面 + 歌名/歌手 + 播放时长进度卡片，右侧左对齐 40–45pt 大字多行歌词与上一句回显；未放歌时退回居中大车速极简仪表。 | [ZEEHO-LYRIC.nd](exports/ZEEHO-LYRIC.nd) |
+| 主题 | 预览 | 特点 |
+| :--- | :---: | :--- |
+| **Zeeho Gear**<br>`lfa_zeeho_sport` | <img src="AndroidApp/app/src/main/assets/bundled_themes/lfa_zeeho_sport/preview.jpg" alt="Zeeho Gear" width="260" /> | 居中运动圆表盘，0 km/h 仅保留极简圆环、起步信息分步进场；7 档全视觉独立色域 + 5 阶功率/动能回收刻度；切入 `ZEEHO SPORT` 触发三幕收缩进场动画；放歌时自动切入左歌曲封面/歌词、右电量功率的 Scheme B 滑移布局。 |
+| **Lfa Metal Ring**<br>`lfa_cluster` | <img src="AndroidApp/app/src/main/assets/bundled_themes/lfa_cluster/preview.jpg" alt="Lfa Metal Ring" width="260" /> | 6 层 CNC 拉丝金属滑环，随 7 个档位（含 `R / H / P`）动态变换金属材质（哑光原钛 / 冰钛 / 香槟金钛 / 锻造黑钛 + 猩红斜边 / 冰蓝 / 铜橙 / 冷钢灰）；支持 Sport 三幕进场动画与滑环右侧大封面实时歌词。 |
+| **Zeeho Lyric**<br>`zeeho_lyric` | <img src="AndroidApp/app/src/main/assets/bundled_themes/zeeho_lyric/preview.jpg" alt="Zeeho Lyric" width="260" /> | 专为 6.2 寸小屏重构的左右分屏歌词座舱：顶部精简车速/功率条/7 档换色电量，左侧 `152×152` 大封面 + 歌名/歌手 + 播放时长进度卡片，右侧左对齐 40–45pt 大字多行歌词与上一句回显；未放歌时退回居中大车速极简仪表。 |
 
-> 其余 **33 套内置主题**（`Night Rotor` 航空涡轮、**24 套 DeepSeek 机械/复古/图形系**、以及 `Gulf Ford Gt40` / `Martini Porsche 917` / `Jps Lotus 72d` / `Alitalia Lancia Stratos` / `Marlboro Mclaren Mp4` / `Veilside Mazda Rx7` / `Bayside Gtr R34` / `Rally Subaru 555` 共 8 套赛事涂装与高转转子表盘）均已随 APK 预置打包，安装后即可在「主题」页直接预览、全屏模拟骑行与一键切换。
+> 其余 **36 套内置主题**（`Solar Eclipse` 日蚀光轨、`Aero Weather` & `Material Weather` 实况气象、`Night Rotor` 航空涡轮、**24 套 DeepSeek 机械/复古/图形系**、以及 8 套赛事涂装与高转转子表盘）均已随 APK 预置打包，安装后即可在「主题」页直接预览、全屏模拟骑行与一键切换。
 
 ---
 
