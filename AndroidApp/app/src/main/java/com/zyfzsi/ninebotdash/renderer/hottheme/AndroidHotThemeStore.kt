@@ -126,6 +126,23 @@ class AndroidHotThemeStore(private val baseDir: File) {
             "hot.waynedotapk.walnut",
             "hot.waynedotapk.rallye"
         )
+        /** Compare dot-separated semantic versions (`a` vs `b`); returns >0 if `a > b`. */
+        fun compareSemver(a: String, b: String): Int {
+            fun parts(raw: String): List<Int> =
+                raw.trim().removePrefix("v").removePrefix("V")
+                    .substringBefore('-')
+                    .split('.')
+                    .map { it.toIntOrNull() ?: 0 }
+            val pa = parts(a)
+            val pb = parts(b)
+            val n = maxOf(pa.size, pb.size)
+            for (i in 0 until n) {
+                val va = pa.getOrElse(i) { 0 }
+                val vb = pb.getOrElse(i) { 0 }
+                if (va != vb) return va.compareTo(vb)
+            }
+            return 0
+        }
     }
 
     private fun seedBundledThemesFromAssets(context: Context) {
@@ -147,7 +164,8 @@ class AndroidHotThemeStore(private val baseDir: File) {
                             MiniJson.parseObject(bytes.toString(Charsets.UTF_8))["version"] as? String
                         }.getOrNull()
                     }
-                    if (bundledVersion.isNullOrBlank() || existing.manifest.version == bundledVersion) {
+                    // Upgrade-only seeding: NEVER downgrade a hot-imported or online-updated theme!
+                    if (bundledVersion.isNullOrBlank() || compareSemver(bundledVersion, existing.manifest.version) <= 0) {
                         return@runCatching
                     }
                 }
@@ -341,10 +359,14 @@ class AndroidHotThemeStore(private val baseDir: File) {
         skipCompileVerification: Boolean = false
     ): InstalledHotTheme {
         val manifest = parsed.manifest
-        val installId = if (!overrideInstallId.isNullOrEmpty() && overrideInstallId.startsWith(ThemeSelection.HOT_PREFIX)) {
-            overrideInstallId
-        } else {
-            HotThemeNaming.makeInstallId(ownerSlug, manifest.id)
+        val bundledCandidateId = HotThemeNaming.makeInstallId("waynedotapk", manifest.id)
+        val installId = when {
+            !overrideInstallId.isNullOrEmpty() && overrideInstallId.startsWith(ThemeSelection.HOT_PREFIX) ->
+                overrideInstallId
+            bundledCandidateId in BUNDLED_INSTALL_IDS || isInstalled(bundledCandidateId) ->
+                bundledCandidateId
+            else ->
+                HotThemeNaming.makeInstallId(ownerSlug, manifest.id)
         }
 
         val compiledInstance: FluxModuleInstance?

@@ -379,7 +379,7 @@ data class ThemeRegistryEntry(
 data class ThemeRegistryIndex(
     val schemaVersion: Int = 1,
     val generatedAt: String = "",
-    val registryRepo: String = "zyfzsi/NinebotDash-Themes",
+    val registryRepo: String = "Waynedotapk/ZEE5Dash-Themes",
     val themes: List<ThemeRegistryEntry> = emptyList()
 )
 

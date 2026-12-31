@@ -355,4 +355,51 @@ class BundledWayneThemesTest {
             state.neonGridPhase > 0.27 && state.neonGridPhase < 0.30
         )
     }
+
+    @Test
+    fun hotImportUpgradesBundledThemeInPlaceAndSemverPreventsDowngrade() {
+        assertTrue(AndroidHotThemeStore.compareSemver("1.0.2", "1.0.1") > 0)
+        assertTrue(AndroidHotThemeStore.compareSemver("1.0.1", "1.0.2") < 0)
+        assertTrue(AndroidHotThemeStore.compareSemver("1.0.10", "1.0.2") > 0)
+        assertEquals(0, AndroidHotThemeStore.compareSemver("v1.0.1", "1.0.1"))
+
+        val assetsDir = File("src/main/assets/bundled_themes/solar_eclipse")
+        assertTrue(assetsDir.isDirectory)
+        val baseFiles = LinkedHashMap<String, ByteArray>()
+        assetsDir.listFiles()?.forEach { f ->
+            if (f.isFile) baseFiles[f.name] = f.readBytes()
+        }
+        val upgradedFiles = LinkedHashMap(baseFiles)
+        val origManifest = String(baseFiles["theme.json"]!!, Charsets.UTF_8)
+        upgradedFiles["theme.json"] = origManifest.replace("\"version\": \"1.0.1\"", "\"version\": \"1.0.2\"").toByteArray(Charsets.UTF_8)
+
+        val tempDir = Files.createTempDirectory("ae5i-decouple-test").toFile()
+        try {
+            val store = AndroidHotThemeStore(tempDir)
+            val initial = store.installFromFileMap(
+                files = baseFiles,
+                sourceKind = HotThemeSourceKind.GIT,
+                sourceUrl = "https://github.com/Waynedotapk/ZEE5Dash",
+                ownerSlug = "waynedotapk",
+                overrideInstallId = "hot.waynedotapk.solar_eclipse"
+            )
+            assertEquals("hot.waynedotapk.solar_eclipse", initial.installId)
+            assertEquals("1.0.1", initial.manifest.version)
+
+            // Importing a local .nd with ownerSlug="local" MUST upgrade hot.waynedotapk.solar_eclipse in-place (no duplicate!)
+            val hotUpgraded = store.installFromFileMap(
+                files = upgradedFiles,
+                sourceKind = HotThemeSourceKind.ZIP,
+                sourceUrl = "solar_eclipse-v1.0.2.nd",
+                ownerSlug = "local"
+            )
+            assertEquals("hot.waynedotapk.solar_eclipse", hotUpgraded.installId)
+            assertEquals("1.0.2", hotUpgraded.manifest.version)
+            assertEquals(1, store.installedThemes().size)
+            assertNotNull(store.resolveAssetFile("__hot__/hot.waynedotapk.solar_eclipse/bg"))
+            assertNotNull(store.resolveAssetFile("__hot__/hot.waynedotapk.solar_eclipse/bg_cyan"))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }

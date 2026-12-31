@@ -48,19 +48,31 @@ data class GitAccelerationConfig(
     )
 
     companion object {
-        const val DEFAULT_REGISTRY_REPO = "zyfzsi/NinebotDash-Themes"
-        const val DEFAULT_REGISTRY_BRANCH = "registry-dist"
+        const val DEFAULT_REGISTRY_REPO = "Waynedotapk/ZEE5Dash-Themes"
+        const val DEFAULT_REGISTRY_BRANCH = "main"
         const val FALLBACK_REGISTRY_BRANCH = "main"
 
         fun fromJsonMap(map: Map<String, Any?>?): GitAccelerationConfig {
             if (map == null) return GitAccelerationConfig()
+            val rawRepo = (map["registryRepo"] as? String)?.trim().orEmpty()
+            val migratedRepo = if (rawRepo.isEmpty() || rawRepo.equals("zyfzsi/NinebotDash-Themes", ignoreCase = true)) {
+                DEFAULT_REGISTRY_REPO
+            } else {
+                rawRepo
+            }
+            val rawBranch = (map["registryBranch"] as? String)?.trim().orEmpty()
+            val migratedBranch = if (rawBranch.isEmpty() || (rawRepo.equals("zyfzsi/NinebotDash-Themes", ignoreCase = true) && rawBranch == "registry-dist")) {
+                DEFAULT_REGISTRY_BRANCH
+            } else {
+                rawBranch
+            }
             return GitAccelerationConfig(
                 mode = GitAccelerationMode.fromRaw(map["mode"] as? String),
                 customProxyUrl = (map["customProxyURL"] as? String)
                     ?: (map["customProxyUrl"] as? String)
                     ?: "",
-                registryRepo = (map["registryRepo"] as? String)?.takeIf { it.isNotBlank() } ?: DEFAULT_REGISTRY_REPO,
-                registryBranch = (map["registryBranch"] as? String)?.takeIf { it.isNotBlank() } ?: DEFAULT_REGISTRY_BRANCH
+                registryRepo = migratedRepo,
+                registryBranch = migratedBranch
             )
         }
     }
@@ -455,12 +467,12 @@ class GitAccelerator(
         } catch (_: Exception) {
             ParsedGitSource(
                 platform = GitHostPlatform.GITHUB,
-                owner = "zyfzsi",
-                repo = "NinebotDash-Themes",
+                owner = "Waynedotapk",
+                repo = "ZEE5Dash-Themes",
                 ref = cfg.registryBranch,
                 subpath = "",
                 originalUrl = cfg.registryRepo,
-                canonicalRepoUrl = "https://github.com/zyfzsi/NinebotDash-Themes"
+                canonicalRepoUrl = "https://github.com/Waynedotapk/ZEE5Dash-Themes"
             )
         }
         val probeRef = source.ref ?: cfg.registryBranch

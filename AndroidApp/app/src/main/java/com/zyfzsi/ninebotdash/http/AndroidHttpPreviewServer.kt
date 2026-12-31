@@ -8,7 +8,10 @@ import android.os.Handler
 import android.os.Looper
 import com.zyfzsi.ninebotdash.core.telemetry.DashboardTheme
 import com.zyfzsi.ninebotdash.stream.AndroidNetworkAddress
+import java.io.BufferedInputStream
 import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStream
 import java.net.InetSocketAddress
@@ -186,6 +189,7 @@ class AndroidHttpPreviewServer {
     var onRequestStatus: (() -> PreviewStatusPayload?)? = null
     var onStreamClientCountChanged: ((Int) -> Unit)? = null
     var onRunSelfTest: (() -> String)? = null
+    var onImportThemeZip: ((ByteArray, String) -> String)? = null
     var onLog: ((String) -> Unit)? = null
     var onReady: ((Int) -> Unit)? = null
 
@@ -444,17 +448,48 @@ class AndroidHttpPreviewServer {
         }
     }
 
+    private fun readHeaderLine(input: InputStream): String? {
+        val buf = ByteArrayOutputStream(128)
+        while (true) {
+            val b = input.read()
+            if (b < 0) {
+                return if (buf.size() == 0) null else buf.toString(Charsets.UTF_8.name())
+            }
+            if (b == '\n'.code) {
+                val arr = buf.toByteArray()
+                val len = if (arr.isNotEmpty() && arr[arr.size - 1] == '\r'.code.toByte()) arr.size - 1 else arr.size
+                return String(arr, 0, len, Charsets.UTF_8)
+            }
+            if (buf.size() < 8192) buf.write(b)
+        }
+    }
+
+    private fun readFixedBody(input: InputStream, contentLength: Int): ByteArray {
+        val out = ByteArray(contentLength)
+        var off = 0
+        while (off < contentLength) {
+            val n = input.read(out, off, contentLength - off)
+            if (n <= 0) break
+            off += n
+        }
+        return if (off == contentLength) out else out.copyOf(off)
+    }
+
     private fun handleClient(socket: Socket, expectedGen: Long) {
         var keepOpenForMjpeg = false
         try {
             if (!running.get() || serverGeneration.get() != expectedGen) return
-            socket.soTimeout = 5_000
-            val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
-            val requestLine = reader.readLine() ?: return
-            // Drain remaining request headers
+            socket.soTimeout = 10_000
+            val input = BufferedInputStream(socket.getInputStream(), 16_384)
+            val requestLine = readHeaderLine(input) ?: return
+            var contentLength = 0
+            // Drain remaining request headers and capture Content-Length
             while (true) {
-                val line = reader.readLine() ?: break
+                val line = readHeaderLine(input) ?: break
                 if (line.isEmpty()) break
+                if (line.startsWith("Content-Length:", ignoreCase = true)) {
+                    contentLength = line.substringAfter(':').trim().toIntOrNull() ?: 0
+                }
             }
 
             val parts = requestLine.split(' ')
@@ -604,6 +639,25 @@ class AndroidHttpPreviewServer {
                 "/api/selftest" -> {
                     val json = onRunSelfTest?.invoke() ?: "{\"ok\":false,\"error\":\"unavailable\"}"
                     sendResponse(socket, out, "200 OK", "application/json; charset=utf-8", json.toByteArray(Charsets.UTF_8))
+                }
+
+                "/api/import-theme" -> {
+                    val handler = onImportThemeZip
+                    if (handler == null) {
+                        sendResponse(socket, out, "503 Service Unavailable", "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"importer unavailable\"}".toByteArray(Charsets.UTF_8))
+                    } else if (contentLength <= 0 || contentLength > 12 * 1024 * 1024) {
+                        sendResponse(socket, out, "400 Bad Request", "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"invalid Content-Length (max 12MB)\"}".toByteArray(Charsets.UTF_8))
+                    } else {
+                        val zipBytes = readFixedBody(input, contentLength)
+                        val name = query["name"]?.takeIf { it.isNotBlank() } ?: "hot_push.nd"
+                        val json = try {
+                            handler.invoke(zipBytes, name)
+                        } catch (t: Throwable) {
+                            "{\"ok\":false,\"error\":\"${(t.message ?: t.javaClass.simpleName).replace("\"", "'")}\"}"
+                        }
+                        val status = if (json.contains("\"ok\":true")) "200 OK" else "400 Bad Request"
+                        sendResponse(socket, out, status, "application/json; charset=utf-8", json.toByteArray(Charsets.UTF_8))
+                    }
                 }
 
                 else -> {

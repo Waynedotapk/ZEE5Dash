@@ -20,8 +20,10 @@ import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.WindowManager
 import android.widget.Toast
+import com.zyfzsi.ninebotdash.core.hottheme.HotThemeQuota
 import com.zyfzsi.ninebotdash.core.navigation.ExternalRouteImporter
 import java.io.ByteArrayOutputStream
+import kotlin.concurrent.thread
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -248,7 +250,9 @@ class MainActivity : ComponentActivity() {
 
     private fun importRouteFromContentUri(uri: Uri) {
         val fileName = resolveDisplayName(uri)
-        val maxBytes = ExternalRouteImporter.MAX_IMPORT_FILE_BYTES
+        val lowerName = fileName.lowercase()
+        val looksLikeThemeByName = lowerName.endsWith(".nd") || lowerName.endsWith(".ndtheme") || lowerName.endsWith(".zip")
+        val maxBytes = if (looksLikeThemeByName) HotThemeQuota.MAX_ZIP_BYTES else maxOf(ExternalRouteImporter.MAX_IMPORT_FILE_BYTES, HotThemeQuota.MAX_ZIP_BYTES)
         val bytes = runCatching {
             contentResolver.openInputStream(uri)?.use { input ->
                 val out = ByteArrayOutputStream()
@@ -267,8 +271,43 @@ class MainActivity : ComponentActivity() {
             }
         }.getOrNull()
         if (bytes == null) {
-            runtime.appendLog("读取外部路线文件失败（content_read_error）", "NAV")
-            Toast.makeText(this, "无法读取该路线文件", Toast.LENGTH_SHORT).show()
+            runtime.appendLog("读取外部文件失败（content_read_error：$fileName）", "SYS")
+            Toast.makeText(this, "无法读取该文件", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val isZipMagic = bytes.size >= 4 &&
+            bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte() &&
+            (bytes[2] == 0x03.toByte() || bytes[2] == 0x05.toByte()) &&
+            (bytes[3] == 0x04.toByte() || bytes[3] == 0x06.toByte())
+        if (looksLikeThemeByName || isZipMagic) {
+            if (bytes.size > HotThemeQuota.MAX_ZIP_BYTES) {
+                Toast.makeText(this, "主题包超过 12 MB 上限", Toast.LENGTH_LONG).show()
+                return
+            }
+            Toast.makeText(this, "正在热加载主题包：$fileName ...", Toast.LENGTH_SHORT).show()
+            thread(name = "nd-theme-import") {
+                val result = runCatching {
+                    runtime.importHotThemeFromZipBytesBlocking(bytes, sourceLabel = fileName, activate = true)
+                }
+                runOnUiThread {
+                    result.fold(
+                        onSuccess = { installed ->
+                            Toast.makeText(
+                                this,
+                                "已热装主题「${installed.manifest.name}」v${installed.manifest.version}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        },
+                        onFailure = { err ->
+                            Toast.makeText(
+                                this,
+                                "主题导入失败：${err.message ?: "格式无效"}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    )
+                }
+            }
             return
         }
         runtime.importExternalRouteFile(bytes, fileName, openSheet = true)

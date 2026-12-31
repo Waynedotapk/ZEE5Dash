@@ -78,7 +78,7 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
 
-            <!-- Share GPX / KML route files into NinebotDash -->
+            <!-- Share GPX / KML route files or .nd/.ndtheme hot themes into ZEE5Dash -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -86,6 +86,7 @@
                 <data android:mimeType="application/vnd.google-earth.kml+xml" />
                 <data android:mimeType="application/xml" />
                 <data android:mimeType="text/xml" />
+                <data android:mimeType="application/zip" />
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
 
@@ -102,7 +103,7 @@
                 <data android:mimeType="text/xml" />
             </intent-filter>
 
-            <!-- Open GPX / KML files sent with generic octet-stream MIME by extension -->
+            <!-- Open GPX / KML / .nd / .ndtheme files sent with generic MIME by extension -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -115,6 +116,10 @@
                 <data android:pathPattern=".*\\.GPX" />
                 <data android:pathPattern=".*\\.kml" />
                 <data android:pathPattern=".*\\.KML" />
+                <data android:pathPattern=".*\\.nd" />
+                <data android:pathPattern=".*\\.ND" />
+                <data android:pathPattern=".*\\.ndtheme" />
+                <data android:pathPattern=".*\\.NDTHEME" />
             </intent-filter>
 
             <!-- Deep link / browser open for Amap share links & ninebotdash:// -->

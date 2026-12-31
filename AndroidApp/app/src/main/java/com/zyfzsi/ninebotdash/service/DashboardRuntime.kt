@@ -1477,8 +1477,15 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         val res = withContext(Dispatchers.IO) {
             themeRegistryClient.fetchRegistryIndex(forceRefresh = force)
         }
-        // Keep update reminders permanently disabled even when browsing the theme market.
-        refreshHotThemeCatalogState(updatesOverride = emptyMap())
+        val updates = withContext(Dispatchers.IO) {
+            runCatching {
+                themeRegistryClient.checkInstalledThemeUpdates(
+                    installed = hotThemeStore.installedThemes(),
+                    forceRefresh = false
+                )
+            }.getOrDefault(emptyMap())
+        }
+        refreshHotThemeCatalogState(updatesOverride = updates)
         return res
     }
 
@@ -1487,10 +1494,23 @@ class DashboardRuntime private constructor(private val appContext: Context) {
     }
 
     fun checkHotThemeUpdates(manual: Boolean = false) {
-        // Theme update reminders are permanently disabled in ZEEHODash.
-        if (_uiState.value.availableHotThemeUpdates.isNotEmpty() || !_uiState.value.hotThemeUpdateBannerDismissed) {
-            refreshHotThemeCatalogState(updatesOverride = emptyMap())
-            _uiState.update { it.copy(hotThemeUpdateBannerDismissed = true) }
+        if (!manual) {
+            // Keep cold-start silent; check on-demand when browsing Theme Market or triggered manually.
+            return
+        }
+        hotThemeIoExecutor.execute {
+            val updates = runCatching {
+                themeRegistryClient.checkInstalledThemeUpdates(
+                    installed = hotThemeStore.installedThemes(),
+                    forceRefresh = true
+                )
+            }.getOrDefault(emptyMap())
+            refreshHotThemeCatalogState(updatesOverride = updates)
+            if (updates.isNotEmpty()) {
+                appendLog("发现 ${updates.size} 个热加载主题新版本（来源：${_uiState.value.gitAccelerationConfig.registryRepo}）", "UPD")
+            } else {
+                appendLog("所有主题均为最新版本（来源：${_uiState.value.gitAccelerationConfig.registryRepo}）", "UPD")
+            }
         }
     }
 
@@ -1646,19 +1666,17 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         }
     }
 
-    suspend fun importHotThemeFromUri(uri: Uri, activate: Boolean = true): InstalledHotTheme {
-        val bytes = withContext(Dispatchers.IO) {
-            appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: throw IllegalArgumentException("无法读取所选主题压缩包文件")
-        }
-        val installed = withContext(Dispatchers.IO) {
-            hotThemeStore.installFromZipData(
-                zipData = bytes,
-                sourceKind = com.zyfzsi.ninebotdash.core.hottheme.HotThemeSourceKind.ZIP,
-                sourceUrl = uri.lastPathSegment ?: "local.ndtheme",
-                ownerSlug = "local"
-            )
-        }
+    fun importHotThemeFromZipBytesBlocking(
+        bytes: ByteArray,
+        sourceLabel: String = "local.nd",
+        activate: Boolean = true
+    ): InstalledHotTheme {
+        val installed = hotThemeStore.installFromZipData(
+            zipData = bytes,
+            sourceKind = com.zyfzsi.ninebotdash.core.hottheme.HotThemeSourceKind.ZIP,
+            sourceUrl = sourceLabel,
+            ownerSlug = "local"
+        )
         synchronized(renderLock) {
             renderer.evictHotThemeSprites(installed.installId)
         }
@@ -1666,8 +1684,22 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         if (activate) {
             selectThemeSelection(ThemeSelection.Hot(installed.installId))
         }
-        appendLog("已从本地压缩包导入热加载主题「${installed.manifest.name}」v${installed.manifest.version}", "SYS")
+        appendLog("已热加载导入主题「${installed.manifest.name}」v${installed.manifest.version}（$sourceLabel）", "SYS")
         return installed
+    }
+
+    suspend fun importHotThemeFromUri(uri: Uri, activate: Boolean = true): InstalledHotTheme {
+        val bytes = withContext(Dispatchers.IO) {
+            appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: throw IllegalArgumentException("无法读取所选主题压缩包文件")
+        }
+        return withContext(Dispatchers.IO) {
+            importHotThemeFromZipBytesBlocking(
+                bytes = bytes,
+                sourceLabel = uri.lastPathSegment ?: "local.nd",
+                activate = activate
+            )
+        }
     }
 
     fun uninstallHotTheme(installId: String) {
@@ -5917,6 +5949,10 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             buildPreviewStatusPayload(snap, state, stats)
         }
         previewServer.onRunSelfTest = { runOnDeviceSelfTest() }
+        previewServer.onImportThemeZip = { zipBytes, name ->
+            val installed = importHotThemeFromZipBytesBlocking(zipBytes, sourceLabel = name, activate = true)
+            "{\"ok\":true,\"installId\":\"${installed.installId}\",\"name\":\"${installed.manifest.name}\",\"version\":\"${installed.manifest.version}\"}"
+        }
     }
 
     private fun resolveOnDemandSnapshot(

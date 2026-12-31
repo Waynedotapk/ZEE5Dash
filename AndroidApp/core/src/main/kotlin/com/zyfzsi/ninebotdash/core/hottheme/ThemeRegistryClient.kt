@@ -75,12 +75,12 @@ class ThemeRegistryClient(
         } catch (_: Exception) {
             ParsedGitSource(
                 platform = GitHostPlatform.GITHUB,
-                owner = "zyfzsi",
-                repo = "NinebotDash-Themes",
+                owner = "Waynedotapk",
+                repo = "ZEE5Dash-Themes",
                 ref = null,
                 subpath = "",
                 originalUrl = cfg.registryRepo,
-                canonicalRepoUrl = "https://github.com/zyfzsi/NinebotDash-Themes"
+                canonicalRepoUrl = "https://github.com/Waynedotapk/ZEE5Dash-Themes"
             )
         }
 
@@ -320,12 +320,12 @@ class ThemeRegistryClient(
         } catch (_: Exception) {
             ParsedGitSource(
                 platform = GitHostPlatform.GITHUB,
-                owner = "zyfzsi",
-                repo = "NinebotDash-Themes",
+                owner = "Waynedotapk",
+                repo = "ZEE5Dash-Themes",
                 ref = null,
                 subpath = "",
                 originalUrl = cfg.registryRepo,
-                canonicalRepoUrl = "https://github.com/zyfzsi/NinebotDash-Themes"
+                canonicalRepoUrl = "https://github.com/Waynedotapk/ZEE5Dash-Themes"
             )
         }
         val branches = listOf(cfg.registryBranch, GitAccelerationConfig.FALLBACK_REGISTRY_BRANCH).distinct()

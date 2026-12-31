@@ -176,7 +176,14 @@ class GitAcceleratorTest {
             }
         }
 
-        val client = ThemeRegistryClient(GitAccelerator(transport = transport))
+        val client = ThemeRegistryClient(
+            GitAccelerator(transport = transport).apply {
+                config = GitAccelerationConfig(
+                    registryRepo = "zyfzsi/NinebotDash-Themes",
+                    registryBranch = "registry-dist"
+                )
+            }
+        )
         val res = client.fetchRegistryIndex(forceRefresh = true)
         assertFalse(res.fromCache)
         assertEquals(1, res.index.themes.size)
