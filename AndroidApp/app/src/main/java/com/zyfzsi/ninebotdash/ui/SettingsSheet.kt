@@ -774,7 +774,7 @@ fun SettingsSheet(
             GroupCard {
                 ListRow(
                     title = "版本",
-                    subtitle = "ZEEHO AE5i 专属非官方衍生版（36 套主题 · 7 档映射）",
+                    subtitle = "ZEEHO AE5i 专属非官方衍生版（38 套主题 · 7 档映射）",
                     icon = Icons.Default.Info,
                     iconTint = DashColors.TextSecondary,
                     showChevron = false

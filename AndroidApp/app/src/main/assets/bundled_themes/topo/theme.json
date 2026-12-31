@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "topo",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "minAppVersion": "1.6.8",
   "name": "Night Topo Map",
   "shortTag": "TOPO",
@@ -27,7 +27,6 @@
   "entryFile": "TopoTheme.swift",
   "entry": "drawTopoTheme",
   "nitroEntry": "drawTopoNitro",
-  "preview": "preview.jpg",
   "assets": [],
   "capabilities": {
     "reactive": true,

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "tide",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "minAppVersion": "1.6.8",
   "name": "Liquid Tide Gauge",
   "shortTag": "TIDE",
@@ -26,7 +26,6 @@
   "entryFile": "TideTheme.swift",
   "entry": "drawTideTheme",
   "nitroEntry": "drawTideNitro",
-  "preview": "preview.jpg",
   "assets": [],
   "capabilities": {
     "reactive": true,

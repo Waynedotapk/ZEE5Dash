@@ -701,6 +701,16 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         wallClockSec = { System.currentTimeMillis() / 1000.0 },
         localHour = { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
     )
+    /** Zero-key live weather (Open-Meteo) with 2h local cache & automatic offline 24h fallback. */
+    private val keylessWeatherService = com.zyfzsi.ninebotdash.core.weather.KeylessLiveWeatherService().apply {
+        val savedKind = prefs.getInt("zeeho_live_weather_kind", WeatherReading.KIND_OFFLINE)
+        val savedText = prefs.getString("zeeho_live_weather_text", "") ?: ""
+        val savedTemp = if (prefs.contains("zeeho_live_weather_temp")) {
+            prefs.getFloat("zeeho_live_weather_temp", Float.NaN).takeIf { it.isFinite() }?.toDouble()
+        } else null
+        val savedAt = prefs.getLong("zeeho_live_weather_ts", 0L)
+        seedFromPersisted(savedKind, savedText, savedTemp, savedAt)
+    }
     /** Demo-mode rain alert anchor so the shared banner can be previewed without a Key. */
     private var demoWeatherSinceSec: Double = 0.0
     private val darkMapTiles = AndroidDarkMapTileManager(appContext)
@@ -4703,14 +4713,39 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                 voiceCoach.consume(navOut.hudState)
             }
 
-            // Amap weather + rain alert (Spec §5.2): background refresh every 15 min, same Key as navigation.
+            // Amap weather + rain alert (Spec §5.2) when configured, otherwise zero-key live ambient weather with offline 24h fallback.
             val weatherGcj = wgsPt?.let { GeoCoordMath.wgs84ToGcj02(it) }
             if (curKey.isNotEmpty() && _uiState.value.weatherAlertEnabled) {
                 if (weatherGcj != null && weatherService.needsRefresh(curKey, weatherGcj, now)) {
                     weatherService.markAttempt(curKey, now)
                     weatherExecutor.execute { weatherService.refreshBlocking(curKey, weatherGcj) }
                 }
-                snap = snap.copy(weather = weatherService.current)
+                val amapW = weatherService.current
+                val resolvedW = if (amapW.hasData && amapW.weatherKind == WeatherReading.KIND_OFFLINE) {
+                    amapW.copy(weatherKind = WeatherReading.inferKindFromConditionText(amapW.conditionText))
+                } else amapW
+                snap = snap.copy(weather = resolvedW)
+            } else {
+                if (liveCoord != null && keylessWeatherService.needsRefresh(liveCoord.latitude, liveCoord.longitude)) {
+                    val lat = liveCoord.latitude
+                    val lon = liveCoord.longitude
+                    keylessWeatherService.markAttempt(lat, lon)
+                    weatherExecutor.execute {
+                        val fresh = keylessWeatherService.refreshBlocking(lat, lon)
+                        if (fresh != null) {
+                            prefs.edit().apply {
+                                putInt("zeeho_live_weather_kind", fresh.weatherKind)
+                                putString("zeeho_live_weather_text", fresh.conditionText)
+                                fresh.temperatureC?.let { putFloat("zeeho_live_weather_temp", it.toFloat()) }
+                                putLong("zeeho_live_weather_ts", System.currentTimeMillis())
+                            }.apply()
+                        }
+                    }
+                }
+                val ambientW = keylessWeatherService.currentOrOffline()
+                if (ambientW.hasData) {
+                    snap = snap.copy(weather = ambientW)
+                }
             }
             demoWeatherSinceSec = 0.0
         } else if (_uiState.value.weatherAlertEnabled) {

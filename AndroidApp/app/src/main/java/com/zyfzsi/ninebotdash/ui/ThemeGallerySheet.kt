@@ -363,6 +363,7 @@ fun ThemeGalleryPage(
     onToggleFavoriteId: (String) -> Unit,
     onEditWallpaper: (ThemeSelection, DashScreenProfile) -> Unit,
     onOpenUrl: (String) -> Unit,
+    onInspectedThemeIdChange: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -439,6 +440,10 @@ fun ThemeGalleryPage(
         allDescriptors.firstOrNull { it.selection == inspectedSelection }
             ?: allDescriptors.firstOrNull { it.selection == activeSelection }
             ?: AnyThemeDescriptor.fromBuiltin(DashboardTheme.PAPAYA_720)
+    }
+
+    LaunchedEffect(inspectedDescriptor.id) {
+        onInspectedThemeIdChange(inspectedDescriptor.id)
     }
 
     var isResumed by remember {
@@ -639,7 +644,7 @@ fun ThemeGalleryPage(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(DashColors.BgObsidian)
+            .background(Color.Transparent)
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val isWide = maxWidth >= 600.dp && maxWidth > maxHeight
@@ -1347,84 +1352,97 @@ private fun GalleryApplyBar(
     val isBlockedByBrand = descriptor.capabilities.requiresNinebotBLE &&
         !descriptor.compatibility.supports(currentModel.brand)
     val isDisabled = isAlreadyActive || isBlockedByBrand
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(DashColors.BgObsidian)
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.45f to DashColors.BgObsidian.copy(alpha = 0.85f),
+                    1f to DashColors.BgObsidian
+                )
+            )
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        OutlinedButton(
-            onClick = onOpenSimulator,
-            modifier = Modifier.weight(0.88f).height(52.dp),
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, DashColors.Cyan.copy(alpha = 0.48f)),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = DashColors.Cyan.copy(alpha = 0.08f),
-                contentColor = DashColors.Cyan
-            ),
-            contentPadding = PaddingValues(horizontal = 12.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .liquidGlassSurface(DashShapes.Pill)
+                .padding(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.Default.PlayArrow,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(Modifier.width(5.dp))
-            Text(
-                "模拟骑行",
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp,
-                maxLines = 1
-            )
-        }
-
-        Button(
-            onClick = onApply,
-            enabled = !isDisabled,
-            modifier = Modifier.weight(1.12f).height(52.dp),
-            shape = RoundedCornerShape(16.dp),
-            border = when {
-                isBlockedByBrand -> BorderStroke(1.dp, DashColors.Amber.copy(alpha = 0.42f))
-                isAlreadyActive -> BorderStroke(1.dp, DashColors.CardBorder)
-                else -> null
-            },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = DashColors.Cyan,
-                contentColor = DashColors.OnCyan,
-                disabledContainerColor = DashColors.CardSurfaceHigh,
-                disabledContentColor = if (isBlockedByBrand) DashColors.Amber else DashColors.TextSecondary
-            ),
-            contentPadding = PaddingValues(horizontal = 12.dp)
-        ) {
-            if (isBlockedByBrand) {
+            OutlinedButton(
+                onClick = onOpenSimulator,
+                modifier = Modifier.weight(0.88f).height(48.dp),
+                shape = DashShapes.Pill,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = Color.White.copy(alpha = 0.08f),
+                    contentColor = DashColors.TextPrimary
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp)
+            ) {
                 Icon(
-                    Icons.Default.Warning,
+                    Icons.Default.PlayArrow,
                     contentDescription = null,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(18.dp)
                 )
-                Spacer(Modifier.width(6.dp))
-            } else if (isAlreadyActive) {
-                Icon(
-                    Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    modifier = Modifier.size(17.dp)
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    "模拟骑行",
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.5.sp,
+                    maxLines = 1
                 )
-                Spacer(Modifier.width(6.dp))
             }
-            Text(
-                when {
-                    isBlockedByBrand -> "不支持${currentModel.brand.displayName}"
-                    isAlreadyActive -> "已使用"
-                    else -> "应用主题"
+
+            Button(
+                onClick = onApply,
+                enabled = !isDisabled,
+                modifier = Modifier.weight(1.12f).height(48.dp),
+                shape = DashShapes.Pill,
+                border = when {
+                    isBlockedByBrand -> BorderStroke(1.dp, DashColors.Amber.copy(alpha = 0.42f))
+                    isAlreadyActive -> BorderStroke(1.dp, DashColors.CardBorder)
+                    else -> null
                 },
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = DashColors.Cyan,
+                    contentColor = DashColors.OnCyan,
+                    disabledContainerColor = DashColors.CardSurfaceHigh,
+                    disabledContentColor = if (isBlockedByBrand) DashColors.Amber else DashColors.TextSecondary
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp)
+            ) {
+                if (isBlockedByBrand) {
+                    Icon(
+                        Icons.Default.Warning,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                } else if (isAlreadyActive) {
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    when {
+                        isBlockedByBrand -> "不支持${currentModel.brand.displayName}"
+                        isAlreadyActive -> "已使用"
+                        else -> "应用主题"
+                    },
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -2225,6 +2243,8 @@ private fun ThemeSimulatorPlaygroundOverlay(
         val cal = Calendar.getInstance()
         mutableIntStateOf(cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE))
     }
+    // 0 = offline/auto celestial, 1 = clear, 2 = cloudy, 3 = fog, 4 = rain, 5 = storm
+    var simWeatherKind by remember { mutableIntStateOf(0) }
     var frameBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     val currentGear = SIM_GEAR_OPTIONS[gearIndex.coerceIn(0, SIM_GEAR_OPTIONS.lastIndex)]
@@ -2381,6 +2401,20 @@ private fun ThemeSimulatorPlaygroundOverlay(
                 System.currentTimeMillis()
             }
 
+            val simWeather = when (simWeatherKind) {
+                com.zyfzsi.ninebotdash.core.telemetry.WeatherReading.KIND_CLEAR ->
+                    com.zyfzsi.ninebotdash.core.telemetry.WeatherReading(conditionText = "晴", temperatureC = 25.0, weatherKind = 1)
+                com.zyfzsi.ninebotdash.core.telemetry.WeatherReading.KIND_CLOUDY ->
+                    com.zyfzsi.ninebotdash.core.telemetry.WeatherReading(conditionText = "多云", temperatureC = 23.0, weatherKind = 2)
+                com.zyfzsi.ninebotdash.core.telemetry.WeatherReading.KIND_FOG ->
+                    com.zyfzsi.ninebotdash.core.telemetry.WeatherReading(conditionText = "薄雾", temperatureC = 20.0, weatherKind = 3)
+                com.zyfzsi.ninebotdash.core.telemetry.WeatherReading.KIND_RAIN ->
+                    com.zyfzsi.ninebotdash.core.telemetry.WeatherReading(conditionText = "阵雨", temperatureC = 19.0, weatherKind = 4)
+                com.zyfzsi.ninebotdash.core.telemetry.WeatherReading.KIND_STORM ->
+                    com.zyfzsi.ninebotdash.core.telemetry.WeatherReading(conditionText = "雷暴", temperatureC = 18.0, weatherKind = 5)
+                else -> com.zyfzsi.ninebotdash.core.telemetry.WeatherReading()
+            }
+
             val snap = TelemetrySnapshot(
                 speedKmh = liveSpeed,
                 maxSpeedKmh = max(liveSpeed, 68.5),
@@ -2410,6 +2444,7 @@ private fun ThemeSimulatorPlaygroundOverlay(
                 dashboardConnected = true,
                 maxScaleKmh = maxScaleKmh,
                 tirePressure = TirePressureReading.SAMPLE_PREVIEW,
+                weather = simWeather,
                 nitro = nitro,
                 vehicleGear = VehicleGearReading.fromExternalControllerRaw(g.raw),
                 media = media
@@ -2863,6 +2898,78 @@ private fun ThemeSimulatorPlaygroundOverlay(
                                     color = if (isSelected) accentColor else DashColors.TextSecondary,
                                     fontSize = 11.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("模拟天气", color = DashColors.TextSecondary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            when (simWeatherKind) {
+                                1 -> "晴 · 25°C"
+                                2 -> "多云 · 23°C"
+                                3 -> "薄雾 · 20°C"
+                                4 -> "阵雨 · 19°C"
+                                5 -> "雷暴 · 18°C"
+                                else -> "自动 / 离线天象"
+                            },
+                            color = DashColors.Cyan,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        val weatherOpts = listOf(
+                            0 to "自动",
+                            1 to "晴",
+                            2 to "多云",
+                            3 to "雾",
+                            4 to "雨",
+                            5 to "雷暴"
+                        )
+                        weatherOpts.forEach { (kind, label) ->
+                            val selected = simWeatherKind == kind
+                            val chipColor = when (kind) {
+                                1 -> Color(0xFFFFBE24)
+                                2 -> Color(0xFF7DD3FC)
+                                3 -> Color(0xFFCBD5E1)
+                                4 -> Color(0xFF38BDF8)
+                                5 -> DashColors.Purple
+                                else -> DashColors.Cyan
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(30.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (selected) chipColor.copy(alpha = 0.22f) else DashColors.BgObsidian)
+                                    .border(
+                                        1.dp,
+                                        if (selected) chipColor.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.08f),
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        simWeatherKind = kind
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    label,
+                                    color = if (selected) chipColor else DashColors.TextSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1
                                 )
                             }

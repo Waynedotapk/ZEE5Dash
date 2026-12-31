@@ -786,6 +786,34 @@ private func tdCinema(canvas: DashCanvas, _ s: Double) {
     }
 }
 
+private func tdDigit(_ ch: String) -> Int {
+    if ch == "1" { return 1 }
+    if ch == "2" { return 2 }
+    if ch == "3" { return 3 }
+    if ch == "4" { return 4 }
+    if ch == "5" { return 5 }
+    if ch == "6" { return 6 }
+    if ch == "7" { return 7 }
+    if ch == "8" { return 8 }
+    if ch == "9" { return 9 }
+    return 0
+}
+
+private func tdSkyMode(_ clockStr: String, _ shift: Double) -> Int {
+    if strLen(clockStr) < 5 { return 3 }
+    let h = tdDigit(strCharAt(clockStr, 0)) * 10 + tdDigit(strCharAt(clockStr, 1))
+    let m = tdDigit(strCharAt(clockStr, 3)) * 10 + tdDigit(strCharAt(clockStr, 4))
+    let hr = dClamp(toDouble(h) + toDouble(m) / 60.0, 0.0, 23.99)
+    let dawnStart = 5.6 - shift * 0.75
+    let dawnEnd = dawnStart + 3.1
+    let sunsetStart = 16.2 + shift * 0.85
+    let sunsetEnd = sunsetStart + 3.1
+    if hr >= dawnStart && hr < dawnEnd { return 0 }
+    if hr >= dawnEnd && hr < sunsetStart { return 1 }
+    if hr >= sunsetStart && hr <= sunsetEnd { return 2 }
+    return 3
+}
+
 public func drawTideTheme(
     canvas: DashCanvas,
     powerFX: PowerFXState,
@@ -821,19 +849,46 @@ public func drawTideTheme(
     canvas.translate(dx: work.minX, dy: work.minY)
     canvas.scale(sx: sx, sy: sy)
 
-    // 深水背景
+    // 24h 天象深水背景（朝阳金粉 / 午间碧蓝 / 落日熔金 / 深夜月光银潮）
+    let skyMode = tdSkyMode(snapshotClockText(s), ctx.fx.seasonSunShiftHours)
+    let bgTop: DashColor
+    let bgBot: DashColor
+    if skyMode == 0 {
+        bgTop = rgba(18.0, 24.0, 44.0)
+        bgBot = mixColor(rgba(52.0, 32.0, 42.0), accent, 0.08)
+    } else if skyMode == 1 {
+        bgTop = rgba(6.0, 34.0, 56.0)
+        bgBot = mixColor(rgba(10.0, 54.0, 74.0), accent, 0.08)
+    } else if skyMode == 2 {
+        bgTop = rgba(22.0, 12.0, 38.0)
+        bgBot = mixColor(rgba(74.0, 26.0, 34.0), accent, 0.10)
+    } else {
+        bgTop = rgba(3.0, 9.0, 15.0)
+        bgBot = mixColor(rgba(6.0, 22.0, 29.0), accent, 0.06)
+    }
     canvas.fillLinearGradient(
         rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0),
         x1: 0.0, y1: 0.0, x2: 0.0, y2: 480.0,
-        colors: [rgba(3.0, 9.0, 15.0), mixColor(rgba(6.0, 22.0, 29.0), accent, 0.05)],
+        colors: [bgTop, bgBot],
         locations: [0.0, 1.0]
     )
+    if skyMode == 3 {
+        canvas.drawRadialGradient(cx: 540.0, cy: 96.0, radius: 64.0, colors: [rgba(186.0, 230.0, 253.0, 0.28), rgba(0.0, 0.0, 0.0, 0.0)], locations: [0.0, 1.0])
+        canvas.fillCircle(cx: 540.0, cy: 96.0, radius: 19.0, color: rgba(230.0, 244.0, 255.0, 0.88))
+        canvas.fillCircle(cx: 549.0, cy: 92.0, radius: 16.0, color: bgTop)
+    } else {
+        let sxPos = skyMode == 0 ? 340.0 : (skyMode == 1 ? 512.0 : 620.0)
+        let syPos = skyMode == 1 ? 86.0 : 148.0
+        let sunC = skyMode == 0 ? rgba(255.0, 188.0, 128.0) : (skyMode == 1 ? rgba(255.0, 246.0, 212.0) : rgba(255.0, 114.0, 68.0))
+        canvas.drawRadialGradient(cx: sxPos, cy: syPos, radius: 132.0, colors: [withAlpha(sunC, 0.36), rgba(0.0, 0.0, 0.0, 0.0)], locations: [0.0, 1.0])
+        canvas.fillCircle(cx: sxPos, cy: syPos, radius: skyMode == 2 ? 28.0 : 20.0, color: withAlpha(sunC, 0.86))
+    }
     tdContours(canvas, t, accent, musicMix)
 
     // 顶栏（左侧在音乐态让位给紧凑条；右侧常驻）
     canvas.setFontDesign(design: DashFontDesign.mecha)
     let hdrA = 1.0 - smoothstep(dClamp(musicMix / 0.45, 0.0, 1.0))
-    canvas.drawText(text: "MUSE / TIDE 02", x: 52.0, y: tdMid(64.0, 15.0), size: 15.0, weight: DashFontWeight.bold, color: withAlpha(cool, hdrA), align: DashTextAlign.left, kern: 3.0)
+    canvas.drawText(text: "Wayne feat. Gemini Neon", x: 52.0, y: tdMid(64.0, 15.0), size: 15.0, weight: DashFontWeight.bold, color: withAlpha(cool, hdrA), align: DashTextAlign.left, kern: 1.6)
     canvas.drawText(text: "ZEEHO AE5i · \(snapshotClockText(s))", x: 972.0, y: tdMid(64.0, 15.0), size: 15.0, weight: DashFontWeight.bold, color: cool, align: DashTextAlign.right, kern: 2.0)
 
     // 液面管几何（音乐态左端收缩让位）

@@ -290,6 +290,34 @@ private func maCinema(canvas: DashCanvas, _ el: Double) {
     canvas.drawText(text: "MARTINI RACING · PORSCHE 917 · 1971", x: 512.0, y: 304.0, size: 19.0, weight: DashFontWeight.bold, color: rgba(244.0, 242.0, 236.0, a), align: DashTextAlign.center, kern: 4.0)
 }
 
+private func maDigit(_ ch: String) -> Int {
+    if ch == "1" { return 1 }
+    if ch == "2" { return 2 }
+    if ch == "3" { return 3 }
+    if ch == "4" { return 4 }
+    if ch == "5" { return 5 }
+    if ch == "6" { return 6 }
+    if ch == "7" { return 7 }
+    if ch == "8" { return 8 }
+    if ch == "9" { return 9 }
+    return 0
+}
+
+private func maLeMansSkyMode(_ clockStr: String, _ shift: Double) -> Int {
+    if strLen(clockStr) < 5 { return 1 }
+    let h = maDigit(strCharAt(clockStr, 0)) * 10 + maDigit(strCharAt(clockStr, 1))
+    let m = maDigit(strCharAt(clockStr, 3)) * 10 + maDigit(strCharAt(clockStr, 4))
+    let hr = dClamp(toDouble(h) + toDouble(m) / 60.0, 0.0, 23.99)
+    let dawnStart = 5.6 - shift * 0.75
+    let dawnEnd = dawnStart + 3.1
+    let sunsetStart = 16.2 + shift * 0.85
+    let sunsetEnd = sunsetStart + 3.1
+    if hr >= dawnStart && hr < dawnEnd { return 0 }
+    if hr >= dawnEnd && hr < sunsetStart { return 1 }
+    if hr >= sunsetStart && hr <= sunsetEnd { return 2 }
+    return 3
+}
+
 public func drawMartini917Theme(
     canvas: DashCanvas,
     powerFX: PowerFXState,
@@ -323,15 +351,26 @@ public func drawMartini917Theme(
     canvas.translate(dx: work.minX, dy: work.minY)
     canvas.scale(sx: sx, sy: sy)
 
-    // Iconic Ivory body + bottom Martini tri-stripe
-    canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0), color: ivory)
+    // Iconic Ivory body + bottom Martini tri-stripe + Le Mans 24h diurnal lighting
+    let lmMode = maLeMansSkyMode(snapshotClockText(s), ctx.fx.seasonSunShiftHours)
+    let bodyCol = lmMode == 3 ? rgba(24.0, 29.0, 42.0) : (lmMode == 2 ? rgba(238.0, 224.0, 212.0) : (lmMode == 0 ? rgba(246.0, 236.0, 226.0) : ivory))
+    canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0), color: bodyCol)
+    if lmMode == 0 {
+        canvas.fillLinearGradient(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 96.0), x1: 0.0, y1: 0.0, x2: 0.0, y2: 96.0, colors: [rgba(255.0, 178.0, 122.0, 0.24), rgba(255.0, 178.0, 122.0, 0.0)])
+    } else if lmMode == 2 {
+        canvas.fillLinearGradient(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 96.0), x1: 0.0, y1: 0.0, x2: 0.0, y2: 96.0, colors: [rgba(255.0, 108.0, 74.0, 0.26), rgba(255.0, 108.0, 74.0, 0.0)])
+    } else if lmMode == 3 {
+        canvas.drawRadialGlow(cx: 512.0, cy: 36.0, radius: 420.0, innerColor: rgba(79.0, 168.0, 222.0, 0.22), outerColor: rgba(0.0, 0.0, 0.0, 0.0))
+    }
     canvas.fillRect(rect: DashRect(x: 0.0, y: 432.0, width: 1024.0, height: 14.0), color: navy)
     canvas.fillRect(rect: DashRect(x: 0.0, y: 450.0, width: 1024.0, height: 14.0), color: lBlue)
     canvas.fillRect(rect: DashRect(x: 0.0, y: 468.0, width: 1024.0, height: 12.0), color: red)
 
-    // Bold Top Branding: MARTINI RACING · PORSCHE 917
-    canvas.drawText(text: "MARTINI RACING · PORSCHE 917", x: 32.0, y: 36.0, size: 22.0, weight: DashFontWeight.heavy, color: navy, align: DashTextAlign.left, skew: 0.12, kern: 2.2)
-    canvas.drawText(text: "LE MANS 1971", x: 32.0, y: 60.0, size: 12.5, weight: DashFontWeight.bold, color: rgba(92.0, 102.0, 118.0), align: DashTextAlign.left, kern: 2.6)
+    // Bold Top Branding: MARTINI RACING · PORSCHE 917 (auto-contrasts in Le Mans night stint!)
+    let titleCol = lmMode == 3 ? rgba(242.0, 246.0, 255.0) : navy
+    let subCol = lmMode == 3 ? rgba(160.0, 178.0, 206.0) : rgba(92.0, 102.0, 118.0)
+    canvas.drawText(text: "MARTINI RACING · PORSCHE 917", x: 32.0, y: 36.0, size: 22.0, weight: DashFontWeight.heavy, color: titleCol, align: DashTextAlign.left, skew: 0.12, kern: 2.2)
+    canvas.drawText(text: "LE MANS 1971", x: 32.0, y: 60.0, size: 12.5, weight: DashFontWeight.bold, color: subCol, align: DashTextAlign.left, kern: 2.6)
 
     // Top-right Gear pill + iconic M roundel
     let gpCol = maGearColor(mode)

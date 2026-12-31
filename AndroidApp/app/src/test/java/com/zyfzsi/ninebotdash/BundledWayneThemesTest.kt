@@ -10,6 +10,8 @@ import com.zyfzsi.ninebotdash.core.telemetry.MediaReading
 import com.zyfzsi.ninebotdash.core.telemetry.NitroReading
 import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySnapshot
 import com.zyfzsi.ninebotdash.core.telemetry.VehicleGearReading
+import com.zyfzsi.ninebotdash.core.telemetry.WeatherReading
+import com.zyfzsi.ninebotdash.core.weather.KeylessLiveWeatherService
 import com.zyfzsi.ninebotdash.renderer.*
 import com.zyfzsi.ninebotdash.renderer.generated.NitroOverlayFXState
 import com.zyfzsi.ninebotdash.renderer.generated.PowerFXState
@@ -32,6 +34,7 @@ class BundledWayneThemesTest {
         override val screen: DashScreenProfile = DashScreenProfile.FIVE_INCH
         override val hasCustomWallpaper: Boolean = false
         val texts = ArrayList<String>()
+        val textPositions = ArrayList<Pair<String, Double>>()
         override fun save() {}
         override fun restore() {}
         override fun translate(dx: Double, dy: Double) {}
@@ -59,11 +62,17 @@ class BundledWayneThemesTest {
             text: String, x: Double, y: Double, size: Double, weight: DashFontWeight, color: DashColor,
             align: DashTextAlign, monoDigits: Boolean, glowColor: DashColor?, skew: Double, kern: Double,
             strokeColor: DashColor?, strokeWidthPercent: Double
-        ) { texts.add(text) }
+        ) {
+            texts.add(text)
+            textPositions.add(text to x)
+        }
         override fun drawGradientText(
             text: String, x: Double, y: Double, size: Double, colors: List<DashColor>, glowColor: DashColor,
             skew: Double, align: DashTextAlign, kern: Double, horizontal: Boolean
-        ) { texts.add(text) }
+        ) {
+            texts.add(text)
+            textPositions.add(text to x)
+        }
         override fun drawImage(
             name: String, cx: Double, cy: Double, width: Double, height: Double,
             anchorX: Double, anchorY: Double, rotationDeg: Double, scaleX: Double, scaleY: Double,
@@ -128,7 +137,7 @@ class BundledWayneThemesTest {
                 }
             }
             assertEquals(AndroidHotThemeStore.BUNDLED_AE5I_THEMES.size, store.installedThemes().size)
-            assertEquals(36, store.installedThemes().size)
+            assertEquals(38, store.installedThemes().size)
 
             // Verify all speed-scale dial themes dynamically reflect App maxScaleKmh (60 & 120 km/h)
             val dialSlugs = listOf(
@@ -165,13 +174,19 @@ class BundledWayneThemesTest {
                 )
             }
 
-            // Smoke test all 8 new motorsport/livery themes + 5 Wayne feat. Gemini Neon flagship themes in Music, Sport, Regen, and Nitro modes
+            // Smoke test all motorsport/livery + Wayne feat. Gemini Neon flagship + weather themes in Music, Sport, Regen, and Nitro modes
             val newSlugs = listOf(
                 "outrun", "noir", "telemetry", "nocturne", "ferro",
+                "aero_weather", "material_weather", "tide", "topo",
                 "gulf_gt40", "martini_917", "jps_lotus72", "alitalia_stratos",
                 "marlboro_mp4", "veilside_rx7", "bayside_r34", "rally_555"
             )
-            val flagshipCollabSlugs = setOf("outrun", "noir", "telemetry", "nocturne", "ferro")
+            val flagshipCollabSlugs = setOf(
+                "outrun", "noir", "telemetry", "nocturne", "ferro",
+                "aero_weather", "material_weather", "topo"
+            )
+            val forbiddenPhaseLabels = listOf("清晨朝阳", "午后晴空", "经典落日", "深夜霓虹月", "落日余晖")
+            val weatherSlugs = setOf("aero_weather", "material_weather")
             for (slug in newSlugs) {
                 val installId = "hot.waynedotapk.$slug"
                 val exec = store.executable(installId)!!
@@ -183,6 +198,7 @@ class BundledWayneThemesTest {
                     vehicleBatteryVoltage = 78.4,
                     vehicleRangeKm = 184.0,
                     vehicleGear = VehicleGearReading.fromExternalControllerRaw(4),
+                    weather = WeatherReading(conditionText = "阵雨", temperatureC = 21.0, weatherKind = WeatherReading.KIND_RAIN),
                     media = MediaReading(
                         isPlaying = true,
                         title = "Tokyo Drift",
@@ -211,6 +227,25 @@ class BundledWayneThemesTest {
                         cMus.texts.any { it == "Wayne feat. Gemini Neon" }
                     )
                 }
+                for (badLbl in forbiddenPhaseLabels) {
+                    assertTrue(
+                        "$slug must NOT draw literal time-phase label '$badLbl': ${cMus.texts}",
+                        cMus.texts.none { it.contains(badLbl) }
+                    )
+                }
+                if (slug in weatherSlugs) {
+                    // Verify right-anchored speed in music mode and all 6 weather states (0=offline..5=storm)
+                    val speedPos = cMus.textPositions.firstOrNull { it.first == "68" }
+                    assertNotNull("$slug must draw speed '68' in music mode", speedPos)
+                    assertTrue("$slug speed '68' must be anchored on the RIGHT (x > 512): ${speedPos!!.second}", speedPos.second > 512.0)
+                    for (wk in 0..5) {
+                        val cW = TextCaptureCanvas()
+                        val wSnap = musicSnap.copy(
+                            weather = if (wk == 0) WeatherReading() else WeatherReading(conditionText = "天气$wk", temperatureC = 22.0, weatherKind = wk)
+                        )
+                        assertNull("$slug [weatherKind=$wk] fault", FluxRuntime.renderTheme(exec, installId, cW, PowerFXState(), ReactiveThemeState(), wSnap))
+                    }
+                }
 
                 val nitroFx = NitroOverlayFXState().apply {
                     activeMix = 1.0
@@ -223,6 +258,28 @@ class BundledWayneThemesTest {
         } finally {
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun keylessLiveWeatherParsesOpenMeteoAndDegradesToOfflineAfterTtl() {
+        var nowMs = 1_760_000_000_000L
+        val sampleJson = """{"latitude":23.13,"longitude":113.26,"current":{"time":"2026-12-31T11:30","temperature_2m":24.6,"weather_code":61}}"""
+        val svc = KeylessLiveWeatherService(
+            wallClockMs = { nowMs },
+            fetchJson = { _, _ -> sampleJson }
+        )
+        assertEquals(WeatherReading.KIND_OFFLINE, svc.currentOrOffline().weatherKind)
+        assertTrue(svc.needsRefresh(23.13, 113.26))
+        svc.markAttempt(23.13, 113.26)
+        val fresh = svc.refreshBlocking(23.13, 113.26)
+        assertNotNull(fresh)
+        assertEquals(WeatherReading.KIND_RAIN, fresh!!.weatherKind)
+        assertEquals(24.6, fresh.temperatureC!!, 0.01)
+        assertEquals(WeatherReading.KIND_RAIN, svc.currentOrOffline().weatherKind)
+
+        // Advance past 2-hour TTL -> gracefully returns offline (0)
+        nowMs += 3L * 60L * 60_000L
+        assertEquals(WeatherReading.KIND_OFFLINE, svc.currentOrOffline().weatherKind)
     }
 
     @Test

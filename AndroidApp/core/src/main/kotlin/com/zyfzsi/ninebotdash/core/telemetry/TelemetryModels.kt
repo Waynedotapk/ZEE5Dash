@@ -183,10 +183,11 @@ data class WeatherReading(
     val temperatureC: Double? = null,
     val rainAlert: Int = 0,
     val alertText: String = "",
-    val alertSinceSec: Double = 0.0
+    val alertSinceSec: Double = 0.0,
+    val weatherKind: Int = KIND_OFFLINE
 ) {
     val hasData: Boolean
-        get() = conditionText.isNotEmpty() || temperatureC != null
+        get() = conditionText.isNotEmpty() || temperatureC != null || weatherKind != KIND_OFFLINE
 
     /**
      * True while the shared rain banner is on screen or fading (same window as
@@ -204,9 +205,50 @@ data class WeatherReading(
         const val ALERT_NONE = 0
         const val ALERT_RAIN_LATER = 1
         const val ALERT_RAINING_NOW = 2
+        const val KIND_OFFLINE = 0
+        const val KIND_CLEAR = 1
+        const val KIND_CLOUDY = 2
+        const val KIND_FOG = 3
+        const val KIND_RAIN = 4
+        const val KIND_STORM = 5
         /** Keep in sync with `weatherBannerShowSec` / `weatherBannerRepeatSec` (Spec §3.4). */
         const val BANNER_SHOW_SEC = 12.0
         const val BANNER_REPEAT_SEC = 600.0
+
+        fun inferKindFromConditionText(text: String): Int {
+            val t = text.trim()
+            if (t.isEmpty()) return KIND_OFFLINE
+            return when {
+                t.contains("雷") || t.contains("暴") -> KIND_STORM
+                t.contains("雨") || t.contains("雪") || t.contains("冻") -> KIND_RAIN
+                t.contains("雾") || t.contains("霾") || t.contains("沙") || t.contains("尘") -> KIND_FOG
+                t.contains("云") || t.contains("阴") -> KIND_CLOUDY
+                t.contains("晴") -> KIND_CLEAR
+                else -> KIND_CLOUDY
+            }
+        }
+
+        /** Maps standard WMO weather codes (Open-Meteo) to a normalized [WeatherReading]. */
+        fun fromWmoCode(wmoCode: Int, temperatureC: Double?): WeatherReading {
+            val (kind, label) = when (wmoCode) {
+                0, 1 -> KIND_CLEAR to "晴"
+                2, 3 -> KIND_CLOUDY to "多云"
+                45, 48 -> KIND_FOG to "薄雾"
+                51, 53, 55, 56, 57 -> KIND_RAIN to "微雨"
+                61, 63, 65, 66, 67, 80, 81, 82 -> KIND_RAIN to "阵雨"
+                71, 73, 75, 77, 85, 86 -> KIND_RAIN to "降雪"
+                95, 96, 99 -> KIND_STORM to "雷暴"
+                else -> KIND_CLOUDY to "多云"
+            }
+            return WeatherReading(
+                conditionText = label,
+                temperatureC = temperatureC?.takeIf { it.isFinite() && it in -60.0..65.0 },
+                rainAlert = ALERT_NONE,
+                alertText = "",
+                alertSinceSec = 0.0,
+                weatherKind = kind
+            )
+        }
     }
 }
 

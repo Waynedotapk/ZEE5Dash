@@ -732,7 +732,7 @@ private func gnDrawBottomDock(canvas: DashCanvas, _ ctx: DashThemeContext, _ s: 
             gnCrispText(canvas, "TRIP · TIME", cx + 18.0, y + 21.0, 11.5, DashFontWeight.bold, rgba(226.0, 192.0, 248.0, 0.92), DashTextAlign.left, 0.0, 1.4, rgba(0.0, 0.0, 0.0, 0.0))
             gnCrispText(canvas, "\(fmt1(s.displayedTripDistanceKm)) km", cx + 18.0, y + 54.0, 26.0, DashFontWeight.heavy, rgba(226.0, 232.0, 240.0), DashTextAlign.left, 0.14, 0.4, rgba(95.0, 246.0, 255.0, 0.30))
             canvas.setFontDesign(design: DashFontDesign.standard)
-            gnCrispText(canvas, "\(snapshotClockText(s)) · \(skyLabel)", cx + 18.0, y + 83.0, 12.0, DashFontWeight.bold, rgba(204.0, 222.0, 245.0, 0.90), DashTextAlign.left, 0.0, 0.4, rgba(0.0, 0.0, 0.0, 0.0))
+            gnCrispText(canvas, snapshotClockText(s), cx + 18.0, y + 83.0, 13.0, DashFontWeight.bold, rgba(204.0, 222.0, 245.0, 0.90), DashTextAlign.left, 0.0, 0.6, rgba(0.0, 0.0, 0.0, 0.0))
             canvas.setFontDesign(design: DashFontDesign.mecha)
         }
         i = i + 1

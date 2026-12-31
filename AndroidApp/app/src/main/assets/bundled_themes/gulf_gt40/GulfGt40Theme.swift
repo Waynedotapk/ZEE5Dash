@@ -367,6 +367,34 @@ private func guCinema(canvas: DashCanvas, _ el: Double) {
     canvas.drawText(text: "GULF OIL · FORD GT40 · LE MANS", x: 512.0, y: 306.0, size: 19.0, weight: DashFontWeight.bold, color: rgba(11.0, 47.0, 70.0, a), align: DashTextAlign.center, kern: 4.5)
 }
 
+private func guDigit(_ ch: String) -> Int {
+    if ch == "1" { return 1 }
+    if ch == "2" { return 2 }
+    if ch == "3" { return 3 }
+    if ch == "4" { return 4 }
+    if ch == "5" { return 5 }
+    if ch == "6" { return 6 }
+    if ch == "7" { return 7 }
+    if ch == "8" { return 8 }
+    if ch == "9" { return 9 }
+    return 0
+}
+
+private func guLeMansSkyMode(_ clockStr: String, _ shift: Double) -> Int {
+    if strLen(clockStr) < 5 { return 1 }
+    let h = guDigit(strCharAt(clockStr, 0)) * 10 + guDigit(strCharAt(clockStr, 1))
+    let m = guDigit(strCharAt(clockStr, 3)) * 10 + guDigit(strCharAt(clockStr, 4))
+    let hr = dClamp(toDouble(h) + toDouble(m) / 60.0, 0.0, 23.99)
+    let dawnStart = 5.6 - shift * 0.75
+    let dawnEnd = dawnStart + 3.1
+    let sunsetStart = 16.2 + shift * 0.85
+    let sunsetEnd = sunsetStart + 3.1
+    if hr >= dawnStart && hr < dawnEnd { return 0 }
+    if hr >= dawnEnd && hr < sunsetStart { return 1 }
+    if hr >= sunsetStart && hr <= sunsetEnd { return 2 }
+    return 3
+}
+
 public func drawGulfGt40Theme(
     canvas: DashCanvas,
     powerFX: PowerFXState,
@@ -399,16 +427,28 @@ public func drawGulfGt40Theme(
     canvas.translate(dx: work.minX, dy: work.minY)
     canvas.scale(sx: sx, sy: sy)
 
-    // Iconic Gulf powder blue body + center marigold vertical racing stripe
+    // Iconic Gulf powder blue body + center marigold vertical racing stripe + Le Mans 24h diurnal lighting
+    let lmMode = guLeMansSkyMode(snapshotClockText(s), ctx.fx.seasonSunShiftHours)
+    let blueTop = lmMode == 3 ? rgba(36.0, 74.0, 108.0) : (lmMode == 2 ? rgba(114.0, 146.0, 184.0) : (lmMode == 0 ? rgba(144.0, 186.0, 218.0) : rgba(138.0, 196.0, 228.0)))
+    let blueBot = lmMode == 3 ? rgba(18.0, 44.0, 72.0) : (lmMode == 2 ? rgba(66.0, 104.0, 144.0) : rgba(86.0, 158.0, 198.0))
     canvas.fillLinearGradient(
         rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0),
         x1: 0.0, y1: 0.0, x2: 1024.0, y2: 480.0,
-        colors: [rgba(138.0, 196.0, 228.0), rgba(86.0, 158.0, 198.0)],
+        colors: [blueTop, blueBot],
         locations: [0.0, 1.0]
     )
     canvas.fillRect(rect: DashRect(x: 416.0, y: 0.0, width: 6.0, height: 480.0), color: white)
     canvas.fillRect(rect: DashRect(x: 422.0, y: 0.0, width: 180.0, height: 480.0), color: orange)
     canvas.fillRect(rect: DashRect(x: 602.0, y: 0.0, width: 6.0, height: 480.0), color: white)
+    // Subtle Le Mans 24h atmospheric horizon sheen (dawn rose / sunset amber / night endurance headlight glow)
+    if lmMode == 0 {
+        canvas.fillLinearGradient(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 140.0), x1: 0.0, y1: 0.0, x2: 0.0, y2: 140.0, colors: [rgba(255.0, 186.0, 132.0, 0.24), rgba(255.0, 186.0, 132.0, 0.0)])
+    } else if lmMode == 2 {
+        canvas.fillLinearGradient(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 165.0), x1: 0.0, y1: 0.0, x2: 0.0, y2: 165.0, colors: [rgba(255.0, 110.0, 68.0, 0.26), rgba(255.0, 110.0, 68.0, 0.0)])
+    } else if lmMode == 3 {
+        canvas.drawRadialGlow(cx: 210.0, cy: 130.0, radius: 190.0, innerColor: rgba(255.0, 244.0, 196.0, 0.16), outerColor: rgba(0.0, 0.0, 0.0, 0.0))
+        canvas.drawRadialGlow(cx: 814.0, cy: 130.0, radius: 190.0, innerColor: rgba(255.0, 244.0, 196.0, 0.16), outerColor: rgba(0.0, 0.0, 0.0, 0.0))
+    }
 
     // Prominent Top Livery + Car Branding (large & unmistakable)
     canvas.fillCircle(cx: 56.0, cy: 52.0, radius: 32.0, color: white)

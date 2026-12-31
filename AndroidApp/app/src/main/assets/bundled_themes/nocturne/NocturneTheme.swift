@@ -132,16 +132,87 @@ private func nc2CrispText(canvas: DashCanvas, _ text: String, _ x: Double, _ y: 
     canvas.drawText(text: text, x: x, y: y, size: size, weight: weight, color: color, align: align, glowColor: glow, skew: skew, kern: kern)
 }
 
-private func nc2DrawSkylineAndTrails(canvas: DashCanvas, _ gridPhase: Double, _ spdFrac: Double, _ nm: Double, _ lean: Double, _ accent: DashColor) {
+private func nc2Digit(_ ch: String) -> Int {
+    if ch == "1" { return 1 }
+    if ch == "2" { return 2 }
+    if ch == "3" { return 3 }
+    if ch == "4" { return 4 }
+    if ch == "5" { return 5 }
+    if ch == "6" { return 6 }
+    if ch == "7" { return 7 }
+    if ch == "8" { return 8 }
+    if ch == "9" { return 9 }
+    return 0
+}
+
+private func nc2ClockHours(_ clockStr: String) -> Double {
+    if strLen(clockStr) < 5 { return 22.0 }
+    let h = nc2Digit(strCharAt(clockStr, 0)) * 10 + nc2Digit(strCharAt(clockStr, 1))
+    let m = nc2Digit(strCharAt(clockStr, 3)) * 10 + nc2Digit(strCharAt(clockStr, 4))
+    return dClamp(toDouble(h) + toDouble(m) / 60.0, 0.0, 23.99)
+}
+
+private func nc2SkyMode(_ hr: Double, _ shift: Double) -> Int {
+    let dawnStart = 5.6 - shift * 0.75
+    let dawnEnd = dawnStart + 3.1
+    let sunsetStart = 16.2 + shift * 0.85
+    let sunsetEnd = sunsetStart + 3.1
+    if hr >= dawnStart && hr < dawnEnd { return 0 }
+    if hr >= dawnEnd && hr < sunsetStart { return 1 }
+    if hr >= sunsetStart && hr <= sunsetEnd { return 2 }
+    return 3
+}
+
+private func nc2DrawSkylineAndTrails(canvas: DashCanvas, _ gridPhase: Double, _ spdFrac: Double, _ nm: Double, _ lean: Double, _ accent: DashColor, _ skyMode: Int, _ hr: Double, _ shift: Double) {
+    let skyTop: DashColor
+    let skyMid: DashColor
+    let skyBot: DashColor
+    if skyMode == 0 {
+        skyTop = rgba(20.0, 32.0, 62.0)
+        skyMid = rgba(124.0, 72.0, 98.0)
+        skyBot = rgba(14.0, 12.0, 22.0)
+    } else if skyMode == 1 {
+        skyTop = rgba(18.0, 52.0, 88.0)
+        skyMid = rgba(46.0, 94.0, 134.0)
+        skyBot = rgba(10.0, 16.0, 26.0)
+    } else if skyMode == 2 {
+        skyTop = rgba(26.0, 14.0, 54.0)
+        skyMid = rgba(148.0, 46.0, 92.0)
+        skyBot = rgba(16.0, 10.0, 20.0)
+    } else {
+        skyTop = rgba(4.0, 6.0, 17.0)
+        skyMid = rgba(12.0, 18.0, 40.0)
+        skyBot = rgba(5.0, 6.0, 11.0)
+    }
     canvas.fillLinearGradient(
         rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0),
         x1: 0.0, y1: 0.0, x2: 0.0, y2: 480.0,
-        colors: [rgba(4.0, 6.0, 17.0), rgba(12.0, 18.0, 40.0), rgba(5.0, 6.0, 11.0)],
+        colors: [skyTop, skyMid, skyBot],
         locations: [0.0, 0.52, 1.0]
     )
 
-    // Midnight urban skyline buildings
-    let bCol = rgba(7.0, 10.0, 22.0)
+    // 24h Celestial bodies behind urban skyline (stars + moon at night, sun glow at dawn/midday/sunset)
+    if skyMode == 3 {
+        var si = 0
+        while si < 28 {
+            let sxP = nc2Hash(si + 31) * 1000.0 + 12.0
+            let syP = nc2Hash(si + 59) * 165.0 + 14.0
+            canvas.fillCircle(cx: sxP, cy: syP, radius: (si % 3 == 0) ? 1.6 : 1.0, color: rgba(226.0, 240.0, 255.0, 0.58))
+            si = si + 1
+        }
+        canvas.drawRadialGradient(cx: 560.0, cy: 106.0, radius: 52.0, colors: [rgba(186.0, 230.0, 253.0, 0.30), rgba(0.0, 0.0, 0.0, 0.0)], locations: [0.0, 1.0])
+        canvas.fillCircle(cx: 560.0, cy: 106.0, radius: 18.0, color: rgba(230.0, 244.0, 255.0, 0.90))
+        canvas.fillCircle(cx: 568.0, cy: 102.0, radius: 15.5, color: skyTop)
+    } else {
+        let sunX = skyMode == 0 ? 310.0 : (skyMode == 1 ? 520.0 : 660.0)
+        let sunY = skyMode == 1 ? 94.0 : 178.0
+        let sunC = skyMode == 0 ? rgba(255.0, 188.0, 120.0) : (skyMode == 1 ? rgba(255.0, 246.0, 214.0) : rgba(255.0, 118.0, 72.0))
+        canvas.drawRadialGradient(cx: sunX, cy: sunY, radius: 138.0, colors: [withAlpha(sunC, 0.44), rgba(0.0, 0.0, 0.0, 0.0)], locations: [0.0, 1.0])
+        canvas.fillCircle(cx: sunX, cy: sunY, radius: skyMode == 2 ? 32.0 : 22.0, color: withAlpha(sunC, 0.92))
+    }
+
+    // Urban skyline buildings
+    let bCol = skyMode == 1 ? rgba(16.0, 28.0, 44.0) : rgba(7.0, 10.0, 22.0)
     canvas.fillRect(rect: DashRect(x: 20.0, y: nc2Hz - 72.0, width: 58.0, height: 72.0), color: bCol)
     canvas.fillRect(rect: DashRect(x: 92.0, y: nc2Hz - 98.0, width: 64.0, height: 98.0), color: bCol)
     canvas.fillRect(rect: DashRect(x: 170.0, y: nc2Hz - 64.0, width: 50.0, height: 64.0), color: bCol)
@@ -154,12 +225,13 @@ private func nc2DrawSkylineAndTrails(canvas: DashCanvas, _ gridPhase: Double, _ 
     canvas.fillRect(rect: DashRect(x: 810.0, y: nc2Hz - 112.0, width: 68.0, height: 112.0), color: bCol)
     canvas.fillRect(rect: DashRect(x: 906.0, y: nc2Hz - 76.0, width: 88.0, height: 76.0), color: bCol)
 
-    // Warm distant skyline window glow dots
+    // Skyline window glow dots (bright at dusk/night, subtle at dawn, off at midday)
+    let winA = skyMode == 3 ? 0.36 : (skyMode == 2 ? 0.28 : (skyMode == 0 ? 0.14 : 0.04))
     var wi = 0
     while wi < 18 {
         let wx = 34.0 + nc2Hash(wi + 7) * 940.0
         let wy = nc2Hz - 14.0 - nc2Hash(wi + 19) * 68.0
-        canvas.fillRect(rect: DashRect(x: wx, y: wy, width: 4.5, height: 4.5), color: rgba(255.0, 200.0, 120.0, 0.24))
+        canvas.fillRect(rect: DashRect(x: wx, y: wy, width: 4.5, height: 4.5), color: rgba(255.0, 200.0, 120.0, winA))
         wi = wi + 1
     }
 
@@ -371,7 +443,10 @@ public func drawNocturneTheme(
     canvas.translate(dx: work.minX, dy: work.minY)
     canvas.scale(sx: sx, sy: sy)
 
-    nc2DrawSkylineAndTrails(canvas, ctx.fx.neonGridPhase, spdFrac, nm, lean, accent)
+    let hr = nc2ClockHours(snapshotClockText(s))
+    let shift = ctx.fx.seasonSunShiftHours
+    let skyMode = nc2SkyMode(hr, shift)
+    nc2DrawSkylineAndTrails(canvas, ctx.fx.neonGridPhase, spdFrac, nm, lean, accent, skyMode, hr, shift)
 
     // Top-right collab header: Wayne feat. Gemini Neon
     nc2CrispText(canvas, "Wayne feat. Gemini Neon", 986.0, 34.0, 15.0, DashFontWeight.heavy, rgba(255.0, 204.0, 148.0, 0.94), DashTextAlign.right, 0.14, 1.4, withAlpha(accent, 0.55))

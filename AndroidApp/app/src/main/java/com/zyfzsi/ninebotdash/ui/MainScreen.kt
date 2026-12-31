@@ -8,10 +8,13 @@ package com.zyfzsi.ninebotdash.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.Image
@@ -238,65 +241,114 @@ fun MainScreen(
         runtime.setPhoneDashboardActive(true)
     }
 
-    Scaffold(
-        containerColor = DashColors.BgObsidian,
-        topBar = {
-            MainPrimaryTopBar(
-                selectedTab = primaryTab,
-                onSelectTab = { primaryTab = it },
-                onOpenSettings = { showSettings = true }
-            )
-        },
-        bottomBar = {
-            if (primaryTab == MainPrimaryTab.DASHBOARD) {
-                StreamActionBar(state = state, onToggleStream = onToggleStream)
-            }
-        }
-    ) { padding ->
-        if (primaryTab == MainPrimaryTab.THEMES) {
-            ThemeGalleryPage(
-                runtime = runtime,
-                activeSelection = state.activeThemeSelection,
-                allDescriptors = state.allThemeDescriptors,
-                favoriteThemeIds = state.favoriteThemeIds,
-                availableHotThemeUpdates = state.availableHotThemeUpdates,
-                hotThemeChangeCounter = state.hotThemeChangeCounter,
-                currentDashboardModel = state.dashboardModel,
-                maxScaleKmh = state.maxScaleKmh,
-                wallpaperStore = runtime.wallpaperStore,
-                wallpaperThemeIdsWithImage = state.wallpaperThemeIdsWithImage,
-                wallpaperConfigsById = state.wallpaperConfigsById,
-                wallpaperChangeCounter = state.wallpaperChangeCounter,
-                isActiveTab = true,
-                onApplySelection = { runtime.selectThemeSelection(it) },
-                onToggleFavoriteId = { runtime.toggleFavoriteThemeId(it) },
-                onEditWallpaper = { selection, profile ->
-                    wallpaperEditorSelection = selection
-                    wallpaperEditorProfile = profile
-                    wallpaperEditorAllowSwitch = false
-                    showWallpaperEditor = true
-                },
-                onOpenUrl = onOpenUrl,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-            )
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to DashColors.BgTopAmbient,
-                            0.32f to DashColors.BgObsidian,
-                            1f to DashColors.BgObsidian
-                        )
+    var galleryInspectedThemeId by remember { mutableStateOf<String?>(null) }
+    val ambientThemeId = if (primaryTab == MainPrimaryTab.THEMES && !galleryInspectedThemeId.isNullOrBlank()) {
+        galleryInspectedThemeId!!
+    } else {
+        state.activeThemeDescriptor.id
+    }
+    val rawAmbient = remember(ambientThemeId) { resolveThemeAmbientPalette(ambientThemeId) }
+    val glowPrimary by animateColorAsState(
+        targetValue = rawAmbient.primaryGlow,
+        animationSpec = tween(durationMillis = 650),
+        label = "ambientPrimary"
+    )
+    val glowSecondary by animateColorAsState(
+        targetValue = rawAmbient.secondaryGlow,
+        animationSpec = tween(durationMillis = 650),
+        label = "ambientSecondary"
+    )
+    val glowAccent by animateColorAsState(
+        targetValue = rawAmbient.accentHighlight,
+        animationSpec = tween(durationMillis = 650),
+        label = "ambientAccent"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(DashColors.BgObsidian)
+            .drawBehind {
+                val w = size.width
+                val h = size.height
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            glowPrimary.copy(alpha = 0.28f),
+                            glowSecondary.copy(alpha = 0.13f),
+                            Color.Transparent
+                        ),
+                        center = Offset(w * 0.50f, -h * 0.04f),
+                        radius = w * 1.15f
                     )
-                    .padding(padding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
+                )
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            glowSecondary.copy(alpha = 0.12f),
+                            Color.Transparent
+                        ),
+                        center = Offset(w * 0.88f, h * 0.28f),
+                        radius = w * 0.72f
+                    )
+                )
+            }
+    ) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                MainPrimaryTopBar(
+                    state = state,
+                    ambientAccent = glowAccent,
+                    selectedTab = primaryTab,
+                    onSelectTab = { primaryTab = it },
+                    onOpenSettings = { showSettings = true }
+                )
+            },
+            bottomBar = {
+                if (primaryTab == MainPrimaryTab.DASHBOARD) {
+                    StreamActionBar(state = state, onToggleStream = onToggleStream)
+                }
+            }
+        ) { padding ->
+            if (primaryTab == MainPrimaryTab.THEMES) {
+                ThemeGalleryPage(
+                    runtime = runtime,
+                    activeSelection = state.activeThemeSelection,
+                    allDescriptors = state.allThemeDescriptors,
+                    favoriteThemeIds = state.favoriteThemeIds,
+                    availableHotThemeUpdates = state.availableHotThemeUpdates,
+                    hotThemeChangeCounter = state.hotThemeChangeCounter,
+                    currentDashboardModel = state.dashboardModel,
+                    maxScaleKmh = state.maxScaleKmh,
+                    wallpaperStore = runtime.wallpaperStore,
+                    wallpaperThemeIdsWithImage = state.wallpaperThemeIdsWithImage,
+                    wallpaperConfigsById = state.wallpaperConfigsById,
+                    wallpaperChangeCounter = state.wallpaperChangeCounter,
+                    isActiveTab = true,
+                    onApplySelection = { runtime.selectThemeSelection(it) },
+                    onToggleFavoriteId = { runtime.toggleFavoriteThemeId(it) },
+                    onEditWallpaper = { selection, profile ->
+                        wallpaperEditorSelection = selection
+                        wallpaperEditorProfile = profile
+                        wallpaperEditorAllowSwitch = false
+                        showWallpaperEditor = true
+                    },
+                    onOpenUrl = onOpenUrl,
+                    onInspectedThemeIdChange = { galleryInspectedThemeId = it },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
                 // App & theme update banners intentionally disabled in ZEEHODash.
 
                 HeroCard(
@@ -442,6 +494,7 @@ fun MainScreen(
             )
             }
         }
+    }
     }
 
     if (state.isPhoneDashboardActive) {
@@ -830,88 +883,164 @@ private fun streamStatusOf(state: DashboardUiState): StreamStatusUi {
 
 @Composable
 private fun MainPrimaryTopBar(
+    state: DashboardUiState,
+    ambientAccent: Color,
     selectedTab: MainPrimaryTab,
     onSelectTab: (MainPrimaryTab) -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    Row(
+    val streaming = state.isStreamingToNinebot
+    val connecting = state.isAutoConnectingP2p || state.hotspotState.isRequestingInApp
+    val statusDotColor = when {
+        streaming && state.streamStats.isConnected -> DashColors.Green
+        streaming || connecting -> DashColors.Amber
+        else -> DashColors.TextTertiary
+    }
+    val dynamicPillLeft = when {
+        streaming && state.streamStats.isConnected -> "LIVE · AE5i"
+        streaming || connecting -> "连接仪表中…"
+        else -> "AE5i · 6.2\""
+    }
+    val dynamicPillRight = when {
+        streaming && state.streamStats.isConnected -> {
+            val s = state.streamStats
+            if (s.currentRttMs > 0) String.format(Locale.US, "%.0f FPS · %.0fms", s.currentFps, s.currentRttMs)
+            else String.format(Locale.US, "%.0f FPS", s.currentFps)
+        }
+        else -> state.activeThemeDescriptor.displayName
+    }
+
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(DashColors.BgTopAmbient)
             .statusBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        // Dynamic Status Capsule (centered top pill)
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_launcher_foreground_photo),
-                contentDescription = "ZEE5Dash",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
-            )
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(20.dp)
-            ) {
-                MainPrimaryTab.entries.forEach { tab ->
-                    val isSelected = tab == selectedTab
-                    Column(
-                        modifier = Modifier
-                            .clickable(
-                                indication = null,
-                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                            ) {
-                                if (!isSelected) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelectTab(tab)
-                                }
-                            }
-                            .padding(vertical = 2.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Text(
-                            tab.label,
-                            color = if (isSelected) DashColors.TextPrimary else DashColors.TextSecondary,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = if (isSelected) 18.sp else 16.sp,
-                            letterSpacing = 0.2.sp
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .clip(DashShapes.Pill)
+                .background(Color.Black.copy(alpha = 0.66f))
+                .border(
+                    width = 1.dp,
+                    brush = Brush.horizontalGradient(
+                        listOf(
+                            ambientAccent.copy(alpha = if (streaming) 0.55f else 0.22f),
+                            Color.White.copy(alpha = 0.14f)
                         )
+                    ),
+                    shape = DashShapes.Pill
+                )
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.5.dp)
+                    .clip(CircleShape)
+                    .background(statusDotColor)
+            )
+            Text(
+                dynamicPillLeft,
+                color = if (streaming) ambientAccent else DashColors.TextSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace
+            )
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(10.dp)
+                    .background(Color.White.copy(alpha = 0.18f))
+            )
+            Text(
+                dynamicPillRight,
+                color = DashColors.TextPrimary.copy(alpha = 0.86f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = if (streaming) FontFamily.Monospace else null,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        // Liquid Glass Segmented Tab Bar + Settings Orb
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_launcher_foreground_photo),
+                    contentDescription = "ZEE5Dash",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .border(1.2.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                )
+                Row(
+                    modifier = Modifier
+                        .clip(DashShapes.Pill)
+                        .background(DashColors.GlassPillFill)
+                        .border(1.dp, DashColors.GlassPillBorder, DashShapes.Pill)
+                        .padding(3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    MainPrimaryTab.entries.forEach { tab ->
+                        val isSelected = tab == selectedTab
                         Box(
                             modifier = Modifier
-                                .width(22.dp)
-                                .height(2.5.dp)
                                 .clip(DashShapes.Pill)
-                                .background(if (isSelected) DashColors.AccentHairline else Color.Transparent)
-                        )
+                                .background(if (isSelected) Color.White else Color.Transparent)
+                                .clickable(
+                                    indication = null,
+                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                ) {
+                                    if (!isSelected) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSelectTab(tab)
+                                    }
+                                }
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                tab.label,
+                                color = if (isSelected) DashColors.OnCyan else DashColors.TextPrimary.copy(alpha = 0.78f),
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 14.sp
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.06f))
-                .border(1.dp, DashColors.CardBorder, CircleShape)
-                .clickable(onClick = onOpenSettings),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Default.Settings,
-                contentDescription = "设置",
-                tint = DashColors.TextPrimary.copy(alpha = 0.86f),
-                modifier = Modifier.size(18.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(DashColors.GlassPillFill)
+                    .border(1.dp, DashColors.GlassPillBorder, CircleShape)
+                    .clickable(onClick = onOpenSettings),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Settings,
+                    contentDescription = "设置",
+                    tint = DashColors.TextPrimary.copy(alpha = 0.90f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }
@@ -948,7 +1077,10 @@ private fun HeroCard(
     val sourceDot = if (state.isDemoMode) DashColors.Purple else DashColors.Green
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .liquidGlassSurface(RoundedCornerShape(26.dp))
+            .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(
@@ -956,9 +1088,9 @@ private fun HeroCard(
                 .align(Alignment.CenterHorizontally)
                 .heightIn(max = maxPreviewHeight)
                 .aspectRatio(previewRatio)
-                .clip(RoundedCornerShape(22.dp))
+                .clip(RoundedCornerShape(20.dp))
                 .background(Color.Black)
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
                 .clickable(onClick = onOpenPhoneFullScreen),
             contentAlignment = Alignment.Center
         ) {
@@ -1097,11 +1229,10 @@ private fun DashboardLinkCard(
     onDisconnectHotspot: () -> Unit,
     onOpenHotspotConfig: () -> Unit
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = DashColors.CardSurface,
-        shape = DashShapes.Card,
-        border = BorderStroke(1.dp, DashColors.CardBorder)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .liquidGlassSurface(DashShapes.Card)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (state.linkMode == LinkMode.WIFI_DIRECT_P2P) {
@@ -1468,11 +1599,10 @@ private fun SubGaugeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier.clip(DashShapes.Card).clickable(onClick = onClick),
-        color = DashColors.CardSurface,
-        shape = DashShapes.Card,
-        border = BorderStroke(1.dp, DashColors.CardBorder)
+    Box(
+        modifier = modifier
+            .liquidGlassSurface(DashShapes.Card)
+            .clickable(onClick = onClick)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
@@ -1599,19 +1729,16 @@ private fun PowertrainHealthStrip(state: DashboardUiState) {
         bmsTempC?.let { add("电 ${it.toInt()}°") }
     }.joinToString(" · ").ifEmpty { if (hasAnyMetric) "点击展开详情" else "连接 BMS / 控制器后显示" }
 
-    Surface(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(DashShapes.Card)
-            .clickable { expanded = !expanded },
-        color = DashColors.CardSurface,
-        shape = DashShapes.Card,
-        border = BorderStroke(
-            1.dp,
-            if (hasRedline) DashColors.Red.copy(alpha = 0.65f) else DashColors.CardBorder
-        )
+            .liquidGlassSurface(
+                shape = DashShapes.Card,
+                accentBorder = if (hasRedline) DashColors.Red else null
+            )
+            .clickable { expanded = !expanded }
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -2302,40 +2429,47 @@ private fun StreamActionBar(state: DashboardUiState, onToggleStream: () -> Unit)
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
-                    0f to DashColors.BgObsidian.copy(alpha = 0.0f),
-                    0.30f to DashColors.BgObsidian,
+                    0f to Color.Transparent,
+                    0.45f to DashColors.BgObsidian.copy(alpha = 0.85f),
                     1f to DashColors.BgObsidian
                 )
             )
             .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
     ) {
-        Button(
-            onClick = onToggleStream,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = DashShapes.Pill,
-            border = if (streaming) BorderStroke(1.dp, DashColors.Red.copy(alpha = 0.45f)) else null,
-            colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .liquidGlassSurface(DashShapes.Pill)
+                .padding(5.dp)
         ) {
-            if (connecting) {
-                CircularProgressIndicator(color = content, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("正在连接仪表…", fontWeight = FontWeight.Bold, fontSize = 15.5.sp)
-                Spacer(Modifier.width(8.dp))
-                Text("点击取消", fontSize = 12.5.sp, color = content.copy(alpha = 0.72f))
-            } else {
-                Icon(
-                    if (streaming) Icons.Default.Stop else Icons.Default.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(7.dp))
-                Text(
-                    if (streaming) "停止投屏" else "开始投屏",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.5.sp,
-                    letterSpacing = 0.4.sp
-                )
+            Button(
+                onClick = onToggleStream,
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = DashShapes.Pill,
+                border = if (streaming) BorderStroke(1.dp, DashColors.Red.copy(alpha = 0.52f)) else null,
+                colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content)
+            ) {
+                if (connecting) {
+                    CircularProgressIndicator(color = content, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("正在连接仪表…", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("点击取消", fontSize = 12.sp, color = content.copy(alpha = 0.72f))
+                } else {
+                    Icon(
+                        if (streaming) Icons.Default.Stop else Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        if (streaming) "停止投屏" else "开始投屏",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        letterSpacing = 0.4.sp
+                    )
+                }
             }
         }
     }
@@ -2442,7 +2576,7 @@ private fun WelcomeNoticeDialog(
         listOf(
             Triple("1", "提醒：投屏前请先关闭官方 ZEEHO App", "官方 ZEEHO App 后台可能占用投屏端口 TCP 10930；如出现端口占用提示，从多任务后台划掉官方 App 再重试即可。"),
             Triple("2", "免扫码：首次扫描绑定一次，之后自动无感直连", "无需登录云账号也无需扫码：靠近通电的 AE5i 仪表点首页「扫描并绑定 ZEEHO 仪表」连接一次后，App 会自动记住车机 P2P MAC，后续打开即自动直连投屏。"),
-            Triple("3", "控制器 / BMS 直读 + 30/60 FPS + 36 套精选主题", "首次扫描请允许附近设备与前台定位权限（用于 ColorOS Wi-Fi Direct 与蓝牙外设发现），首页可直接连接速牛控制器与蚂蚁保护板直读数据，默认 30 FPS（可选 60 FPS），内置 36 套精选主题。")
+            Triple("3", "控制器 / BMS 直读 + 30/60 FPS + 38 套精选主题", "首次扫描请允许附近设备与前台定位权限（用于 ColorOS Wi-Fi Direct 与蓝牙外设发现），首页可直接连接速牛控制器与蚂蚁保护板直读数据，默认 30 FPS（可选 60 FPS），内置 38 套精选主题。")
         )
     }
 

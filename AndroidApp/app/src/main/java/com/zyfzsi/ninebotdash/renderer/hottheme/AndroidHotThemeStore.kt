@@ -62,6 +62,16 @@ class AndroidHotThemeStore(private val baseDir: File) {
                 installId = "hot.waynedotapk.night_rotor",
                 repoUrl = "https://github.com/Waynedotapk/ZEE5Dash"
             ),
+            BundledThemeAsset(
+                slug = "aero_weather",
+                installId = "hot.waynedotapk.aero_weather",
+                repoUrl = "https://github.com/Waynedotapk/ZEE5Dash"
+            ),
+            BundledThemeAsset(
+                slug = "material_weather",
+                installId = "hot.waynedotapk.material_weather",
+                repoUrl = "https://github.com/Waynedotapk/ZEE5Dash"
+            ),
             // MUSE circular mechanical dials (5)
             BundledThemeAsset("vanta", "hot.waynedotapk.vanta", "https://github.com/Waynedotapk/ZEE5Dash"),
             BundledThemeAsset("axiom", "hot.waynedotapk.axiom", "https://github.com/Waynedotapk/ZEE5Dash"),

@@ -1092,6 +1092,7 @@ object FluxHostBindings {
             "rainAlert" -> FluxValue.IntVal(obj.rainAlert)
             "alertText" -> FluxValue.StringVal(obj.alertText)
             "alertSinceSec" -> FluxValue.DoubleVal(obj.alertSinceSec)
+            "weatherKind" -> FluxValue.IntVal(obj.weatherKind)
             "hasData" -> FluxValue.BoolVal(obj.hasData)
             else -> unknownProp(name, line)
         }

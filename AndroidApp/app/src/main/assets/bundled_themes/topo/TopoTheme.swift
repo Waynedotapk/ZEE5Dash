@@ -651,11 +651,45 @@ private func tpRoute(canvas: DashCanvas, _ x0: Double, _ x1: Double, _ col: Dash
     }
 }
 
+private func tpDigit(_ ch: String) -> Int {
+    if ch == "1" { return 1 }
+    if ch == "2" { return 2 }
+    if ch == "3" { return 3 }
+    if ch == "4" { return 4 }
+    if ch == "5" { return 5 }
+    if ch == "6" { return 6 }
+    if ch == "7" { return 7 }
+    if ch == "8" { return 8 }
+    if ch == "9" { return 9 }
+    return 0
+}
+
+private func tpSkyMode(_ clockStr: String, _ shift: Double) -> Int {
+    if strLen(clockStr) < 5 { return 3 }
+    let h = tpDigit(strCharAt(clockStr, 0)) * 10 + tpDigit(strCharAt(clockStr, 1))
+    let m = tpDigit(strCharAt(clockStr, 3)) * 10 + tpDigit(strCharAt(clockStr, 4))
+    let hr = dClamp(toDouble(h) + toDouble(m) / 60.0, 0.0, 23.99)
+    let dawnStart = 5.6 - shift * 0.75
+    let dawnEnd = dawnStart + 3.1
+    let sunsetStart = 16.2 + shift * 0.85
+    let sunsetEnd = sunsetStart + 3.1
+    if hr >= dawnStart && hr < dawnEnd { return 0 }
+    if hr >= dawnEnd && hr < sunsetStart { return 1 }
+    if hr >= sunsetStart && hr <= sunsetEnd { return 2 }
+    return 3
+}
+
 private func tpBg(canvas: DashCanvas, ctx: DashThemeContext, s: TelemetrySnapshot, sx: Double, sy: Double, u: Double, mode: Int, accent: DashColor, accent2: DashColor, gearRaw: Int, kw: Double, isRegen: Bool, musicMix: Double, t: Double, nm: Double, sFrac: Double) {
-    canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0), color: rgba(8.0, 18.0, 15.0))
-    canvas.drawRadialGradient(cx: 799.0, cy: 240.0, radius: 640.0, colors: [rgba(21.0, 58.0, 46.0), rgba(12.0, 31.0, 25.0), rgba(8.0, 18.0, 15.0)], locations: [0.0, 0.5, 1.0])
-    // 山体晕
-    canvas.drawRadialGradient(cx: 812.0, cy: 244.0, radius: 356.0, colors: [rgba(42.0, 102.0, 80.0, 0.52), rgba(23.0, 59.0, 45.0, 0.30), rgba(12.0, 31.0, 25.0, 0.0)], locations: [0.0, 0.65, 1.0])
+    let skyMode = tpSkyMode(snapshotClockText(s), ctx.fx.seasonSunShiftHours)
+    let baseDark = skyMode == 0 ? rgba(12.0, 24.0, 24.0) : (skyMode == 1 ? rgba(14.0, 32.0, 26.0) : (skyMode == 2 ? rgba(24.0, 14.0, 16.0) : rgba(8.0, 18.0, 15.0)))
+    let midTone = skyMode == 0 ? rgba(26.0, 62.0, 58.0) : (skyMode == 1 ? rgba(32.0, 74.0, 54.0) : (skyMode == 2 ? rgba(68.0, 30.0, 28.0) : rgba(21.0, 58.0, 46.0)))
+    let haloTone = skyMode == 0 ? rgba(96.0, 178.0, 166.0, 0.42) : (skyMode == 1 ? rgba(212.0, 188.0, 118.0, 0.34) : (skyMode == 2 ? rgba(244.0, 108.0, 76.0, 0.42) : rgba(42.0, 102.0, 80.0, 0.52)))
+    canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0), color: baseDark)
+    canvas.drawRadialGradient(cx: 799.0, cy: 240.0, radius: 640.0, colors: [midTone, mixColor(midTone, baseDark, 0.55), baseDark], locations: [0.0, 0.5, 1.0])
+    // 24h 山体光照晕
+    canvas.drawRadialGradient(cx: 812.0, cy: 244.0, radius: 356.0, colors: [haloTone, withAlpha(midTone, 0.30), withAlpha(baseDark, 0.0)], locations: [0.0, 0.65, 1.0])
+    // 顶部低调联名标识（开歌词时仍保持可读）
+    canvas.drawText(text: "Wayne feat. Gemini Neon", x: 988.0, y: 26.0, size: 12.5, weight: DashFontWeight.bold, color: rgba(230.0, 215.0, 174.0, 0.72), align: DashTextAlign.right, kern: 1.2)
     // 主山体等高线
     let sand = rgba(230.0, 215.0, 174.0)
     let orange = rgba(255.0, 154.0, 77.0)

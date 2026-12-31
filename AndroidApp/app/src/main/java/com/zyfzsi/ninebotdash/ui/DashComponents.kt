@@ -41,7 +41,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -55,38 +57,68 @@ import androidx.compose.ui.unit.sp
 /* -------------------------------------------------------------------------- */
 
 object DashShapes {
-    val Card = RoundedCornerShape(22.dp)
-    val Inner = RoundedCornerShape(16.dp)
-    val Small = RoundedCornerShape(12.dp)
+    val Card = RoundedCornerShape(24.dp)
+    val Inner = RoundedCornerShape(18.dp)
+    val Small = RoundedCornerShape(13.dp)
     val Pill = RoundedCornerShape(percent = 50)
 }
 
-/** Generic padded card. Kept for the secondary sheets (BLE / Battery / Controller / Navigation). */
+/**
+ * Translucent Liquid Glass card modifier with vertical luminance gradient and specular top bevel.
+ */
+internal fun Modifier.liquidGlassSurface(
+    shape: Shape = DashShapes.Card,
+    accentBorder: Color? = null
+): Modifier = this
+    .clip(shape)
+    .background(
+        Brush.verticalGradient(
+            0f to Color(0xFF171B26).copy(alpha = 0.84f),
+            0.55f to Color(0xFF0E1119).copy(alpha = 0.88f),
+            1f to Color(0xFF0A0C12).copy(alpha = 0.92f)
+        )
+    )
+    .background(
+        Brush.verticalGradient(
+            0f to DashColors.GlassFillTop,
+            0.42f to Color.White.copy(alpha = 0.04f),
+            1f to DashColors.GlassFillBottom
+        )
+    )
+    .border(
+        width = 1.dp,
+        brush = if (accentBorder != null) {
+            Brush.verticalGradient(
+                0f to accentBorder.copy(alpha = 0.68f),
+                1f to accentBorder.copy(alpha = 0.24f)
+            )
+        } else {
+            Brush.verticalGradient(
+                0f to DashColors.GlassBorderTop,
+                0.45f to DashColors.GlassBorderMid,
+                1f to DashColors.GlassBorderBottom
+            )
+        },
+        shape = shape
+    )
+
+/** Generic padded Liquid Glass card. */
 @Composable
 internal fun DashCard(content: @Composable () -> Unit) {
-    Surface(
-        color = DashColors.CardSurface,
-        shape = DashShapes.Card,
-        border = BorderStroke(1.dp, DashColors.CardBorder)
-    ) {
+    Box(modifier = Modifier.fillMaxWidth().liquidGlassSurface(DashShapes.Card)) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             content()
         }
     }
 }
 
-/** Unpadded card that hosts a vertical list of [ListRow]s separated by [RowDivider]. */
+/** Unpadded Liquid Glass card that hosts a vertical list of [ListRow]s separated by [RowDivider]. */
 @Composable
 internal fun GroupCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = DashColors.CardSurface,
-        shape = DashShapes.Card,
-        border = BorderStroke(1.dp, DashColors.CardBorder)
-    ) {
+    Box(modifier = modifier.fillMaxWidth().liquidGlassSurface(DashShapes.Card)) {
         Column(modifier = Modifier.fillMaxWidth(), content = content)
     }
 }

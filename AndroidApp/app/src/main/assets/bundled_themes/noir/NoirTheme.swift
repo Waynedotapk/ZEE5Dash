@@ -131,20 +131,72 @@ private func nr2CrispText(canvas: DashCanvas, _ text: String, _ x: Double, _ y: 
     canvas.drawText(text: text, x: x, y: y, size: size, weight: weight, color: color, align: align, glowColor: glow, skew: skew, kern: kern)
 }
 
-private func nr2DrawRainScene(canvas: DashCanvas, _ rainPhase: Double, _ spdFrac: Double, _ nm: Double, _ accent: DashColor) {
-    // Midnight silver-halide wet asphalt backdrop
+private func nr2Digit(_ ch: String) -> Int {
+    if ch == "1" { return 1 }
+    if ch == "2" { return 2 }
+    if ch == "3" { return 3 }
+    if ch == "4" { return 4 }
+    if ch == "5" { return 5 }
+    if ch == "6" { return 6 }
+    if ch == "7" { return 7 }
+    if ch == "8" { return 8 }
+    if ch == "9" { return 9 }
+    return 0
+}
+
+private func nr2ClockHours(_ clockStr: String) -> Double {
+    if strLen(clockStr) < 5 { return 22.0 }
+    let h = nr2Digit(strCharAt(clockStr, 0)) * 10 + nr2Digit(strCharAt(clockStr, 1))
+    let m = nr2Digit(strCharAt(clockStr, 3)) * 10 + nr2Digit(strCharAt(clockStr, 4))
+    return dClamp(toDouble(h) + toDouble(m) / 60.0, 0.0, 23.99)
+}
+
+private func nr2SkyMode(_ hr: Double, _ shift: Double) -> Int {
+    let dawnStart = 5.6 - shift * 0.75
+    let dawnEnd = dawnStart + 3.1
+    let sunsetStart = 16.2 + shift * 0.85
+    let sunsetEnd = sunsetStart + 3.1
+    if hr >= dawnStart && hr < dawnEnd { return 0 }
+    if hr >= dawnEnd && hr < sunsetStart { return 1 }
+    if hr >= sunsetStart && hr <= sunsetEnd { return 2 }
+    return 3
+}
+
+private func nr2DrawRainScene(canvas: DashCanvas, _ rainPhase: Double, _ spdFrac: Double, _ nm: Double, _ accent: DashColor, _ skyMode: Int) {
+    // 24h silver-halide wet asphalt backdrop (dawn mist -> overcast silver -> dusk amber -> midnight noir)
+    let bgTop: DashColor
+    let bgMid: DashColor
+    let bgBot: DashColor
+    if skyMode == 0 {
+        bgTop = rgba(18.0, 26.0, 40.0)
+        bgMid = rgba(46.0, 52.0, 68.0)
+        bgBot = rgba(9.0, 12.0, 18.0)
+    } else if skyMode == 1 {
+        bgTop = rgba(26.0, 34.0, 44.0)
+        bgMid = rgba(52.0, 62.0, 74.0)
+        bgBot = rgba(14.0, 18.0, 24.0)
+    } else if skyMode == 2 {
+        bgTop = rgba(24.0, 16.0, 22.0)
+        bgMid = rgba(76.0, 42.0, 32.0)
+        bgBot = rgba(12.0, 9.0, 10.0)
+    } else {
+        bgTop = rgba(7.0, 9.0, 14.0)
+        bgMid = rgba(17.0, 21.0, 32.0)
+        bgBot = rgba(5.0, 6.0, 10.0)
+    }
     canvas.fillLinearGradient(
         rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0),
         x1: 0.0, y1: 0.0, x2: 0.0, y2: 480.0,
-        colors: [rgba(7.0, 9.0, 14.0), rgba(17.0, 21.0, 32.0), rgba(5.0, 6.0, 10.0)],
+        colors: [bgTop, bgMid, bgBot],
         locations: [0.0, 0.55, 1.0]
     )
 
-    // Cinematic out-of-focus streetlamp & taillight bokehs along mid horizon
-    canvas.drawRadialGradient(cx: 220.0, cy: 235.0, radius: 74.0, colors: [rgba(255.0, 184.0, 48.0, 0.16), rgba(0.0, 0.0, 0.0, 0.0)], locations: [0.0, 1.0])
-    canvas.drawRadialGradient(cx: 470.0, cy: 210.0, radius: 92.0, colors: [withAlpha(accent, 0.22 + 0.14 * nm), rgba(0.0, 0.0, 0.0, 0.0)], locations: [0.0, 1.0])
-    canvas.drawRadialGradient(cx: 660.0, cy: 248.0, radius: 64.0, colors: [rgba(56.0, 189.0, 248.0, 0.18), rgba(0.0, 0.0, 0.0, 0.0)], locations: [0.0, 1.0])
-    canvas.drawRadialGradient(cx: 830.0, cy: 222.0, radius: 82.0, colors: [rgba(255.0, 45.0, 85.0, 0.16 + 0.14 * nm), rgba(0.0, 0.0, 0.0, 0.0)], locations: [0.0, 1.0])
+    // Cinematic out-of-focus streetlamp & taillight bokehs (intensified at dusk & midnight)
+    let bScale = skyMode == 1 ? 0.55 : (skyMode == 0 ? 0.78 : 1.15)
+    canvas.drawRadialGradient(cx: 220.0, cy: 235.0, radius: 74.0, colors: [rgba(255.0, 184.0, 48.0, 0.16 * bScale), rgba(0.0, 0.0, 0.0, 0.0)], locations: [0.0, 1.0])
+    canvas.drawRadialGradient(cx: 470.0, cy: 210.0, radius: 92.0, colors: [withAlpha(accent, (0.20 + 0.14 * nm) * bScale), rgba(0.0, 0.0, 0.0, 0.0)], locations: [0.0, 1.0])
+    canvas.drawRadialGradient(cx: 660.0, cy: 248.0, radius: 64.0, colors: [rgba(56.0, 189.0, 248.0, 0.16 * bScale), rgba(0.0, 0.0, 0.0, 0.0)], locations: [0.0, 1.0])
+    canvas.drawRadialGradient(cx: 830.0, cy: 222.0, radius: 82.0, colors: [rgba(255.0, 45.0, 85.0, (0.16 + 0.14 * nm) * bScale), rgba(0.0, 0.0, 0.0, 0.0)], locations: [0.0, 1.0])
 
     // Subtle wet horizon line + 35mm cinema film sprockets at top
     canvas.fillRect(rect: DashRect(x: 0.0, y: 256.0, width: 1024.0, height: 1.5), color: rgba(255.0, 255.0, 255.0, 0.06))
@@ -347,7 +399,8 @@ public func drawNoirTheme(
     canvas.translate(dx: work.minX, dy: work.minY)
     canvas.scale(sx: sx, sy: sy)
 
-    nr2DrawRainScene(canvas, rainPhase, spdFrac, nm, accent)
+    let skyMode = nr2SkyMode(nr2ClockHours(snapshotClockText(s)), ctx.fx.seasonSunShiftHours)
+    nr2DrawRainScene(canvas, rainPhase, spdFrac, nm, accent, skyMode)
 
     // Top-right collab header: Wayne feat. Gemini Neon
     nr2CrispText(canvas, "Wayne feat. Gemini Neon", 986.0, 34.0, 15.0, DashFontWeight.heavy, rgba(226.0, 234.0, 248.0, 0.92), DashTextAlign.right, 0.12, 1.4, withAlpha(accent, 0.55))
