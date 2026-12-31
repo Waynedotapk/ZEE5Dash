@@ -410,6 +410,8 @@ fun MainScreen(
                 onOpenBattery = { showBatterySettings = true }
             )
 
+            PowertrainHealthStrip(state = state)
+
             GroupCard {
                 ListRow(
                     title = "里程清零",
@@ -603,7 +605,9 @@ fun MainScreen(
             onShowWelcomeNotice = {
                 showSettings = false
                 runtime.reopenWelcomeNotice()
-            }
+            },
+            onExportBackupJson = { runtime.exportLocalBackupJson() },
+            onImportBackupJson = { runtime.importLocalBackupJson(it) }
         )
     }
 
@@ -1534,6 +1538,254 @@ private fun SubGaugeCard(
 }
 
 @Composable
+private fun PowertrainHealthStrip(state: DashboardUiState) {
+    var expanded by remember { mutableStateOf(false) }
+    val bms = state.bmsTelemetry
+    val ctrl = state.controllerTelemetry
+    val alerts = state.powertrainAlertConfig
+
+    val maxCellV = bms.maxCellVolts
+    val minCellV = bms.minCellVolts
+    val deltaMv = bms.deltaCellMillivolts ?: if (maxCellV != null && minCellV != null) {
+        ((maxCellV - minCellV) * 1000.0).toInt().coerceAtLeast(0)
+    } else null
+    val bmsTempC = bms.temperaturesC.filter { it.isFinite() && it in -40.0..140.0 }.maxOrNull()
+        ?: bms.mosfetTempC?.takeIf { it.isFinite() && it in -40.0..140.0 }
+    val ctrlTempC = ctrl.controllerTempC
+    val motorTempC = ctrl.motorTempC
+
+    val hasAnyMetric = maxCellV != null || minCellV != null || deltaMv != null ||
+        bmsTempC != null || ctrlTempC != null || motorTempC != null
+
+    val cellDeltaWarn = alerts.cellDeltaWarnMv
+    val ctrlTempWarn = alerts.controllerTempWarnC
+    val motorTempWarn = alerts.motorTempWarnC
+    val batTempWarn = alerts.batteryTempWarnC
+
+    val deltaColor = when {
+        deltaMv == null -> DashColors.TextSecondary
+        cellDeltaWarn != null && deltaMv >= cellDeltaWarn -> DashColors.Red
+        deltaMv >= 80 -> DashColors.Red
+        deltaMv >= 35 -> DashColors.Amber
+        else -> DashColors.Green
+    }
+    val ctrlTempColor = when {
+        ctrlTempC == null -> DashColors.TextSecondary
+        ctrlTempWarn != null && ctrlTempC >= ctrlTempWarn -> DashColors.Red
+        ctrlTempC >= 75 -> DashColors.Amber
+        else -> DashColors.Cyan
+    }
+    val motorTempColor = when {
+        motorTempC == null -> DashColors.TextSecondary
+        motorTempWarn != null && motorTempC >= motorTempWarn -> DashColors.Red
+        motorTempC >= 95 -> DashColors.Amber
+        else -> DashColors.Cyan
+    }
+    val batTempColor = when {
+        bmsTempC == null -> DashColors.TextSecondary
+        batTempWarn != null && bmsTempC >= batTempWarn -> DashColors.Red
+        bmsTempC >= 48.0 -> DashColors.Amber
+        else -> DashColors.Green
+    }
+
+    val hasRedline = (deltaMv != null && cellDeltaWarn != null && deltaMv >= cellDeltaWarn) ||
+        (ctrlTempC != null && ctrlTempWarn != null && ctrlTempC >= ctrlTempWarn) ||
+        (motorTempC != null && motorTempWarn != null && motorTempC >= motorTempWarn) ||
+        (bmsTempC != null && batTempWarn != null && bmsTempC >= batTempWarn)
+
+    val compactSummary = buildList {
+        ctrlTempC?.let { add("控 ${it}°") }
+        motorTempC?.let { add("机 ${it}°") }
+        bmsTempC?.let { add("电 ${it.toInt()}°") }
+    }.joinToString(" · ").ifEmpty { if (hasAnyMetric) "点击展开详情" else "连接 BMS / 控制器后显示" }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(DashShapes.Card)
+            .clickable { expanded = !expanded },
+        color = DashColors.CardSurface,
+        shape = DashShapes.Card,
+        border = BorderStroke(
+            1.dp,
+            if (hasRedline) DashColors.Red.copy(alpha = 0.65f) else DashColors.CardBorder
+        )
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    if (hasRedline) Icons.Default.Warning else Icons.Default.Memory,
+                    contentDescription = null,
+                    tint = if (hasRedline) DashColors.Red else DashColors.Cyan,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    "三电与电芯健康",
+                    color = DashColors.TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                if (deltaMv != null) {
+                    Surface(
+                        color = deltaColor.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(999.dp)
+                    ) {
+                        Text(
+                            "压差 ${deltaMv}mV",
+                            color = deltaColor,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                if (bms.balancingActive == true) {
+                    Surface(
+                        color = DashColors.Cyan.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(999.dp)
+                    ) {
+                        Text(
+                            "均衡中",
+                            color = DashColors.Cyan,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    compactSummary,
+                    color = DashColors.TextSecondary,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Icon(
+                    if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (expanded) "收起" else "展开",
+                    tint = DashColors.TextTertiary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 11.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        HealthMetricTile(
+                            label = "单体最高",
+                            value = maxCellV?.let { String.format(Locale.US, "%.3f V", it) } ?: "--",
+                            accent = DashColors.TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        HealthMetricTile(
+                            label = "单体最低",
+                            value = minCellV?.let { String.format(Locale.US, "%.3f V", it) } ?: "--",
+                            accent = DashColors.TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        HealthMetricTile(
+                            label = "实时压差",
+                            value = deltaMv?.let { "$it mV" } ?: "--",
+                            accent = deltaColor,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        HealthMetricTile(
+                            label = "控制器温度",
+                            value = ctrlTempC?.let { "$it °C" } ?: "--",
+                            accent = ctrlTempColor,
+                            modifier = Modifier.weight(1f)
+                        )
+                        HealthMetricTile(
+                            label = "电机温度",
+                            value = motorTempC?.let { "$it °C" } ?: "--",
+                            accent = motorTempColor,
+                            modifier = Modifier.weight(1f)
+                        )
+                        HealthMetricTile(
+                            label = "电池温度",
+                            value = bmsTempC?.let { String.format(Locale.US, "%.0f °C", it) } ?: "--",
+                            accent = batTempColor,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    val metaParts = buildList {
+                        bms.cellCount?.let { add("${it}串") }
+                        bms.remainingCapacityAh?.let { rem ->
+                            val full = bms.designCapacityAh
+                            if (full != null && full > 0.0) {
+                                add(String.format(Locale.US, "余 %.1f/%.0fAh", rem, full))
+                            } else {
+                                add(String.format(Locale.US, "余 %.1fAh", rem))
+                            }
+                        }
+                        bms.mosfetTempC?.let { add(String.format(Locale.US, "BMS MOS %.0f°C", it)) }
+                        bms.cycleCount?.let { add("循环 ${it}次") }
+                        ctrl.phaseACurrentAmps?.let { add(String.format(Locale.US, "相流 %.0fA", kotlin.math.abs(it))) }
+                    }
+                    if (metaParts.isNotEmpty()) {
+                        Text(
+                            metaParts.joinToString("  ·  "),
+                            color = DashColors.TextTertiary,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.padding(top = 2.dp, start = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HealthMetricTile(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(DashShapes.Small)
+            .background(DashColors.BgObsidian)
+            .padding(horizontal = 9.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(label, color = DashColors.TextTertiary, fontSize = 10.5.sp, maxLines = 1)
+        Text(
+            value,
+            color = accent,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
 private fun ZeehoHotspotConfigDialog(
     state: com.zyfzsi.ninebotdash.stream.ZeehoHotspotState,
     onCaptureCurrentSsid: () -> String?,
@@ -2190,7 +2442,7 @@ private fun WelcomeNoticeDialog(
         listOf(
             Triple("1", "提醒：投屏前请先关闭官方 ZEEHO App", "官方 ZEEHO App 后台可能占用投屏端口 TCP 10930；如出现端口占用提示，从多任务后台划掉官方 App 再重试即可。"),
             Triple("2", "免扫码：首次扫描绑定一次，之后自动无感直连", "无需登录云账号也无需扫码：靠近通电的 AE5i 仪表点首页「扫描并绑定 ZEEHO 仪表」连接一次后，App 会自动记住车机 P2P MAC，后续打开即自动直连投屏。"),
-            Triple("3", "控制器 / BMS 直读 + 30/60 FPS + 6 套精选主题", "首次扫描请允许附近设备与前台定位权限（用于 ColorOS Wi-Fi Direct 与蓝牙外设发现），首页可直接连接速牛控制器与蚂蚁保护板直读数据，默认 30 FPS（可选 60 FPS），内置 6 套精选主题。")
+            Triple("3", "控制器 / BMS 直读 + 30/60 FPS + 36 套精选主题", "首次扫描请允许附近设备与前台定位权限（用于 ColorOS Wi-Fi Direct 与蓝牙外设发现），首页可直接连接速牛控制器与蚂蚁保护板直读数据，默认 30 FPS（可选 60 FPS），内置 36 套精选主题。")
         )
     }
 

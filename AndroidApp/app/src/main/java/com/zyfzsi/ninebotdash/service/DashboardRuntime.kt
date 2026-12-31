@@ -450,7 +450,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
     private val batteryResolver = BatteryTelemetryResolver()
     private val energyTrackerLock = Any()
     private data class Quad4<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
-    private val energyTracker = ZeehoEnergyAndRideTracker(
+    private var energyTracker = ZeehoEnergyAndRideTracker(
         initialLearnedWhPerKm = prefs.getFloat(
             "zeeho_learned_wh_per_km",
             ZeehoEnergyAndRideTracker.DEFAULT_WH_PER_KM.toFloat()
@@ -4138,6 +4138,76 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             appendLog("导出日志文件失败：${t.message}", "LOG")
             null
         }
+    }
+
+    fun exportLocalBackupJson(): String {
+        val json = com.zyfzsi.ninebotdash.storage.LocalBackupManager.exportJson(
+            context = appContext,
+            rideRecords = rideHistory.records.value,
+            appVersion = BuildConfig.VERSION_NAME
+        )
+        appendLog("已生成本地配置与骑行数据备份（${rideHistory.records.value.size} 条骑行记录）", "SYS")
+        return json
+    }
+
+    fun importLocalBackupJson(jsonText: String): Result<com.zyfzsi.ninebotdash.storage.LocalBackupManager.RestoreSummary> {
+        val res = com.zyfzsi.ninebotdash.storage.LocalBackupManager.importJson(
+            context = appContext,
+            jsonText = jsonText,
+            rideHistory = rideHistory
+        )
+        res.onSuccess { summary ->
+            val reloaded = loadInitialUiState()
+            synchronized(energyTrackerLock) {
+                energyTracker = ZeehoEnergyAndRideTracker(
+                    initialLearnedWhPerKm = prefs.getFloat(
+                        "zeeho_learned_wh_per_km",
+                        ZeehoEnergyAndRideTracker.DEFAULT_WH_PER_KM.toFloat()
+                    ).toDouble(),
+                    initialLearnedTotalKm = prefs.getFloat("zeeho_learned_total_km", 0f).toDouble(),
+                    initialSerializedState = prefs.getString("zeeho_range_model_v2", null)
+                )
+            }
+            val (learnedRate, modelSnap) = synchronized(energyTrackerLock) {
+                energyTracker.learnedWhPerKm to energyTracker.snapshotModel()
+            }
+            _uiState.update { cur ->
+                reloaded.copy(
+                    isStreamingToNinebot = cur.isStreamingToNinebot,
+                    isPhoneDashboardActive = cur.isPhoneDashboardActive,
+                    isAutoConnectingP2p = cur.isAutoConnectingP2p,
+                    isPreviewServerRunning = cur.isPreviewServerRunning,
+                    localIp = cur.localIp,
+                    streamStats = cur.streamStats,
+                    p2pState = cur.p2pState,
+                    hotspotState = cur.hotspotState,
+                    bleState = cur.bleState,
+                    controllerState = cur.controllerState,
+                    controllerTelemetry = cur.controllerTelemetry,
+                    bmsState = cur.bmsState,
+                    bmsTelemetry = cur.bmsTelemetry,
+                    resolvedBattery = cur.resolvedBattery,
+                    learnedWhPerKm = learnedRate,
+                    rangeModelSnapshot = modelSnap,
+                    logs = cur.logs,
+                    hasFineLocationPermission = cur.hasFineLocationPermission,
+                    hasBackgroundLocationPermission = cur.hasBackgroundLocationPermission,
+                    ignoringBatteryOptimizations = cur.ignoringBatteryOptimizations
+                )
+            }
+            sensorProvider.imuFusionEnabled = reloaded.imuFusionEnabled
+            sensorProvider.gpsInternalLagSeconds = reloaded.gpsLagCompensationSec
+            externalControllerClient.updateConfig(reloaded.externalControllerConfig)
+            smartBMSClient.updateConfig(reloaded.bmsConfig)
+            syncActiveThemeWallpaperToRenderer()
+            appendLog(
+                "已恢复本地备份：${summary.restoredPrefEntries} 项配置，新增合并 ${summary.mergedRideRecords} 条骑行记录",
+                "SYS"
+            )
+        }.onFailure { err ->
+            appendLog("恢复本地备份失败：${err.message}", "SYS")
+        }
+        return res
     }
 
     fun clearLogs() {

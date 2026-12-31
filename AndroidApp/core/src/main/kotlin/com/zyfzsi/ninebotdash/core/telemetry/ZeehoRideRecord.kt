@@ -34,7 +34,9 @@ data class ZeehoRideTotals(
     val rideCount: Int = 0,
     val totalDistanceKm: Double = 0.0,
     val totalDurationSec: Double = 0.0,
-    val weightedAvgWhPerKm: Double? = null
+    val weightedAvgWhPerKm: Double? = null,
+    val bestMaxSpeedKmh: Double = 0.0,
+    val bestPeakPowerWatts: Double = 0.0
 )
 
 object ZeehoRideStats {
@@ -44,10 +46,14 @@ object ZeehoRideStats {
         var dur = 0.0
         var weightedNum = 0.0
         var weightedDen = 0.0
+        var bestSpd = 0.0
+        var bestPwr = 0.0
         for (r in records) {
             val d = max(0.0, r.distanceKm)
             dist += d
             dur += max(0.0, r.durationSec)
+            if (r.maxSpeedKmh.isFinite()) bestSpd = max(bestSpd, r.maxSpeedKmh)
+            if (r.peakPowerWatts.isFinite()) bestPwr = max(bestPwr, r.peakPowerWatts)
             val rate = r.rideWhPerKm
             if (rate != null && rate.isFinite() && rate > 0.0 && d > 0.0) {
                 weightedNum += rate * d
@@ -58,7 +64,9 @@ object ZeehoRideStats {
             rideCount = records.size,
             totalDistanceKm = dist,
             totalDurationSec = dur,
-            weightedAvgWhPerKm = if (weightedDen > 0.0) weightedNum / weightedDen else null
+            weightedAvgWhPerKm = if (weightedDen > 0.0) weightedNum / weightedDen else null,
+            bestMaxSpeedKmh = bestSpd,
+            bestPeakPowerWatts = bestPwr
         )
     }
 }

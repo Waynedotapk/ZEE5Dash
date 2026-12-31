@@ -85,6 +85,31 @@ class RideHistoryRepository(
         }
     }
 
+    /**
+     * Merges [incoming] records with existing local history deduplicated by [ZeehoRideRecord.id].
+     * Returns the number of newly added records.
+     */
+    fun mergeRecords(incoming: List<ZeehoRideRecord>): Int {
+        if (incoming.isEmpty()) return 0
+        val merged: List<ZeehoRideRecord>
+        val addedCount: Int
+        synchronized(lock) {
+            val byId = LinkedHashMap<Long, ZeehoRideRecord>()
+            for (r in _records.value) byId[r.id] = r
+            val before = byId.size
+            for (r in incoming) {
+                if (!byId.containsKey(r.id)) {
+                    byId[r.id] = r
+                }
+            }
+            addedCount = byId.size - before
+            merged = byId.values.sortedByDescending { it.endedAtEpochMs }
+            _records.value = merged
+        }
+        rewriteAsync(merged)
+        return addedCount
+    }
+
     /** Synchronous helper intended for deterministic JVM unit tests. */
     internal fun reloadSync(): List<ZeehoRideRecord> {
         val loaded = loadFromDisk()

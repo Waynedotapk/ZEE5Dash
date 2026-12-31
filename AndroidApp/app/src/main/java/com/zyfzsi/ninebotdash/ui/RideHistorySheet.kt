@@ -3,6 +3,7 @@
 
 package com.zyfzsi.ninebotdash.ui
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -16,19 +17,25 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.zyfzsi.ninebotdash.core.telemetry.TelemetrySnapshot
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideCommentTone
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideGrade
@@ -167,11 +174,14 @@ fun RideHistorySheet(
                         )
                     }
 
-                    // 2. Cumulative Stats Bar
+                    // 2. Cumulative Stats Bar (6 metrics)
                     item(key = "totals") {
                         CumulativeTotalsCard(
                             totalDistanceKm = totals.totalDistanceKm,
+                            totalDurationSec = totals.totalDurationSec,
                             rideCount = totals.rideCount,
+                            bestMaxSpeedKmh = totals.bestMaxSpeedKmh,
+                            bestPeakPowerWatts = totals.bestPeakPowerWatts,
                             weightedAvgWhPerKm = totals.weightedAvgWhPerKm,
                             learnedWhPerKm = learnedWhPerKm
                         )
@@ -265,9 +275,12 @@ private fun gradeAccentColor(accent: ZeehoRideGradeAccent): Color = when (accent
 @Composable
 internal fun RideGradeBanner(
     grade: ZeehoRideGrade,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    quoteIdxOverride: Int? = null,
+    onQuoteIdxChange: ((Int) -> Unit)? = null
 ) {
-    var quoteIdx by remember(grade) { mutableIntStateOf(grade.defaultQuoteIndex) }
+    var localQuoteIdx by remember(grade) { mutableIntStateOf(grade.defaultQuoteIndex) }
+    val quoteIdx = quoteIdxOverride ?: localQuoteIdx
     val quote = grade.quoteAt(quoteIdx)
     val accent = gradeAccentColor(grade.accent)
     val toneColor = if (quote.tone == ZeehoRideCommentTone.HUMOR) DashColors.Amber else accent
@@ -278,7 +291,10 @@ internal fun RideGradeBanner(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable { quoteIdx = (quoteIdx + 1) % grade.quotes.size.coerceAtLeast(1) }
+            .clickable {
+                val next = (quoteIdx + 1) % grade.quotes.size.coerceAtLeast(1)
+                if (onQuoteIdxChange != null) onQuoteIdxChange(next) else localQuoteIdx = next
+            }
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -367,9 +383,13 @@ private fun PinnedLatestRideCard(
     packSpecLabel: String,
     onDelete: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val rideGrade = remember(record, baselineWhPerKm, packSpecLabel) {
         ZeehoRideGrader.evaluate(record, baselineWhPerKm = baselineWhPerKm, packSpecLabel = packSpecLabel)
     }
+    var quoteIdx by remember(rideGrade) { mutableIntStateOf(rideGrade.defaultQuoteIndex) }
+    var busyPoster by remember { mutableStateOf(false) }
     Surface(
         color = DashColors.CardSurface,
         shape = RoundedCornerShape(14.dp),
@@ -425,7 +445,11 @@ private fun PinnedLatestRideCard(
                 }
             }
 
-            RideGradeBanner(grade = rideGrade)
+            RideGradeBanner(
+                grade = rideGrade,
+                quoteIdxOverride = quoteIdx,
+                onQuoteIdxChange = { quoteIdx = it }
+            )
 
             // Prominent End SOC & Estimated Remaining Range (pinned latest ride only)
             if (record.endSocPercent != null || record.endRangeKm != null) {
@@ -500,6 +524,46 @@ private fun PinnedLatestRideCard(
                     )
                 }
             }
+
+            RidePosterActionRow(
+                enabled = !busyPoster,
+                onSaveGallery = {
+                    busyPoster = true
+                    scope.launch {
+                        val res = withContext(Dispatchers.Default) {
+                            val bmp = RideReportCardRenderer.renderPosterBitmap(record, rideGrade, quoteIdx, packSpecLabel)
+                            try {
+                                RideReportCardRenderer.saveToGallery(context, bmp, record)
+                            } finally {
+                                bmp.recycle()
+                            }
+                        }
+                        busyPoster = false
+                        val msg = res.fold(
+                            onSuccess = { "战报图已保存到相册（Pictures/ZEE5Dash）" },
+                            onFailure = { "保存失败：${it.message ?: "未知错误"}" }
+                        )
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onShare = {
+                    busyPoster = true
+                    scope.launch {
+                        val res = withContext(Dispatchers.Default) {
+                            val bmp = RideReportCardRenderer.renderPosterBitmap(record, rideGrade, quoteIdx, packSpecLabel)
+                            try {
+                                RideReportCardRenderer.shareCard(context, bmp, record)
+                            } finally {
+                                bmp.recycle()
+                            }
+                        }
+                        busyPoster = false
+                        res.onFailure {
+                            Toast.makeText(context, "分享失败：${it.message ?: "未知错误"}", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            )
         }
     }
 }
@@ -507,7 +571,10 @@ private fun PinnedLatestRideCard(
 @Composable
 private fun CumulativeTotalsCard(
     totalDistanceKm: Double,
+    totalDurationSec: Double,
     rideCount: Int,
+    bestMaxSpeedKmh: Double,
+    bestPeakPowerWatts: Double,
     weightedAvgWhPerKm: Double?,
     learnedWhPerKm: Double
 ) {
@@ -517,43 +584,132 @@ private fun CumulativeTotalsCard(
         border = BorderStroke(1.dp, DashColors.CardBorder),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 11.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column {
-                Text("累计总里程", color = DashColors.TextTertiary, fontSize = 11.sp)
-                Text(
-                    String.format(Locale.US, "%.1f km", totalDistanceKm),
-                    color = DashColors.TextPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("累计总里程 ($rideCount 次)", color = DashColors.TextTertiary, fontSize = 11.sp)
+                    Text(
+                        String.format(Locale.US, "%.1f km", totalDistanceKm),
+                        color = DashColors.TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("累计骑行时长", color = DashColors.TextTertiary, fontSize = 11.sp)
+                    Text(
+                        formatTotalDuration(totalDurationSec),
+                        color = DashColors.TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    Text("记忆续航基准", color = DashColors.TextTertiary, fontSize = 11.sp)
+                    Text(
+                        String.format(Locale.US, "%.1f Wh/km", learnedWhPerKm),
+                        color = DashColors.Green,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("加权均耗", color = DashColors.TextTertiary, fontSize = 11.sp)
-                Text(
-                    weightedAvgWhPerKm?.let { String.format(Locale.US, "%.1f Wh/km", it) } ?: "--",
-                    color = DashColors.Cyan,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = FontFamily.Monospace
-                )
+
+            HorizontalDivider(color = DashColors.Separator, thickness = 0.8.dp)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("历史极速", color = DashColors.TextTertiary, fontSize = 11.sp)
+                    Text(
+                        if (bestMaxSpeedKmh > 0.0) String.format(Locale.US, "%.0f km/h", bestMaxSpeedKmh) else "--",
+                        color = DashColors.Amber,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("历史峰值功率", color = DashColors.TextTertiary, fontSize = 11.sp)
+                    Text(
+                        if (bestPeakPowerWatts > 0.0) TelemetrySnapshot.formatPower(bestPeakPowerWatts, compact = true) else "--",
+                        color = DashColors.Amber,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    Text("全量加权均耗", color = DashColors.TextTertiary, fontSize = 11.sp)
+                    Text(
+                        weightedAvgWhPerKm?.let { String.format(Locale.US, "%.1f Wh/km", it) } ?: "--",
+                        color = DashColors.Cyan,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("记忆基准 ($rideCount 次)", color = DashColors.TextTertiary, fontSize = 11.sp)
-                Text(
-                    String.format(Locale.US, "%.1f Wh/km", learnedWhPerKm),
-                    color = DashColors.Green,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = FontFamily.Monospace
-                )
-            }
+        }
+    }
+}
+
+@Composable
+private fun RidePosterActionRow(
+    enabled: Boolean,
+    onSaveGallery: () -> Unit,
+    onShare: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        OutlinedButton(
+            onClick = onSaveGallery,
+            enabled = enabled,
+            modifier = Modifier.weight(1f).height(38.dp),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, DashColors.CardBorder),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = DashColors.BgObsidian,
+                contentColor = DashColors.TextPrimary
+            ),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+        ) {
+            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(5.dp))
+            Text("保存战报图", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+        OutlinedButton(
+            onClick = onShare,
+            enabled = enabled,
+            modifier = Modifier.weight(1f).height(38.dp),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, DashColors.Cyan.copy(alpha = 0.48f)),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = DashColors.Cyan.copy(alpha = 0.10f),
+                contentColor = DashColors.Cyan
+            ),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+        ) {
+            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(5.dp))
+            Text("分享战报图", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -567,9 +723,13 @@ private fun HistoryRideRowCard(
     onToggleExpand: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val grade = remember(record, baselineWhPerKm, packSpecLabel) {
         ZeehoRideGrader.evaluate(record, baselineWhPerKm = baselineWhPerKm, packSpecLabel = packSpecLabel)
     }
+    var quoteIdx by remember(grade) { mutableIntStateOf(grade.defaultQuoteIndex) }
+    var busyPoster by remember { mutableStateOf(false) }
     val accent = gradeAccentColor(grade.accent)
     Surface(
         color = DashColors.CardSurface,
@@ -640,7 +800,11 @@ private fun HistoryRideRowCard(
                     modifier = Modifier.padding(top = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    RideGradeBanner(grade = grade)
+                    RideGradeBanner(
+                        grade = grade,
+                        quoteIdxOverride = quoteIdx,
+                        onQuoteIdxChange = { quoteIdx = it }
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -684,6 +848,45 @@ private fun HistoryRideRowCard(
                             Text("删除此条", color = DashColors.Red, fontSize = 12.sp)
                         }
                     }
+                    RidePosterActionRow(
+                        enabled = !busyPoster,
+                        onSaveGallery = {
+                            busyPoster = true
+                            scope.launch {
+                                val res = withContext(Dispatchers.Default) {
+                                    val bmp = RideReportCardRenderer.renderPosterBitmap(record, grade, quoteIdx, packSpecLabel)
+                                    try {
+                                        RideReportCardRenderer.saveToGallery(context, bmp, record)
+                                    } finally {
+                                        bmp.recycle()
+                                    }
+                                }
+                                busyPoster = false
+                                val msg = res.fold(
+                                    onSuccess = { "战报图已保存到相册（Pictures/ZEE5Dash）" },
+                                    onFailure = { "保存失败：${it.message ?: "未知错误"}" }
+                                )
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onShare = {
+                            busyPoster = true
+                            scope.launch {
+                                val res = withContext(Dispatchers.Default) {
+                                    val bmp = RideReportCardRenderer.renderPosterBitmap(record, grade, quoteIdx, packSpecLabel)
+                                    try {
+                                        RideReportCardRenderer.shareCard(context, bmp, record)
+                                    } finally {
+                                        bmp.recycle()
+                                    }
+                                }
+                                busyPoster = false
+                                res.onFailure {
+                                    Toast.makeText(context, "分享失败：${it.message ?: "未知错误"}", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    )
                 }
             }
         }
@@ -727,4 +930,15 @@ private fun formatRideDuration(durationSec: Double): String {
     val s = total % 60
     return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, s)
     else String.format(Locale.US, "%02d:%02d", m, s)
+}
+
+private fun formatTotalDuration(durationSec: Double): String {
+    val totalMin = max(0, (durationSec / 60.0).toInt())
+    val h = totalMin / 60
+    val m = totalMin % 60
+    return when {
+        h > 0 -> "${h}h ${m}m"
+        totalMin > 0 -> "${m} 分钟"
+        else -> "${max(0, durationSec.toInt())} 秒"
+    }
 }

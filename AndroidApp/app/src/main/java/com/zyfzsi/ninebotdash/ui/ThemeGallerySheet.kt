@@ -172,7 +172,7 @@ private enum class GalleryCategory(val label: String) {
     FAVORITES("常用仪表");
 
     fun filter(all: List<AnyThemeDescriptor>, favoriteIds: Set<String>): List<AnyThemeDescriptor> = when (this) {
-        ALL -> all
+        ALL -> if (favoriteIds.isEmpty()) all else all.sortedBy { if (it.id in favoriteIds) 0 else 1 }
         FAVORITES -> all.filter { it.id in favoriteIds }
     }
 }
@@ -2220,6 +2220,11 @@ private fun ThemeSimulatorPlaygroundOverlay(
     var manualSpeedKmh by remember { mutableFloatStateOf(46f) }
     var manualPowerWatts by remember { mutableFloatStateOf(1650f) }
     var batteryPercent by remember { mutableIntStateOf(82) }
+    var useManualTime by remember { mutableStateOf(false) }
+    var manualTimeMinutes by remember {
+        val cal = Calendar.getInstance()
+        mutableIntStateOf(cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE))
+    }
     var frameBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     val currentGear = SIM_GEAR_OPTIONS[gearIndex.coerceIn(0, SIM_GEAR_OPTIONS.lastIndex)]
@@ -2276,6 +2281,14 @@ private fun ThemeSimulatorPlaygroundOverlay(
         var lastNs = System.nanoTime()
         val speedHist = ArrayDeque<Double>(24)
         var lastHistSec = -1.0
+        val todayMidnightMs = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        var manualAnchorElapsedSec = 0.0
+        var lastManualMinutes = -1
         while (isActive) {
             val nowNs = System.nanoTime()
             val dt = ((nowNs - lastNs) / 1_000_000_000.0).coerceIn(0.016, 0.10)
@@ -2355,6 +2368,19 @@ private fun ThemeSimulatorPlaygroundOverlay(
                 NitroReading()
             }
 
+            val simTimestampMs = if (useManualTime) {
+                val mins = manualTimeMinutes.coerceIn(0, 1439)
+                if (mins != lastManualMinutes) {
+                    lastManualMinutes = mins
+                    manualAnchorElapsedSec = elapsedSec
+                }
+                val sinceAnchorMs = ((elapsedSec - manualAnchorElapsedSec).coerceAtLeast(0.0) * 1000.0).toLong()
+                todayMidnightMs + mins * 60_000L + sinceAnchorMs
+            } else {
+                lastManualMinutes = -1
+                System.currentTimeMillis()
+            }
+
             val snap = TelemetrySnapshot(
                 speedKmh = liveSpeed,
                 maxSpeedKmh = max(liveSpeed, 68.5),
@@ -2379,7 +2405,7 @@ private fun ThemeSimulatorPlaygroundOverlay(
                 bleConnected = true,
                 batteryLevel = soc / 100.0,
                 speedHistory = speedHist.toList(),
-                timestampMs = System.currentTimeMillis(),
+                timestampMs = simTimestampMs,
                 isSimulated = true,
                 dashboardConnected = true,
                 maxScaleKmh = maxScaleKmh,
@@ -2768,6 +2794,80 @@ private fun ThemeSimulatorPlaygroundOverlay(
                         accent = if (batteryPercent <= 20) DashColors.Red else DashColors.Green,
                         onValueChange = { batteryPercent = it.roundToInt().coerceIn(5, 100) }
                     )
+
+                    Spacer(Modifier.height(2.dp))
+                    val timeHour = (manualTimeMinutes.coerceIn(0, 1439)) / 60
+                    val timeMin = (manualTimeMinutes.coerceIn(0, 1439)) % 60
+                    val skyPhaseLabel = when {
+                        timeHour in 5..8 -> "清晨朝阳"
+                        timeHour in 9..15 -> "正午烈日"
+                        timeHour in 16..19 -> "落日余晖"
+                        else -> "霓虹夜幕"
+                    }
+                    SimSliderRow(
+                        label = "24h 天象时间",
+                        valueText = if (!useManualTime) {
+                            "跟随系统"
+                        } else {
+                            String.format(Locale.US, "%02d:%02d · %s", timeHour, timeMin, skyPhaseLabel)
+                        },
+                        value = manualTimeMinutes.toFloat(),
+                        range = 0f..1439f,
+                        accent = if (useManualTime) DashColors.Purple else DashColors.Cyan,
+                        onValueChange = {
+                            useManualTime = true
+                            manualTimeMinutes = it.roundToInt().coerceIn(0, 1439)
+                        }
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val presets = listOf(
+                            Triple("系统", -1, DashColors.Cyan),
+                            Triple("朝阳", 6 * 60 + 30, Color(0xFFFF9B54)),
+                            Triple("正午", 12 * 60 + 30, Color(0xFF4CC9FF)),
+                            Triple("落日", 17 * 60 + 45, Color(0xFFFF4D8D)),
+                            Triple("夜幕", 22 * 60 + 30, DashColors.Purple)
+                        )
+                        presets.forEach { (tag, mins, accentColor) ->
+                            val isSelected = if (mins < 0) {
+                                !useManualTime
+                            } else {
+                                useManualTime && abs(manualTimeMinutes - mins) <= 20
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(30.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isSelected) accentColor.copy(alpha = 0.22f) else DashColors.BgObsidian)
+                                    .border(
+                                        1.dp,
+                                        if (isSelected) accentColor.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.08f),
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        if (mins < 0) {
+                                            useManualTime = false
+                                        } else {
+                                            useManualTime = true
+                                            manualTimeMinutes = mins
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    tag,
+                                    color = if (isSelected) accentColor else DashColors.TextSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

@@ -8,6 +8,9 @@ package com.zyfzsi.ninebotdash.ui
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -48,6 +51,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.CropFree
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
@@ -63,6 +67,7 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -148,8 +153,47 @@ fun SettingsSheet(
     onCheckForUpdates: () -> Unit,
     onOpenReleasesPage: () -> Unit,
     onShowWhatsNew: () -> Unit,
-    onShowWelcomeNotice: () -> Unit
+    onShowWelcomeNotice: () -> Unit,
+    onExportBackupJson: () -> String = { "" },
+    onImportBackupJson: (String) -> Result<com.zyfzsi.ninebotdash.storage.LocalBackupManager.RestoreSummary> = {
+        Result.failure(UnsupportedOperationException())
+    }
 ) {
+    val context = LocalContext.current
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val payload = onExportBackupJson()
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(payload.toByteArray(Charsets.UTF_8))
+                out.flush()
+            } ?: error("无法写入目标文件")
+        }.onSuccess {
+            Toast.makeText(context, "本地备份已导出保存", Toast.LENGTH_SHORT).show()
+        }.onFailure { err ->
+            Toast.makeText(context, "导出失败：${err.message ?: "未知错误"}", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val text = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                ?: error("无法读取备份文件")
+            onImportBackupJson(text).getOrThrow()
+        }.onSuccess { summary ->
+            Toast.makeText(
+                context,
+                "已恢复 ${summary.restoredPrefEntries} 项配置，合并 ${summary.mergedRideRecords} 条骑行记录（共 ${summary.totalRideRecords} 条）",
+                Toast.LENGTH_LONG
+            ).show()
+        }.onFailure { err ->
+            Toast.makeText(context, "恢复失败：${err.message ?: "格式错误"}", Toast.LENGTH_LONG).show()
+        }
+    }
     var ipDraft by remember(state.manualTargetIp) { mutableStateOf(state.manualTargetIp) }
     var portDraft by remember(state.httpPort) { mutableStateOf(state.httpPort.toString()) }
     var showDashboardModelPicker by remember { mutableStateOf(false) }
@@ -613,6 +657,31 @@ fun SettingsSheet(
                 }
             }
 
+            // ── Local Backup & Restore ─────────────────────────────────────
+            SectionHeader("数据备份与恢复")
+            GroupCard {
+                ListRow(
+                    title = "导出本地备份（JSON）",
+                    subtitle = "保存全部骑行战报、自学习续航曲线、收藏主题、红线告警与热点配置",
+                    icon = Icons.Default.Download,
+                    iconTint = DashColors.Cyan,
+                    onClick = {
+                        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(java.util.Date())
+                        exportBackupLauncher.launch("ZEE5Dash-Backup-$stamp.json")
+                    }
+                )
+                RowDivider()
+                ListRow(
+                    title = "从备份文件恢复",
+                    subtitle = "导入 JSON 备份（历史骑行记录自动按 ID 去重合并，不覆盖新记录）",
+                    icon = Icons.Default.Upload,
+                    iconTint = DashColors.Green,
+                    onClick = {
+                        importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    }
+                )
+            }
+
             // ── Web preview ─────────────────────────────────────────────────
             SectionHeader("网页预览服务")
             GroupCard {
@@ -705,7 +774,7 @@ fun SettingsSheet(
             GroupCard {
                 ListRow(
                     title = "版本",
-                    subtitle = "ZEEHO AE5i 专属非官方衍生版（修改日期 2026-12-24）",
+                    subtitle = "ZEEHO AE5i 专属非官方衍生版（36 套主题 · 7 档映射）",
                     icon = Icons.Default.Info,
                     iconTint = DashColors.TextSecondary,
                     showChevron = false
