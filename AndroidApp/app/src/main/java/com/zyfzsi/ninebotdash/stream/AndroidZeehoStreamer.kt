@@ -494,26 +494,59 @@ internal class AndroidZeehoPxcConnection(
         val isLoopback = targetIp.startsWith("127.") || localIp.startsWith("127.")
         val prefixLen = if (isLoopback) 24 else resolvePrefixLength(localIp)
 
-        if (targetIp.isNotEmpty() && ZeehoPxcDiscovery.ipv4ToLong(targetIp) != null && (isLoopback || targetIp != localIp)) {
-            val sameSubnetOrForced = isLoopback || !autoDiscoverOnSubnet || ZeehoPxcDiscovery.isSameSubnet(localIp, targetIp, prefixLen)
-            if (sameSubnetOrForced) {
-                try {
-                    val timeout = if (isLoopback || !autoDiscoverOnSubnet) 3000 else 1000
-                    val s = connectAnnouncementWithPortFallback(localAddr, targetIp, timeout, isLoopback)
-                    return targetIp to s
-                } catch (e: IOException) {
-                    if (isLoopback || !autoDiscoverOnSubnet) throw e
-                    onLog("ZEEHO直连 $targetIp:${ports.announcement} 未响应，自动扫描当前 Wi-Fi 子网…")
+        val previousIp = appContext.getSharedPreferences(DISCOVERY_PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_LAST_ZEEHO_IP, null)
+
+        // Fast-path parallel burst: probe targetIp + lastWorkingIp + subnet gateway (.1) concurrently
+        if (!isLoopback && autoDiscoverOnSubnet) {
+            val fastSeeds = LinkedHashSet<String>()
+            fun addIfSameSubnet(ip: String?) {
+                if (!ip.isNullOrBlank() && ip != localIp && ZeehoPxcDiscovery.ipv4ToLong(ip) != null &&
+                    ZeehoPxcDiscovery.isSameSubnet(localIp, ip, prefixLen)
+                ) {
+                    fastSeeds.add(ip)
                 }
-            } else {
-                onLog("配置地址 $targetIp 与当前本机 ($localIp/$prefixLen) 不在同网段，自动扫描当前 Wi-Fi 子网…")
             }
+            addIfSameSubnet(previousIp)
+            addIfSameSubnet(targetIp)
+            val dot = localIp.lastIndexOf('.')
+            if (dot > 0) addIfSameSubnet("${localIp.substring(0, dot)}.1")
+            if (fastSeeds.isNotEmpty()) {
+                val seedList = fastSeeds.toList()
+                val latch = CountDownLatch(seedList.size)
+                val hits = CopyOnWriteArrayList<Pair<String, Socket>>()
+                for (cand in seedList) {
+                    threads.execute {
+                        try {
+                            if (!closed) {
+                                val s = connectAnnouncementWithPortFallback(localAddr, cand, 450, false)
+                                if (closed) runCatching { s.close() } else hits.add(cand to s)
+                            }
+                        } catch (_: Throwable) {
+                        } finally {
+                            latch.countDown()
+                        }
+                    }
+                }
+                latch.await(550, TimeUnit.MILLISECONDS)
+                if (closed) {
+                    hits.forEach { runCatching { it.second.close() } }
+                    throw IOException("ZEEHO投屏会话已停止")
+                }
+                if (hits.isNotEmpty()) {
+                    val winner = seedList.firstNotNullOfOrNull { cand -> hits.firstOrNull { it.first == cand } } ?: hits.first()
+                    hits.filter { it !== winner }.forEach { runCatching { it.second.close() } }
+                    return winner
+                }
+                onLog("ZEEHO 极速探测 $seedList 未响应，并行扫描当前 Wi-Fi 子网…")
+            }
+        } else if (targetIp.isNotEmpty() && ZeehoPxcDiscovery.ipv4ToLong(targetIp) != null && (isLoopback || targetIp != localIp)) {
+            val s = connectAnnouncementWithPortFallback(localAddr, targetIp, 3000, isLoopback)
+            return targetIp to s
         } else if (!autoDiscoverOnSubnet) {
             throw IOException("请填写有效的ZEEHO仪表 IP 地址")
         }
 
-        val previousIp = appContext.getSharedPreferences(DISCOVERY_PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_LAST_ZEEHO_IP, null)
         val candidates = ZeehoPxcDiscovery.candidates(
             localIp = localIp,
             prefixLength = prefixLen,
@@ -525,7 +558,7 @@ internal class AndroidZeehoPxcConnection(
         }
 
         onLog("ZEEHO正在自动查找仪表 IP（本机 $localIp/$prefixLen，扫描 TCP ${ports.announcement}）")
-        val batchSize = 16
+        val batchSize = 32
         var idx = 0
         while (idx < candidates.size) {
             checkHealth()
@@ -536,7 +569,7 @@ internal class AndroidZeehoPxcConnection(
                 threads.execute {
                     try {
                         if (!closed) {
-                            val s = openOutboundSocket(localAddr, cand, ports.announcement, 400)
+                            val s = openOutboundSocket(localAddr, cand, ports.announcement, 280)
                             if (closed) {
                                 runCatching { s.close() }
                             } else {
@@ -550,7 +583,7 @@ internal class AndroidZeehoPxcConnection(
                     }
                 }
             }
-            latch.await(1500, TimeUnit.MILLISECONDS)
+            latch.await(650, TimeUnit.MILLISECONDS)
             if (closed) {
                 hits.forEach { runCatching { it.second.close() } }
                 throw IOException("ZEEHO投屏会话已停止")

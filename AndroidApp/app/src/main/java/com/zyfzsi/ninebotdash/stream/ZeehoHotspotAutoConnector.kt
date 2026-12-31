@@ -7,6 +7,7 @@ package com.zyfzsi.ninebotdash.stream
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -155,6 +156,8 @@ class ZeehoHotspotAutoConnector(context: Context) {
     @Volatile private var specifierCallback: ConnectivityManager.NetworkCallback? = null
     @Volatile private var activeSpecifierNetwork: Network? = null
     @Volatile private var activeMatchedWifiNetwork: Network? = null
+    @Volatile private var passiveNotifiedNetwork: Network? = null
+    @Volatile private var specifierNotifiedNetwork: Network? = null
     @Volatile private var pendingAutoStartAfterSpecifier: Boolean = false
 
     private val _state = MutableStateFlow(loadInitialState())
@@ -213,16 +216,20 @@ class ZeehoHotspotAutoConnector(context: Context) {
             if (passiveCallback != null) return
             val cb = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
-                    override fun onAvailable(network: Network) = handlePassiveWifiUpdate(network, null)
+                    override fun onAvailable(network: Network) = handlePassiveWifiUpdate(network, null, null)
                     override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) =
-                        handlePassiveWifiUpdate(network, caps)
+                        handlePassiveWifiUpdate(network, caps, null)
+                    override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) =
+                        handlePassiveWifiUpdate(network, null, linkProperties)
                     override fun onLost(network: Network) = handlePassiveWifiLost(network)
                 }
             } else {
                 object : ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: Network) = handlePassiveWifiUpdate(network, null)
+                    override fun onAvailable(network: Network) = handlePassiveWifiUpdate(network, null, null)
                     override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) =
-                        handlePassiveWifiUpdate(network, caps)
+                        handlePassiveWifiUpdate(network, caps, null)
+                    override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) =
+                        handlePassiveWifiUpdate(network, null, linkProperties)
                     override fun onLost(network: Network) = handlePassiveWifiLost(network)
                 }
             }
@@ -395,12 +402,26 @@ class ZeehoHotspotAutoConnector(context: Context) {
             .build()
 
         val cb = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
+            private fun notifySpecifierReady(network: Network, lp: LinkProperties?) {
                 activeSpecifierNetwork = network
-                val ip = extractIpv4(network)
+                val ip = lp?.let { extractIpv4FromLinkProperties(it) } ?: extractIpv4(network)
                 val ssid = extractSsid(manager.getNetworkCapabilities(network))
                     ?: cur.savedSsid.takeIf { it.isNotBlank() }
                     ?: matchDesc
+                if (ip.isNullOrBlank()) {
+                    _state.update { s ->
+                        s.copy(
+                            isRequestingInApp = true,
+                            isConnectedToZeehoWifi = true,
+                            isSpecifierBound = true,
+                            connectedSsid = ssid,
+                            statusText = "已连上 $ssid，等待 DHCP 分配 IP…"
+                        )
+                    }
+                    return
+                }
+                if (specifierNotifiedNetwork == network) return
+                specifierNotifiedNetwork = network
                 val shouldAutoStart = pendingAutoStartAfterSpecifier
                 pendingAutoStartAfterSpecifier = false
                 _state.update { s ->
@@ -413,9 +434,14 @@ class ZeehoHotspotAutoConnector(context: Context) {
                         statusText = "已应用内直连ZEEHO热点：$ssid（蜂窝导航保持在线）"
                     )
                 }
-                onLog?.invoke("ZEEHO热点应用内直连成功：$ssid（本机 ${ip ?: "自动"}，4G/5G 保持在线）")
+                onLog?.invoke("ZEEHO热点应用内直连成功：$ssid（本机 $ip，4G/5G 保持在线）")
                 onZeehoHotspotAvailable?.invoke(network, ip, ssid, shouldAutoStart, true)
             }
+
+            override fun onAvailable(network: Network) = notifySpecifierReady(network, null)
+
+            override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) =
+                notifySpecifierReady(network, linkProperties)
 
             override fun onUnavailable() {
                 pendingAutoStartAfterSpecifier = false
@@ -438,6 +464,7 @@ class ZeehoHotspotAutoConnector(context: Context) {
             override fun onLost(network: Network) {
                 if (activeSpecifierNetwork == network) {
                     activeSpecifierNetwork = null
+                    specifierNotifiedNetwork = null
                     _state.update { s ->
                         s.copy(
                             isRequestingInApp = false,
@@ -488,6 +515,7 @@ class ZeehoHotspotAutoConnector(context: Context) {
             cbToRelease = specifierCallback
             specifierCallback = null
             activeSpecifierNetwork = null
+            specifierNotifiedNetwork = null
             pendingAutoStartAfterSpecifier = false
         }
         if (cbToRelease != null) {
@@ -516,35 +544,41 @@ class ZeehoHotspotAutoConnector(context: Context) {
                 manager.getLinkProperties(net)?.interfaceName?.startsWith("p2p", ignoreCase = true) != true
         }
         if (wifiNet != null) {
-            handlePassiveWifiUpdate(wifiNet, manager.getNetworkCapabilities(wifiNet))
+            handlePassiveWifiUpdate(wifiNet, manager.getNetworkCapabilities(wifiNet), manager.getLinkProperties(wifiNet))
         }
     }
 
-    private fun handlePassiveWifiUpdate(network: Network, caps: NetworkCapabilities?) {
+    private fun handlePassiveWifiUpdate(network: Network, caps: NetworkCapabilities?, lp: LinkProperties?) {
         val manager = cm ?: return
-        val iface = manager.getLinkProperties(network)?.interfaceName
+        val resolvedLp = lp ?: manager.getLinkProperties(network)
+        val iface = resolvedLp?.interfaceName
         if (iface != null && iface.startsWith("p2p", ignoreCase = true)) return
         if (activeSpecifierNetwork == network) return
 
         val ssid = extractSsid(caps ?: manager.getNetworkCapabilities(network))
             ?: captureLegacySsid()
-        val ip = extractIpv4(network)
+        val ip = resolvedLp?.let { extractIpv4FromLinkProperties(it) } ?: extractIpv4(network)
         val cur = _state.value
 
         if (shouldMatchPassiveWifi(cur.savedSsid, ssid)) {
-            val wasConnected = activeMatchedWifiNetwork != null
             activeMatchedWifiNetwork = network
             val displaySsid = normalizeSsid(ssid).ifBlank { cur.savedSsid }
             _state.update { s ->
                 s.copy(
                     isConnectedToZeehoWifi = true,
                     connectedSsid = displaySsid,
-                    connectedLocalIp = ip,
-                    statusText = "已连上ZEEHO热点：$displaySsid（本机 ${ip ?: "自动"}）"
+                    connectedLocalIp = ip ?: s.connectedLocalIp,
+                    statusText = if (ip.isNullOrBlank()) {
+                        "已连上ZEEHO热点：$displaySsid（等待 DHCP 分配 IP…）"
+                    } else {
+                        "已连上ZEEHO热点：$displaySsid（本机 $ip）"
+                    }
                 )
             }
-            if (!wasConnected) {
-                onLog?.invoke("检测到已连上ZEEHO热点：$displaySsid（本机 ${ip ?: "自动"}）")
+            // Wait until DHCP actually assigns an IPv4 address so PXC handshake succeeds on the very first shot!
+            if (!ip.isNullOrBlank() && passiveNotifiedNetwork != network) {
+                passiveNotifiedNetwork = network
+                onLog?.invoke("检测到ZEEHO热点就绪：$displaySsid（本机 $ip），立即触发秒投")
                 onZeehoHotspotAvailable?.invoke(network, ip, displaySsid, cur.autoCastOnHotspot, false)
             }
         }
@@ -553,6 +587,7 @@ class ZeehoHotspotAutoConnector(context: Context) {
     private fun handlePassiveWifiLost(network: Network) {
         if (activeMatchedWifiNetwork == network) {
             activeMatchedWifiNetwork = null
+            if (passiveNotifiedNetwork == network) passiveNotifiedNetwork = null
             _state.update { s ->
                 if (activeSpecifierNetwork != null) {
                     s
@@ -586,10 +621,13 @@ class ZeehoHotspotAutoConnector(context: Context) {
 
     private fun extractIpv4(network: Network): String? {
         val lp = cm?.getLinkProperties(network) ?: return null
-        return lp.linkAddresses
+        return extractIpv4FromLinkProperties(lp)
+    }
+
+    private fun extractIpv4FromLinkProperties(lp: LinkProperties): String? =
+        lp.linkAddresses
             .mapNotNull { it.address as? Inet4Address }
             .firstOrNull { !it.isLoopbackAddress && !it.isLinkLocalAddress }
             ?.hostAddress
-    }
 }
 

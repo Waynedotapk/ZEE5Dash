@@ -793,12 +793,16 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                         startNinebotStreaming(isAutoInitiated = false)
                     }
                 } else if (cur.dashboardModel.brand == DashboardBrand.ZEEHO &&
-                    cur.linkMode == LinkMode.WIFI_MANUAL_IP &&
                     autoStartStream &&
                     !cur.isStreamingToNinebot &&
                     !cur.isDemoMode &&
                     !userStoppedZeehoAutoCast
                 ) {
+                    // Dual-mode fast takeover: if system Wi-Fi already joined the ZEEHO hotspot with IPv4,
+                    // switch seamlessly to hotspot lane and cast immediately even if previously on P2P!
+                    if (cur.linkMode != LinkMode.WIFI_MANUAL_IP) {
+                        setLinkMode(LinkMode.WIFI_MANUAL_IP)
+                    }
                     startNinebotStreaming(isAutoInitiated = true)
                 }
                 if (ip != null) {
@@ -2486,38 +2490,64 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             val cur = _uiState.value
             if (cur.dashboardModel.brand == DashboardBrand.ZEEHO &&
                 cur.autoWakeOnPowerEnabled &&
-                cur.linkMode == LinkMode.WIFI_DIRECT_P2P &&
                 !cur.isDemoMode &&
                 !cur.isStreamingToNinebot
             ) {
-                appendLog("⚡ 检测到车辆上电（$sourceLabel），自动唤醒 Wi-Fi Direct 直连并准备投屏…", "WAKE")
                 userStoppedZeehoAutoCast = false
                 zeehoPauseClearsOnDisconnect = false
                 userCancelledStreamP2pRecovery = false
+                // Always pre-warm controller & BMS BLE in parallel as soon as vehicle powers on!
                 autoLinkExternalControllerForStreaming()
                 autoLinkBmsForStreaming()
-                val p2p = linkManager.p2pManager.state.value
-                if (p2p.isGroupFormed && !p2p.isGroupOwner && p2p.isVerifiedNinebotGo && !p2p.groupOwnerAddress.isNullOrBlank()) {
+
+                // Fast-path: if system Wi-Fi already joined the ZEEHO hotspot with IPv4, cast immediately!
+                linkManager.hotspotConnector.refreshPassiveWifiState()
+                val hs = linkManager.hotspotConnector.state.value
+                if (hs.isConnectedToZeehoWifi && !hs.connectedLocalIp.isNullOrBlank()) {
+                    appendLog("⚡ 检测到车辆上电（$sourceLabel）且热点 ${hs.connectedSsid ?: "ZEEHO"} 已就绪，立即秒投！", "WAKE")
+                    if (cur.linkMode != LinkMode.WIFI_MANUAL_IP) {
+                        setLinkMode(LinkMode.WIFI_MANUAL_IP)
+                    }
                     startNinebotStreaming(isAutoInitiated = true)
-                } else if (p2p.isConnecting) {
-                    // Never interrupt an already in-flight P2P connect/scan with a competing wake call!
-                    pendingZeehoAutoReconnect = true
-                    setPendingStreamAfterP2p(active = true)
-                    appendLog("Wi-Fi Direct 已在连接车机中，保持当前链路并将在就绪后自动投屏", "WAKE")
-                } else if (p2p.savedDashboard != null && NinebotP2pManager.hasPermissions(appContext)) {
-                    pendingZeehoAutoReconnect = true
-                    setPendingStreamAfterP2p(active = true)
-                    linkManager.p2pManager.reconnectLastSaved(forceFreshDiscover = false)
+                } else if (cur.linkMode == LinkMode.WIFI_DIRECT_P2P) {
+                    appendLog("⚡ 检测到车辆上电（$sourceLabel），自动唤醒 Wi-Fi Direct 直连并准备投屏…", "WAKE")
+                    val p2p = linkManager.p2pManager.state.value
+                    if (p2p.isGroupFormed && !p2p.isGroupOwner && p2p.isVerifiedNinebotGo && !p2p.groupOwnerAddress.isNullOrBlank()) {
+                        startNinebotStreaming(isAutoInitiated = true)
+                    } else if (p2p.isConnecting) {
+                        pendingZeehoAutoReconnect = true
+                        setPendingStreamAfterP2p(active = true)
+                        appendLog("Wi-Fi Direct 已在连接车机中，保持当前链路并将在就绪后自动投屏", "WAKE")
+                    } else if (p2p.savedDashboard != null && NinebotP2pManager.hasPermissions(appContext)) {
+                        pendingZeehoAutoReconnect = true
+                        setPendingStreamAfterP2p(active = true)
+                        linkManager.p2pManager.reconnectLastSaved(forceFreshDiscover = false)
+                    }
+                } else {
+                    appendLog("⚡ 检测到车辆上电（$sourceLabel），已预连速牛/蚂蚁外设，等待热点就绪自动投屏…", "WAKE")
+                    if (appForeground && hs.autoCastOnHotspot && hs.savedSsid.isNotBlank() && !hs.isRequestingInApp) {
+                        requestInAppZeehoHotspotConnect(autoStartStream = true)
+                    }
                 }
             }
         }
         ignitionWakeMonitor.onBootRetryRequested = { attempt ->
             val cur = _uiState.value
-            if (!cur.isStreamingToNinebot && cur.p2pState.savedDashboard != null && NinebotP2pManager.hasPermissions(appContext)) {
-                appendLog("车机屏幕启动中，第 $attempt 次自动补发 Wi-Fi Direct 直连…", "WAKE")
-                pendingZeehoAutoReconnect = true
-                setPendingStreamAfterP2p(active = true)
-                linkManager.p2pManager.reconnectLastSaved(forceFreshDiscover = false)
+            if (!cur.isStreamingToNinebot) {
+                linkManager.hotspotConnector.refreshPassiveWifiState()
+                val hs = linkManager.hotspotConnector.state.value
+                if (hs.isConnectedToZeehoWifi && !hs.connectedLocalIp.isNullOrBlank()) {
+                    if (cur.linkMode != LinkMode.WIFI_MANUAL_IP) setLinkMode(LinkMode.WIFI_MANUAL_IP)
+                    startNinebotStreaming(isAutoInitiated = true)
+                } else if (cur.linkMode == LinkMode.WIFI_DIRECT_P2P &&
+                    cur.p2pState.savedDashboard != null &&
+                    NinebotP2pManager.hasPermissions(appContext)
+                ) {
+                    appendLog("车机屏幕启动中，第 $attempt 次自动补发 Wi-Fi Direct 直连…", "WAKE")
+                    pendingZeehoAutoReconnect = true
+                    setPendingStreamAfterP2p(active = true)
+                    linkManager.p2pManager.reconnectLastSaved(forceFreshDiscover = false)
+                }
             }
         }
         ignitionWakeMonitor.onAutoStopToStandby = {
@@ -2532,7 +2562,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         val s = _uiState.value
         val cfg = ZeehoIgnitionWakeMonitor.WakeConfig(
             enabled = s.autoWakeOnPowerEnabled && !standbyPausedForSession,
-            isZeehoP2pMode = s.dashboardModel.brand == DashboardBrand.ZEEHO && s.linkMode == LinkMode.WIFI_DIRECT_P2P,
+            isZeehoP2pMode = s.dashboardModel.brand == DashboardBrand.ZEEHO,
             isDemoMode = s.isDemoMode,
             savedP2pName = s.p2pState.savedDashboard?.name,
             savedP2pMac = s.p2pState.savedDashboard?.address,
@@ -3357,6 +3387,36 @@ class DashboardRuntime private constructor(private val appContext: Context) {
 
     private fun maybeAutoConnectAndCastZeeho(triggerReason: String) {
         val cur = _uiState.value
+        if (cur.dashboardModel.brand == DashboardBrand.ZEEHO &&
+            appForeground &&
+            !cur.isDemoMode &&
+            !cur.isStreamingToNinebot &&
+            !userStoppedZeehoAutoCast
+        ) {
+            // Fast-path: check if phone is already on ZEEHO hotspot with IPv4 regardless of linkMode
+            linkManager.hotspotConnector.refreshPassiveWifiState()
+            val hs = linkManager.hotspotConnector.state.value
+            if (hs.isConnectedToZeehoWifi && !hs.connectedLocalIp.isNullOrBlank() && hs.autoCastOnHotspot) {
+                if (cur.linkMode != LinkMode.WIFI_MANUAL_IP) {
+                    setLinkMode(LinkMode.WIFI_MANUAL_IP)
+                }
+                appendLog("$triggerReason，检测到 ZEEHO 热点已就绪（${hs.connectedLocalIp}），立即自动投屏", "WIFI")
+                startNinebotStreaming(isAutoInitiated = true)
+                return
+            }
+            val vehicleNearby = cur.controllerState.isConnected || cur.bmsState.isConnected
+            if (cur.linkMode == LinkMode.WIFI_MANUAL_IP &&
+                vehicleNearby &&
+                hs.autoCastOnHotspot &&
+                hs.savedSsid.isNotBlank() &&
+                !hs.isRequestingInApp
+            ) {
+                appendLog("$triggerReason，检测到车辆已在身边，自动发起热点直连：${hs.savedSsid}", "WIFI")
+                requestInAppZeehoHotspotConnect(autoStartStream = true)
+                return
+            }
+        }
+
         val p2p = linkManager.p2pManager.state.value
         val action = ZeehoAutoCastPolicy.decide(
             isZeeho = cur.dashboardModel.brand == DashboardBrand.ZEEHO,
