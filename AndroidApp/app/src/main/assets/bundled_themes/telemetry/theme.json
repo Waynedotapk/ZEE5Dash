@@ -1,14 +1,13 @@
 {
   "schemaVersion": 1,
   "id": "telemetry",
-  "version": "1.0.3",
+  "version": "2.0.0",
   "minAppVersion": "1.6.8",
   "name": "Track Telemetry Lab",
   "shortTag": "TELEMETRY",
-  "subtitle": "赛道遥测 · 曜黑 + 荧光黄绿 · 60 秒速度折线 · G 值圆盘 · 发车灯过场",
-  "description": "极核 AE5i (1024×480) 赛道工程遥测仪表：曜黑径向底 + 24 道极淡垂直时间刻度线，顶部 TELEMETRY 标头与 S1/S2/S3 分段计时（最快段 S2 紫色）。右侧 252px 白色速度字带深色投影与档位色辉光，下方 KM/H 与「Δ -0.21 · PERSONAL BEST」（SPORT 档显示 NEW BEST），音乐态缩至 90%（227px）仍居右。左侧粗体档位名 + 荧光下划线、五行带下划分隔的数据（电量 / 续航 / 功率 / 电压 / 行程）、左下 60 秒速度遥测折线面板（随 ctx.now 流动、幅度随车速变化、带发光端点）、右下 G 值圆盘（指针与红点随 leanAngleDeg 偏转）。放歌时左侧紧凑条与中栏歌词卡为深色遥测卡并完整保留电量% / 续航 / 功率 / 电压 / 行程 / 时钟。切入 SPORT 触发 1.2s 过场（红红绿三颗发车灯依次点亮 → ZEEHO / SPORT + 荧光速度带 → 扫描线）。氮气为底部飙升折线、右区带刻度的测量环、全屏扫描线与四角荧光支架（零灯柱）。7 档显式映射，主色随档位切换。",
-  "author": "MUSE",
-  "authorUrl": "https://github.com/zyfzsi/NinebotDash",
+  "subtitle": "Wayne feat. Gemini Neon · 真实时双通道示波器 + 纵 G 加减速条 · 放歌保留示波器 · 底部全宽遥测",
+  "description": "Wayne feat. Gemini Neon 汽车工程级赛道遥测工作站（1024×480）：接入实车 s.speedHistory 车速历史折线与功率/回收双通道实时示波器 + 实时纵 G 加减速条 + 右侧 184px 巨字车速与 Wayne feat. Gemini Neon 铭牌。放歌时左上展开紧凑大字歌词卡，示波器依然完整保留在其下方不消失，配底部全宽五格超大遥测坞、动态满刻度、7 档视觉换色、发车灯 SPORT 过场与遥测扫描氮气。",
+  "author": "Waynedotapk & Gemini Neon",
   "license": "GPL-3.0-only",
   "appearance": "dark",
   "brands": [
@@ -27,7 +26,6 @@
   "entryFile": "TelemetryTheme.swift",
   "entry": "drawTelemetryTheme",
   "nitroEntry": "drawTelemetryNitro",
-  "preview": "preview.jpg",
   "assets": [],
   "capabilities": {
     "reactive": true,

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Waynedotapk & ZEE5Dash Contributors (GPL-3.0-only)
-// Gemini Neon v2.0.1 — Salute to Gemini Neon · 24h Diurnal Synthwave Cluster for ZEEHO AE5i (1024x480)
-// Features: 0–72 km/h live neon speed spectrum + synced SALUTE TO GEMINI NEON header
+// Gemini Neon v2.0.2 — Wayne feat. Gemini Neon · 24h Diurnal Synthwave Cluster for ZEEHO AE5i (1024x480)
+// Features: 0–72 km/h live neon speed spectrum + synced Wayne feat. Gemini Neon header
 //           24h + seasonal celestial sky (Sunrise -> Midday -> Classic Outrun Sunset -> Cyber Moon & Shooting Star)
 //           Anti-dazzle speed-integrated neon perspective grid (ctx.fx.neonGridPhase) with road foreground fade
 //           Ultra-translucent commuter glass lyric stage + spacious 968x100 full-width bottom telemetry dock
@@ -499,14 +499,14 @@ private func gnDrawScene(
     canvas.fillRect(rect: DashRect(x: 0.0, y: gnHorizon - 0.5, width: 1024.0, height: 1.1), color: rgba(255.0, 250.0, 255.0, 0.85))
 }
 
-// MARK: - Top-Right Synced Neon Tribute Header ("SALUTE TO GEMINI NEON")
+// MARK: - Top-Right Synced Neon Tribute Header ("Wayne feat. Gemini Neon")
 
 private func gnDrawTopRightTribute(canvas: DashCanvas, _ spdMid: DashColor, _ spdFrac: Double) {
     let col = mixColor(spdMid, rgba(255.0, 255.0, 255.0), 0.22)
     let glow = withAlpha(spdMid, 0.72 + spdFrac * 0.26)
     gnCrispText(
-        canvas, "SALUTE TO GEMINI NEON", 986.0, 34.0, 14.5,
-        DashFontWeight.heavy, withAlpha(col, 0.96), DashTextAlign.right, 0.14, 2.2, glow
+        canvas, "Wayne feat. Gemini Neon", 986.0, 34.0, 15.5,
+        DashFontWeight.heavy, withAlpha(col, 0.96), DashTextAlign.right, 0.14, 1.4, glow
     )
     let lineW = 148.0 + spdFrac * 96.0
     canvas.fillLinearGradient(
@@ -869,7 +869,7 @@ public func drawOutrunTheme(
     // 1. 24h Diurnal Celestial Sky + Mountains + Anti-Dazzle Speed-Linked Neon Grid
     gnDrawScene(canvas, hr, seasonShift, skyMode, t, ctx.fx.neonGridPhase, spdFrac, nm, lean, accent)
 
-    // 2. Top-Right Synced Neon Tribute Header ("SALUTE TO GEMINI NEON")
+    // 2. Top-Right Synced Neon Tribute Header ("Wayne feat. Gemini Neon")
     gnDrawTopRightTribute(canvas, gnLockGlyph(mode) != "" ? accent : spdMid, spdFrac)
 
     // 3. Left Zone: Open-Sky Gear Hero <-> Spacious Translucent Commuter Music Stage

@@ -1,14 +1,13 @@
 {
   "schemaVersion": 1,
   "id": "noir",
-  "version": "1.0.3",
+  "version": "2.0.0",
   "minAppVersion": "1.6.8",
   "name": "Cinema Noir Rain",
   "shortTag": "NOIR",
-  "subtitle": "黑色电影 · 墨黑 + 象牙白 + 血红 · 百叶窗光带与斜雨 · 血红横条",
-  "description": "极核 AE5i (1024×480) 黑色电影海报风格仪表：墨黑径向底上 11 道 17° 倾斜的百叶窗光带（象牙白低透明叠两层模拟柔光）、40 条斜雨丝随 ctx.now 下落、大范围暗角；右侧 256px 象牙白速度字带黑硬投影与档位色微辉光（氮气时附加红色错位重影），下方血红横条与 KM/H（锁止档显示状态文字），音乐态缩至 90%（230px）仍居右。左侧 NOIR 标签、粗体档位名、血红短块、斜体衬线标语「The city never sleeps.」、血红方块项目符的五排数据（电量 / 续航 / 功率 / 电压 / 行程）与两行电影演职员小字。放歌时左侧紧凑条与中栏歌词卡为暖黑卡并完整保留全部数据。切入 SPORT 触发 1.2s 过场（斜向大光带扫过 + 加密斜雨 → ZEEHO / SPORT 片头字幕 → 血红横条自中间展开）。氮气为右区血红晕光、百叶闪烁、20 条高速斜向雨线与底部血红横条生长（零灯柱）。7 档显式映射，主副色随档位切换。",
-  "author": "MUSE",
-  "authorUrl": "https://github.com/zyfzsi/NinebotDash",
+  "subtitle": "Wayne feat. Gemini Neon · 雨夜电影风压斜雨 · 烟熏玻璃大字歌词 · 底部全宽五格遥测 · 七档换色",
+  "description": "Wayne feat. Gemini Neon 旗舰重铸版雨夜电影仪表（1024×480）：35mm 电影胶片齿孔 + 午夜湿润路面霓虹散景 + 真实车速风压斜雨（0 km/h 垂雨落珠，50–72 km/h 大角度斜掠过镜，底栏区自动柔暗护眼）；右上 Wayne feat. Gemini Neon 联名铭牌；高通透烟熏玻璃宽幅大字歌词舞台 + 底部全宽五格超大遥测坞，放歌零缩水，完整支持 7 档视觉换色、动态满刻度、1.2s SPORT 片头过场与雨夜耀斑氮气。",
+  "author": "Waynedotapk & Gemini Neon",
   "license": "GPL-3.0-only",
   "appearance": "dark",
   "brands": [
@@ -27,7 +26,6 @@
   "entryFile": "NoirTheme.swift",
   "entry": "drawNoirTheme",
   "nitroEntry": "drawNoirNitro",
-  "preview": "preview.jpg",
   "assets": [],
   "capabilities": {
     "reactive": true,

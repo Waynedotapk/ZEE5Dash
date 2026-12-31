@@ -165,12 +165,13 @@ class BundledWayneThemesTest {
                 )
             }
 
-            // Smoke test all 8 new motorsport/livery themes + upgraded Gemini Neon (outrun) in Music, Sport, Regen, and Nitro modes
+            // Smoke test all 8 new motorsport/livery themes + 5 Wayne feat. Gemini Neon flagship themes in Music, Sport, Regen, and Nitro modes
             val newSlugs = listOf(
-                "outrun",
+                "outrun", "noir", "telemetry", "nocturne", "ferro",
                 "gulf_gt40", "martini_917", "jps_lotus72", "alitalia_stratos",
                 "marlboro_mp4", "veilside_rx7", "bayside_r34", "rally_555"
             )
+            val flagshipCollabSlugs = setOf("outrun", "noir", "telemetry", "nocturne", "ferro")
             for (slug in newSlugs) {
                 val installId = "hot.waynedotapk.$slug"
                 val exec = store.executable(installId)!!
@@ -204,6 +205,12 @@ class BundledWayneThemesTest {
                 val pFx = PowerFXState()
                 val err = FluxRuntime.renderTheme(exec, installId, cMus, pFx, rxState, musicSnap)
                 assertNull("$slug [music+sport+regen] fault: ${err?.message}", err)
+                if (slug in flagshipCollabSlugs) {
+                    assertTrue(
+                        "$slug expected 'Wayne feat. Gemini Neon' header: ${cMus.texts}",
+                        cMus.texts.any { it == "Wayne feat. Gemini Neon" }
+                    )
+                }
 
                 val nitroFx = NitroOverlayFXState().apply {
                     activeMix = 1.0

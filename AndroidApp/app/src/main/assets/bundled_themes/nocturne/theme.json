@@ -1,14 +1,13 @@
 {
   "schemaVersion": 1,
   "id": "nocturne",
-  "version": "1.0.3",
+  "version": "2.0.0",
   "minAppVersion": "1.6.8",
   "name": "Nocturne Light Trail",
   "shortTag": "NOCTURNE",
-  "subtitle": "长曝光摄影 · 暖橙光轨 · 焦外散景 · 七层拖影数字 · 耀斑氮气",
-  "description": "极核 AE5i (1024×480) 夜景长曝光摄影风格仪表：暖黑底 + 五条橙红/金白长曝光光轨（宽晕 + 主线 + 暖白内芯，随 ctx.now 缓慢漂移）+ 26 枚焦外散景光斑（呼吸明暗）；右侧 238px 速度字为暖白→琥珀→橙渐变，向左拖出 7 层递减残影（氮气时拖影更宽）。左侧为细字距档位名、渐隐下划线、五行数据（电量 / 续航 / 功率 / 电压 / 行程）与「LONG EXPOSURE · 1/4 S · ISO 3200」签名字。放歌时左侧紧凑条与中栏歌词卡改为暖黑卡片并完整保留电量% / 续航 / 功率 / 电压 / 行程 / 时钟，速度字缩至 90%（214px）仍居右。切入 SPORT 触发 1.2s 过场（五条光轨横向冲刺 → ZEEHO / SPORT 拖影逐层收敛为重影 → 余辉扫光）。氮气为右区暖色耀斑、16 条加速光轨拉丝、散景膨胀环与上下暖边（零灯柱）。7 档显式映射，主副色随档位切换。",
-  "author": "MUSE",
-  "authorUrl": "https://github.com/zyfzsi/NinebotDash",
+  "subtitle": "Wayne feat. Gemini Neon · 午夜高架长曝光车流光轨 · 通透宽幅歌词 · 底部全宽遥测 · 七档换色",
+  "description": "Wayne feat. Gemini Neon 旗舰重铸版午夜高架流光仪表（1024×480）：深蓝午夜城市天际线与微光窗格 + 随真实车速低频拉长飞掠的红/金/青长曝光车灯流光（底栏区自动柔暗护眼）；右上 Wayne feat. Gemini Neon 联名铭牌；高通透宽幅大字歌词舞台 + 底部全宽五格超大遥测坞，完整支持 7 档视觉换色、0–72 km/h 炽红超速提示、1.2s SPORT 过场与流光氮气。",
+  "author": "Waynedotapk & Gemini Neon",
   "license": "GPL-3.0-only",
   "appearance": "dark",
   "brands": [
@@ -27,7 +26,6 @@
   "entryFile": "NocturneTheme.swift",
   "entry": "drawNocturneTheme",
   "nitroEntry": "drawNocturneNitro",
-  "preview": "preview.jpg",
   "assets": [],
   "capabilities": {
     "reactive": true,

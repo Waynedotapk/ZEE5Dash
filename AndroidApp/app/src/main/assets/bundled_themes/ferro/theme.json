@@ -1,14 +1,13 @@
 {
   "schemaVersion": 1,
   "id": "ferro",
-  "version": "1.0.3",
+  "version": "2.0.0",
   "minAppVersion": "1.6.8",
   "name": "Liquid Ferro Spike",
   "shortTag": "FERRO",
-  "subtitle": "磁流体 · 22 根磁刺 · 虹彩油膜 · 银白速度字 · 磁刺爆发氮气",
-  "description": "极核 AE5i (1024×480) 磁流体材质仪表：近黑径向底 + 四道磁力线椭圆环，右侧 22 根尖刺的磁流体冠（闭合多边形，档位色 + 副色双层虹彩描边、内盘与玻璃高光，随时间缓慢旋转与呼吸），围绕 236px 银白渐变速度字；速度字带青 / 品红色散重影。左侧为细字距档位名、虹彩短线、五行带虹彩圆点的数据（电量 / 续航 / 功率 / 电压 / 行程）与 FERROFLUID 签名字。放歌时磁流体团缩小右移，左侧紧凑条与中栏歌词卡为黑玻璃卡片并完整保留电量% / 续航 / 功率 / 电压 / 行程 / 时钟，速度字缩至 90%（212px）仍居右。切入 SPORT 触发 1.2s 过场（中心磁流体爆裂 + 冲击环 + ZEEHO / SPORT 渐变字）。氮气为右区 22 根磁刺爆发、扩散冲击环、油膜渐变边条与飞溅光点（零灯柱）。7 档显式映射，主副色随档位切换。",
-  "author": "MUSE",
-  "authorUrl": "https://github.com/zyfzsi/NinebotDash",
+  "subtitle": "Wayne feat. Gemini Neon · 功率/回收双物理液态磁流体 · 通透宽幅歌词 · 底部全宽遥测 · 七档换色",
+  "description": "Wayne feat. Gemini Neon 旗舰重铸版液态磁流体仪表（1024×480）：中央实时磁流体金属球随功率与动能回收呈现双物理形态（0 kW 静谧黑镜液面、正功率越高爆发越锋利的液态金属尖刺、动能回收切冰青向心引力波纹、放歌叠加声波律动）；右上 Wayne feat. Gemini Neon 联名铭牌；高通透宽幅大字歌词舞台 + 底部全宽五格超大遥测坞，完整支持 7 档视觉换色、1.2s SPORT 磁爆过场与磁刺氮气。",
+  "author": "Waynedotapk & Gemini Neon",
   "license": "GPL-3.0-only",
   "appearance": "dark",
   "brands": [
@@ -27,7 +26,6 @@
   "entryFile": "FerroTheme.swift",
   "entry": "drawFerroTheme",
   "nitroEntry": "drawFerroNitro",
-  "preview": "preview.jpg",
   "assets": [],
   "capabilities": {
     "reactive": true,
