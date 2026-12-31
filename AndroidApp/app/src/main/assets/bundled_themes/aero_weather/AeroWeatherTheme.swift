@@ -212,14 +212,14 @@ public func drawAeroWeatherTheme(canvas: DashCanvas, powerFX: PowerFXState, reac
 
     // 2. Stars & Celestial Body (Sun or Crescent Moon)
     let vis = effKind == 1 ? 1.0 : (effKind == 2 ? 0.65 : (effKind == 5 ? 0.08 : 0.30))
-    let amb = ctx.fx.ambientPhase
+    let t = ctx.now
     if (sky == 3 || sky == 0) && vis > 0.2 {
         let starBase = (sky == 3 ? 0.80 : (1.0 - skyT) * 0.45) * vis
         var si = 0
-        while si < 36 {
+        while si < 32 {
             let sxP = toDouble((si * 193 + 37) % 1024)
             let syP = toDouble((si * 79 + 18) % 230)
-            let tw = 0.58 + 0.42 * dSin(amb * 2.2 + toDouble(si) * 1.1)
+            let tw = 0.58 + 0.42 * dSin(t * 2.2 + toDouble(si) * 1.1)
             let sr = (si % 4 == 0) ? 1.8 : 1.1
             canvas.fillCircle(cx: sxP, cy: syP, radius: sr, color: rgba(235.0, 245.0, 255.0, starBase * tw))
             si = si + 1
@@ -239,7 +239,7 @@ public func drawAeroWeatherTheme(canvas: DashCanvas, powerFX: PowerFXState, reac
         }
     }
 
-    // 3. Regen Energy Recovery Aurora Ribbons
+    // 3. Regen Energy Recovery Aurora Ribbons (continuous monotonic time -> zero snap)
     if isRegen {
         var ar = 0
         while ar < 3 {
@@ -248,9 +248,9 @@ public func drawAeroWeatherTheme(canvas: DashCanvas, powerFX: PowerFXState, reac
             var ax = 0.0
             var first = true
             while ax <= 1024.0 {
-                let ay = baseY + dSin(ax * 0.008 + amb * (1.2 + toDouble(ar) * 0.35) + toDouble(ar)) * 22.0
+                let ay = baseY + dSin(ax * 0.008 + t * (1.2 + toDouble(ar) * 0.35) + toDouble(ar)) * 22.0
                 if first { ap.moveTo(ax, ay); first = false } else { ap.lineTo(ax, ay) }
-                ax = ax + 32.0
+                ax = ax + 48.0
             }
             let aCol = (ar % 2 == 0) ? rgba(46.0, 242.0, 162.0, 0.28 * regenFrac) : rgba(56.0, 232.0, 255.0, 0.30 * regenFrac)
             canvas.strokePath(path: ap, color: aCol, lineWidth: 20.0 - toDouble(ar) * 4.5, cap: DashLineCap.round, join: DashLineJoin.round)
@@ -258,8 +258,7 @@ public func drawAeroWeatherTheme(canvas: DashCanvas, powerFX: PowerFXState, reac
         }
     }
 
-    // 4. Speed-Linked Volumetric Clouds
-    let driftPhase = amb * 14.0 + ctx.fx.neonGridPhase * 220.0
+    // 4. Speed-Linked Volumetric Clouds (integer-period neonGridPhase + monotonic ctx.now -> 100% seamless wrap!)
     let cloudCount = effKind == 1 ? 3 : (effKind == 2 ? 6 : 7)
     let cloudRgb = effKind == 5 ? rgba(30.0, 41.0, 59.0)
         : (effKind == 4 ? (sky == 3 ? rgba(30.0, 41.0, 59.0) : rgba(100.0, 116.0, 139.0))
@@ -267,10 +266,11 @@ public func drawAeroWeatherTheme(canvas: DashCanvas, powerFX: PowerFXState, reac
         : (sky == 0 ? rgba(254.0, 215.0, 170.0)
         : (sky == 3 ? rgba(51.0, 65.0, 85.0) : rgba(255.0, 255.0, 255.0)))))
     let cloudA = effKind == 1 ? 0.14 : (effKind == 5 ? 0.48 : 0.28)
+    let gPh = ctx.fx.neonGridPhase
     var ci = 0
     while ci < cloudCount {
-        let rate = 0.55 + toDouble(ci % 3) * 0.28
-        let cxP = awFrac((toDouble(ci) * 0.19 + driftPhase * rate * 0.0011)) * 1280.0 - 128.0
+        let baseDrift = 0.012 + toDouble(ci % 3) * 0.006
+        let cxP = awFrac(toDouble(ci) * 0.19 + t * baseDrift + gPh) * 1280.0 - 128.0
         let cyP = 78.0 + toDouble(ci % 4) * 40.0
         awCloudCluster(canvas: canvas, cxP, cyP, 0.95 + toDouble(ci % 3) * 0.34, withAlpha(cloudRgb, cloudA))
         ci = ci + 1
@@ -291,13 +291,13 @@ public func drawAeroWeatherTheme(canvas: DashCanvas, powerFX: PowerFXState, reac
         }
     }
 
-    // 6. Storm Periodic Lightning + Wind-Shear Rain
+    // 6. Storm Periodic Lightning + Wind-Shear Rain (seamless integer-period wrap!)
     if effKind == 5 {
-        let pulse = dSin(amb * 2.1) * dSin(amb * 5.7)
-        if pulse > 0.86 {
-            let flash = dClamp((pulse - 0.86) / 0.14, 0.0, 1.0)
+        let pulse = dSin(t * 1.45) * dSin(t * 3.85)
+        if pulse > 0.88 {
+            let flash = dClamp((pulse - 0.88) / 0.12, 0.0, 1.0)
             canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0), color: rgba(186.0, 230.0, 253.0, 0.16 * flash))
-            let bx = 280.0 + awFrac(amb * 0.37) * 440.0
+            let bx = 280.0 + awFrac(toDouble(floorInt(t * 0.5)) * 0.37) * 440.0
             let bp = DashPath()
             bp.moveTo(bx, 38.0)
             bp.lineTo(bx + 22.0, 92.0)
@@ -308,14 +308,16 @@ public func drawAeroWeatherTheme(canvas: DashCanvas, powerFX: PowerFXState, reac
         }
     }
     if effKind == 4 || effKind == 5 {
-        let dropCount = effKind == 5 ? 68 : 46
+        let dropCount = effKind == 5 ? 48 : 36
         let shear = spdFrac * 26.0
-        let rainPh = amb * 2.8 + ctx.fx.neonGridPhase * 4.5
         let dropCol = sky == 2 ? rgba(255.0, 224.0, 198.0, 0.32) : rgba(219.0, 238.0, 255.0, 0.30)
         var ri = 0
         while ri < dropCount {
-            let rx = awFrac(toDouble(ri) * 0.071 + rainPh * 0.08 * (0.25 + spdFrac)) * 1120.0 - 48.0
-            let ry = awFrac(toDouble(ri) * 0.137 + rainPh * (0.65 + spdFrac * 0.35)) * 540.0 - 30.0
+            let rSeedX = awFrac(toDouble(ri) * 0.071 + toDouble(ri % 5) * 0.13)
+            let rSeedY = awFrac(toDouble(ri) * 0.137)
+            let speedLayer = (ri % 2 == 0) ? 1.0 : 2.0
+            let ry = awFrac(rSeedY + t * (0.72 + toDouble(ri % 3) * 0.18) + gPh * speedLayer) * 540.0 - 30.0
+            let rx = awFrac(rSeedX + 2.0 - (ry / 540.0) * spdFrac * 0.24) * 1120.0 - 48.0
             canvas.drawLine(x1: rx, y1: ry, x2: rx - shear, y2: ry + 22.0 + spdFrac * 18.0, color: dropCol, width: 1.35, cap: DashLineCap.round)
             ri = ri + 1
         }

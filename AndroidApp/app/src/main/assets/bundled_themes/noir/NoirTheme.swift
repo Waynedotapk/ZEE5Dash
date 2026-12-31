@@ -162,7 +162,7 @@ private func nr2SkyMode(_ hr: Double, _ shift: Double) -> Int {
     return 3
 }
 
-private func nr2DrawRainScene(canvas: DashCanvas, _ rainPhase: Double, _ spdFrac: Double, _ nm: Double, _ accent: DashColor, _ skyMode: Int) {
+private func nr2DrawRainScene(canvas: DashCanvas, _ t: Double, _ gPh: Double, _ spdFrac: Double, _ nm: Double, _ accent: DashColor, _ skyMode: Int) {
     // 24h silver-halide wet asphalt backdrop (dawn mist -> overcast silver -> dusk amber -> midnight noir)
     let bgTop: DashColor
     let bgMid: DashColor
@@ -206,12 +206,13 @@ private func nr2DrawRainScene(canvas: DashCanvas, _ rainPhase: Double, _ spdFrac
         sp = sp + 1
     }
 
-    // Speed-linked wind-shear rain (0 km/h vertical calm drops -> 72 km/h diagonal wind-sheared rain!)
+    // Speed-linked wind-shear rain (monotonic t + integer-period gPh -> 100% seamless wrap!)
     let shear = 0.06 + spdFrac * 1.15 + nm * 0.35
     var i = 0
     while i < 42 {
         let speedVar = 0.72 + nr2Hash(i + 11) * 0.56
-        let py = nr2Frac(nr2Hash(i + 3) + rainPhase * speedVar)
+        let gLayer = (i % 2 == 0) ? 1.0 : 2.0
+        let py = nr2Frac(nr2Hash(i + 3) + t * 0.55 * speedVar + gPh * gLayer)
         let y = py * 510.0 - 15.0
         let xBase = nr2Hash(i + 29) * 1240.0
         let x = nr2Frac((xBase - py * 260.0 * shear) / 1120.0 + 2.0) * 1120.0 - 48.0
@@ -390,7 +391,6 @@ public func drawNoirTheme(
     let refTop = dMin(dMax(25.0, s.maxScaleKmh), 72.0)
     let effSpd = (mode >= 1 && mode <= 4) ? s.speedKmh : 0.0
     let spdFrac = dClamp(effSpd / refTop, 0.0, 1.0)
-    let rainPhase = ctx.fx.ambientPhase * 0.45 + ctx.fx.neonGridPhase * 2.4
 
     canvas.fillRect(rect: DashRect(x: work.minX, y: work.minY, width: work.width, height: work.height), color: rgba(5.0, 6.0, 10.0))
     canvas.save()
@@ -400,7 +400,7 @@ public func drawNoirTheme(
     canvas.scale(sx: sx, sy: sy)
 
     let skyMode = nr2SkyMode(nr2ClockHours(snapshotClockText(s)), ctx.fx.seasonSunShiftHours)
-    nr2DrawRainScene(canvas, rainPhase, spdFrac, nm, accent, skyMode)
+    nr2DrawRainScene(canvas, t, ctx.fx.neonGridPhase, spdFrac, nm, accent, skyMode)
 
     // Top-right collab header: Wayne feat. Gemini Neon
     nr2CrispText(canvas, "Wayne feat. Gemini Neon", 986.0, 34.0, 15.0, DashFontWeight.heavy, rgba(226.0, 234.0, 248.0, 0.92), DashTextAlign.right, 0.12, 1.4, withAlpha(accent, 0.55))

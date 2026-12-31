@@ -184,7 +184,7 @@ private func mwFillRounded(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Do
 
 private func mwDrawScallop(canvas: DashCanvas, _ cx: Double, _ cy: Double, _ outerR: Double, _ petals: Double, _ rot: Double, _ col: DashColor) {
     let p = DashPath()
-    let steps = 72
+    let steps = 48
     var i = 0
     while i <= steps {
         let a = (toDouble(i) / toDouble(steps)) * mwPi * 2.0
@@ -230,8 +230,12 @@ public func drawMaterialWeatherTheme(canvas: DashCanvas, powerFX: PowerFXState, 
     let hasLiveWeather = wKind > 0
     let effKind = hasLiveWeather ? wKind : 1
     let pal = mwResolvePalette(sky, effKind, isRegen)
-    let amb = ctx.fx.ambientPhase
-    let rot = amb * 0.25 + ctx.fx.neonGridPhase * 2.2
+    let t = ctx.now
+    let gPh = ctx.fx.neonGridPhase
+    // Seamless symmetry-locked rotation: 1.0 wrap of gPh equals exact 2 petals (pi/3) -> zero snap!
+    let rot12 = t * 0.22 + gPh * (mwPi / 3.0)
+    let rot4 = t * 0.28 + gPh * (mwPi * 0.5)
+    let rot8 = t * 0.30 + gPh * (mwPi * 0.5)
 
     // 1. Matte Tonal Background + Soft Background Tone Circle (ZERO hard borders)
     canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0), color: pal.bg)
@@ -242,41 +246,44 @@ public func drawMaterialWeatherTheme(canvas: DashCanvas, powerFX: PowerFXState, 
         if sky == 3 {
             canvas.fillCircle(cx: 626.0, cy: 144.0, radius: 86.0, color: withAlpha(pal.primary, 0.22))
             canvas.fillCircle(cx: 662.0, cy: 120.0, radius: 74.0, color: pal.bg)
-            mwDrawScallop(canvas: canvas, 514.0, 108.0, 16.0, 4.0, rot * 0.7, withAlpha(pal.secondary, 0.55))
-            mwDrawScallop(canvas: canvas, 686.0, 214.0, 11.0, 4.0, -rot * 0.9, withAlpha(pal.primary, 0.42))
+            mwDrawScallop(canvas: canvas, 514.0, 108.0, 16.0, 4.0, rot4, withAlpha(pal.secondary, 0.55))
+            mwDrawScallop(canvas: canvas, 686.0, 214.0, 11.0, 4.0, -rot4, withAlpha(pal.primary, 0.42))
         } else {
-            mwDrawScallop(canvas: canvas, 616.0, 140.0, 108.0, 12.0, rot * 0.45, withAlpha(pal.shapeA, 0.26))
-            mwDrawScallop(canvas: canvas, 616.0, 140.0, 64.0, 12.0, -rot * 0.28, withAlpha(pal.secondary, 0.42))
+            mwDrawScallop(canvas: canvas, 616.0, 140.0, 108.0, 12.0, rot12, withAlpha(pal.shapeA, 0.26))
+            mwDrawScallop(canvas: canvas, 616.0, 140.0, 64.0, 12.0, -rot12, withAlpha(pal.secondary, 0.42))
         }
     } else if effKind == 2 || effKind == 3 {
-        let sway = dSin(amb * 0.7) * 24.0
+        let sway = dSin(t * 0.65) * 26.0
+        let sway2 = dCos(t * 0.52) * 22.0
         mwFillRounded(canvas: canvas, 464.0 + sway, 76.0, 232.0, 72.0, 36.0, pal.surfHi)
-        mwFillRounded(canvas: canvas, 532.0 - sway * 0.7, 118.0, 206.0, 62.0, 31.0, withAlpha(pal.primary, 0.22))
+        mwFillRounded(canvas: canvas, 532.0 + sway2, 118.0, 206.0, 62.0, 31.0, withAlpha(pal.primary, 0.22))
         if effKind == 3 {
             var fi = 0
             while fi < 3 {
-                let fx = awM3Mod(toDouble(fi) * 320.0 + amb * 30.0 + ctx.fx.neonGridPhase * 180.0, 1240.0) - 180.0
+                let fx = mwFrac(toDouble(fi) * 0.33 + t * 0.025 + gPh) * 1240.0 - 180.0
                 mwFillRounded(canvas: canvas, fx, 186.0 + toDouble(fi) * 48.0, 260.0, 20.0, 10.0, withAlpha(pal.secondary, 0.14))
                 fi = fi + 1
             }
         }
     } else {
-        // Tactile Capsule Raindrops (M3 Expressive pills)
-        let rCount = effKind == 5 ? 30 : 22
+        // Tactile Capsule Raindrops (seamless integer-period gPh + monotonic ctx.now!)
+        let rCount = effKind == 5 ? 28 : 20
         let shear = 6.0 + spdFrac * 18.0
-        let rainPh = amb * 2.2 + ctx.fx.neonGridPhase * 3.8
         var ri = 0
         while ri < rCount {
-            let rx = mwFrac(toDouble(ri) * 0.089 + rainPh * 0.06 * (0.2 + spdFrac)) * 1120.0 - 48.0
-            let ry = mwFrac(toDouble(ri) * 0.143 + rainPh * (0.55 + spdFrac * 0.35)) * 540.0 - 30.0
+            let rSeedX = mwFrac(toDouble(ri) * 0.089 + toDouble(ri % 4) * 0.17)
+            let rSeedY = mwFrac(toDouble(ri) * 0.143)
+            let layer = (ri % 2 == 0) ? 1.0 : 2.0
+            let ry = mwFrac(rSeedY + t * (0.62 + toDouble(ri % 3) * 0.15) + gPh * layer) * 540.0 - 30.0
+            let rx = mwFrac(rSeedX + 2.0 - (ry / 540.0) * (0.08 + spdFrac * 0.20)) * 1120.0 - 48.0
             let dropA = (ri % 3 == 0) ? 0.34 : 0.18
             canvas.drawLine(x1: rx, y1: ry, x2: rx - shear, y2: ry + 22.0 + spdFrac * 10.0, color: withAlpha(pal.primary, dropA), width: 5.5, cap: DashLineCap.round)
             ri = ri + 1
         }
         if effKind == 5 {
-            let pulse = dSin(amb * 2.0) * dSin(amb * 5.3)
-            if pulse > 0.85 {
-                let fl = dClamp((pulse - 0.85) / 0.15, 0.0, 1.0)
+            let pulse = dSin(t * 1.45) * dSin(t * 3.85)
+            if pulse > 0.87 {
+                let fl = dClamp((pulse - 0.87) / 0.13, 0.0, 1.0)
                 canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0), color: withAlpha(pal.secondary, 0.18 * fl))
                 let bolt = DashPath()
                 bolt.moveTo(612.0, 56.0)
@@ -319,7 +326,7 @@ public func drawMaterialWeatherTheme(canvas: DashCanvas, powerFX: PowerFXState, 
             canvas.drawImage(name: "__media_album_art__", cx: 106.0, cy: 164.0, width: 106.0, height: 106.0, anchorX: 0.5, anchorY: 0.5, rotationDeg: 0.0, scaleX: 1.0, scaleY: 1.0, alpha: 0.96, additive: false)
         } else {
             mwFillRounded(canvas: canvas, 52.0, 110.0, 108.0, 108.0, 30.0, pal.surfHi)
-            mwDrawScallop(canvas: canvas, 106.0, 164.0, 34.0, 8.0, rot * 0.6, pal.primary)
+            mwDrawScallop(canvas: canvas, 106.0, 164.0, 34.0, 8.0, rot8, pal.primary)
             canvas.drawText(text: "♫", x: 106.0, y: 165.0, size: 26.0, weight: DashFontWeight.heavy, color: pal.onPrimary, align: DashTextAlign.center)
         }
         canvas.drawText(text: "NOW PLAYING", x: 182.0, y: 128.0, size: 13.0, weight: DashFontWeight.heavy, color: pal.primary, align: DashTextAlign.left)
