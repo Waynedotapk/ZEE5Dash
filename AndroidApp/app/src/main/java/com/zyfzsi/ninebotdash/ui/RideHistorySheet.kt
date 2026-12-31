@@ -265,10 +265,9 @@ internal fun RideGradeBanner(
     grade: ZeehoRideGrade,
     modifier: Modifier = Modifier,
     quoteIdxOverride: Int? = null,
-    onQuoteIdxChange: ((Int) -> Unit)? = null
+    @Suppress("UNUSED_PARAMETER") onQuoteIdxChange: ((Int) -> Unit)? = null
 ) {
-    var localQuoteIdx by remember(grade) { mutableIntStateOf(grade.defaultQuoteIndex) }
-    val quoteIdx = quoteIdxOverride ?: localQuoteIdx
+    val quoteIdx = quoteIdxOverride ?: grade.defaultQuoteIndex
     val quote = grade.quoteAt(quoteIdx)
     val accent = gradeAccentColor(grade.accent)
     val toneColor = if (quote.tone == ZeehoRideCommentTone.HUMOR) DashColors.Amber else accent
@@ -279,10 +278,6 @@ internal fun RideGradeBanner(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable {
-                val next = (quoteIdx + 1) % grade.quotes.size.coerceAtLeast(1)
-                if (onQuoteIdxChange != null) onQuoteIdxChange(next) else localQuoteIdx = next
-            }
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -347,12 +342,6 @@ internal fun RideGradeBanner(
                         fontFamily = FontFamily.Monospace
                     )
                 }
-                Text(
-                    "换一句",
-                    color = accent.copy(alpha = 0.85f),
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
             }
             Text(
                 "“${quote.comment}”",
