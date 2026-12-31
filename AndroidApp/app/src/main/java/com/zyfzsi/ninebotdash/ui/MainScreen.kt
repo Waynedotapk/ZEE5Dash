@@ -364,70 +364,14 @@ fun MainScreen(
                     onSwitchSuggestedModel = { runtime.setDashboardModel(it) }
                 )
 
-                val pinnedRide = state.lastRideSummary
-                if (pinnedRide != null) {
-                    LastRideSummaryCard(
-                        summary = pinnedRide,
-                        totalHistoryCount = rideRecords.size,
-                        packSpecLabel = state.batterySettings.packSpecLabel,
-                        onOpenHistory = { showRideHistory = true },
-                        onDismiss = { runtime.dismissLastRideSummary() }
-                    )
-                } else if (rideRecords.isNotEmpty()) {
-                    GroupCard {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { showRideHistory = true }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.History,
-                                    contentDescription = null,
-                                    tint = DashColors.Cyan,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Column {
-                                    Text(
-                                        "历史骑行记录",
-                                        color = DashColors.TextPrimary,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 14.5.sp
-                                    )
-                                    val latest = rideRecords.first()
-                                    val socRng = buildString {
-                                        latest.endSocPercent?.let { append("上次剩余 $it%") }
-                                        latest.endRangeKm?.let {
-                                            if (isNotEmpty()) append(" · ")
-                                            append(String.format(Locale.US, "预估约 %.0f km", it))
-                                        }
-                                    }.ifEmpty { "已归档 ${rideRecords.size} 次骑行" }
-                                    Text(socRng, color = DashColors.TextSecondary, fontSize = 12.sp)
-                                }
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "${rideRecords.size} 次",
-                                    color = DashColors.TextTertiary,
-                                    fontSize = 12.sp,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                                Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = DashColors.TextTertiary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
+                LatestRideCompactCard(
+                    latestRecord = rideRecords.firstOrNull(),
+                    fallbackSummary = state.lastRideSummary,
+                    totalHistoryCount = rideRecords.size,
+                    learnedWhPerKm = state.learnedWhPerKm,
+                    packSpecLabel = state.batterySettings.packSpecLabel,
+                    onOpenHistory = { showRideHistory = true }
+                )
 
             DashboardLinkCard(
                 state = state,
@@ -635,6 +579,7 @@ fun MainScreen(
             onPreferBleChange = { runtime.setPreferBleTelemetry(it) },
             onKeepoutGuidesChange = { runtime.setDrawKeepoutGuides(it) },
             onNitroEnabledChange = { runtime.setNitroEnabled(it) },
+            onNitroCinematicBlurChange = { runtime.setNitroCinematicBlurEnabled(it) },
             onNitroModeChange = { runtime.setNitroMode(it) },
             onNitroSensitivityChange = { runtime.setNitroSensitivity(it) },
             onNitroCooldownChange = { runtime.setNitroAlgorithmCooldownEnabled(it) },
@@ -2294,7 +2239,7 @@ private fun LogsRows(
 ) {
     ListRow(
         title = "诊断日志",
-        subtitle = "${logs.size} 条记录，${if (redactLogs) "已默认脱敏，可直接导出提交" else "已关闭脱敏，请勿公开分享"}",
+        subtitle = "${logs.size} 条记录，${if (redactLogs) "已开启脱敏，可直接导出提交" else "默认未脱敏（完整原始日志，分享前请留意隐私）"}",
         icon = Icons.Default.Description,
         iconTint = DashColors.TextSecondary,
         onClick = onToggleExpand,
@@ -2322,15 +2267,15 @@ private fun LogsRows(
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        "隐私脱敏（默认开启）",
+                        "隐私脱敏（默认关闭）",
                         color = DashColors.TextPrimary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        if (redactLogs) "自动隐藏 SN / MAC / 目的地 / IP，方便直接提交反馈"
-                        else "已关闭脱敏，请勿直接公开分享或提交",
-                        color = if (redactLogs) DashColors.TextSecondary else DashColors.Amber,
+                        if (redactLogs) "已开启：自动隐藏 SN / MAC / 目的地 / IP，方便公开提交反馈"
+                        else "默认关闭：保留完整原始报文与 IP 便于自查，公开分享前可开启脱敏",
+                        color = if (redactLogs) DashColors.Cyan else DashColors.TextSecondary,
                         fontSize = 11.sp,
                         lineHeight = 14.sp
                     )
@@ -2576,7 +2521,7 @@ private fun WelcomeNoticeDialog(
         listOf(
             Triple("1", "提醒：投屏前请先关闭官方 ZEEHO App", "官方 ZEEHO App 后台可能占用投屏端口 TCP 10930；如出现端口占用提示，从多任务后台划掉官方 App 再重试即可。"),
             Triple("2", "免扫码：首次扫描绑定一次，之后自动无感直连", "无需登录云账号也无需扫码：靠近通电的 AE5i 仪表点首页「扫描并绑定 ZEEHO 仪表」连接一次后，App 会自动记住车机 P2P MAC，后续打开即自动直连投屏。"),
-            Triple("3", "控制器 / BMS 直读 + 30/60 FPS + 38 套精选主题", "首次扫描请允许附近设备与前台定位权限（用于 ColorOS Wi-Fi Direct 与蓝牙外设发现），首页可直接连接速牛控制器与蚂蚁保护板直读数据，默认 30 FPS（可选 60 FPS），内置 38 套精选主题。")
+            Triple("3", "控制器 / BMS 直读 + 30/60 FPS + 39 套精选主题", "首次扫描请允许附近设备与前台定位权限（用于 ColorOS Wi-Fi Direct 与蓝牙外设发现），首页可直接连接速牛控制器与蚂蚁保护板直读数据，默认 30 FPS（可选 60 FPS），内置 39 套精选主题。")
         )
     }
 

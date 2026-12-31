@@ -232,6 +232,7 @@ data class DashboardUiState(
     /** Rain alert banner (Amap weather, Spec §5.2). Off = no weather requests at all. */
     val weatherAlertEnabled: Boolean = true,
     val nitroEnabled: Boolean = false,
+    val nitroCinematicBlurEnabled: Boolean = true,
     val nitroMode: NitroTriggerMode = NitroTriggerMode.AUTO,
     val nitroSensitivity: NitroSensitivity = NitroSensitivity.STANDARD,
     val nitroAlgorithmCooldownEnabled: Boolean = true,
@@ -324,7 +325,7 @@ data class DashboardUiState(
     val navErrorMessage: String? = null,
     val navInfoMessage: String? = null,
     val logs: List<String> = emptyList(),
-    val redactDiagnosticLogs: Boolean = true,
+    val redactDiagnosticLogs: Boolean = false,
     val showWelcomeNotice: Boolean = false,
     val showWhatsNew: Boolean = false,
     val hasFineLocationPermission: Boolean = false,
@@ -745,6 +746,8 @@ class DashboardRuntime private constructor(private val appContext: Context) {
     init {
         sensorProvider.imuFusionEnabled = _uiState.value.imuFusionEnabled
         sensorProvider.gpsInternalLagSeconds = _uiState.value.gpsLagCompensationSec
+        logStore.isRedactionEnabled = _uiState.value.redactDiagnosticLogs
+        renderer.nitroCinematicBlurEnabled = _uiState.value.nitroCinematicBlurEnabled
 
         loadStoredBleConfig()
         loadStoredNavigationConfig()
@@ -969,6 +972,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                 .apply()
         }
         val nitroEnabled = prefs.getBoolean("nd_nitro_enabled", true)
+        val nitroCinematicBlur = prefs.getBoolean("nd_nitro_cinematic_blur", true)
         val nitroMode = NitroTriggerMode.fromRaw(prefs.getString("nd_nitro_mode", NitroTriggerMode.AUTO.rawValue))
         val nitroSens = NitroSensitivity.fromRaw(prefs.getString("nd_nitro_sensitivity", NitroSensitivity.STANDARD.rawValue))
         val nitroCooldown = prefs.getBoolean("nd_nitro_cooldown", true)
@@ -1056,6 +1060,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             weatherAlertEnabled = weatherAlert,
             phoneDashboardHiDPIEnabled = phoneDashHiDPI,
             nitroEnabled = nitroEnabled,
+            nitroCinematicBlurEnabled = nitroCinematicBlur,
             nitroMode = nitroMode,
             nitroSensitivity = nitroSens,
             nitroAlgorithmCooldownEnabled = nitroCooldown,
@@ -2250,6 +2255,13 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         val curMode = _uiState.value.nitroMode
         bleClient.setNitroPollingEnabled(enabled && curMode != NitroTriggerMode.ALGORITHM_ONLY)
         appendLog("氮气加速特效已${if (enabled) "开启" else "关闭"}", "NOS")
+    }
+
+    fun setNitroCinematicBlurEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("nd_nitro_cinematic_blur", enabled).apply()
+        renderer.nitroCinematicBlurEnabled = enabled
+        _uiState.update { it.copy(nitroCinematicBlurEnabled = enabled) }
+        appendLog("电影级拉镜动态模糊已${if (enabled) "开启（全主题通用）" else "关闭"}", "NOS")
     }
 
     fun setNitroMode(mode: NitroTriggerMode) {

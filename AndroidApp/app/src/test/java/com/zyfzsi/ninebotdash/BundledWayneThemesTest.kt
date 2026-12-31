@@ -137,10 +137,11 @@ class BundledWayneThemesTest {
                 }
             }
             assertEquals(AndroidHotThemeStore.BUNDLED_AE5I_THEMES.size, store.installedThemes().size)
-            assertEquals(38, store.installedThemes().size)
+            assertEquals(39, store.installedThemes().size)
 
             // Verify all speed-scale dial themes dynamically reflect App maxScaleKmh (60 & 120 km/h)
             val dialSlugs = listOf(
+                "solar_eclipse",
                 "gt", "mini", "muscle", "rallye", "rocket", "walnut",
                 "night_rotor", "axiom", "monolith", "ronin", "spectra", "vanta", "tide",
                 "gulf_gt40", "martini_917", "alitalia_stratos", "veilside_rx7", "bayside_r34", "rally_555"
@@ -176,17 +177,19 @@ class BundledWayneThemesTest {
 
             // Smoke test all motorsport/livery + Wayne feat. Gemini Neon flagship + weather themes in Music, Sport, Regen, and Nitro modes
             val newSlugs = listOf(
+                "solar_eclipse",
                 "outrun", "noir", "telemetry", "nocturne", "ferro",
                 "aero_weather", "material_weather", "tide", "topo",
                 "gulf_gt40", "martini_917", "jps_lotus72", "alitalia_stratos",
                 "marlboro_mp4", "veilside_rx7", "bayside_r34", "rally_555"
             )
             val flagshipCollabSlugs = setOf(
+                "solar_eclipse",
                 "outrun", "noir", "telemetry", "nocturne", "ferro",
                 "aero_weather", "material_weather", "topo"
             )
             val forbiddenPhaseLabels = listOf("清晨朝阳", "午后晴空", "经典落日", "深夜霓虹月", "落日余晖")
-            val weatherSlugs = setOf("aero_weather", "material_weather")
+            val weatherSlugs = setOf("solar_eclipse", "aero_weather", "material_weather")
             for (slug in newSlugs) {
                 val installId = "hot.waynedotapk.$slug"
                 val exec = store.executable(installId)!!

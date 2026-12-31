@@ -9,6 +9,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.graphics.Typeface
 import com.zyfzsi.ninebotdash.core.hottheme.AnyThemeDescriptor
 import com.zyfzsi.ninebotdash.core.hottheme.InstalledHotTheme
@@ -35,8 +40,12 @@ import com.zyfzsi.ninebotdash.renderer.generated.stepNitroOverlayFX
 import com.zyfzsi.ninebotdash.renderer.hottheme.AndroidHotThemeStore
 import com.zyfzsi.ninebotdash.renderer.hottheme.FluxRuntime
 import java.io.ByteArrayOutputStream
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Optional per-renderer Nitro effect override (defaults to `null`, which dispatches each theme's
@@ -76,6 +85,8 @@ class AndroidDashboardRenderer(
     private val nitroFX = NitroOverlayFXState()
     var nitroEffectOverride: NitroEffectOverride? = null
     @Volatile
+    var nitroCinematicBlurEnabled: Boolean = true
+    @Volatile
     var activePowertrainAlert: ZeehoPowertrainAlert? = null
     @Volatile
     private var dynamicMapBackdrop: Bitmap? = null
@@ -93,6 +104,19 @@ class AndroidDashboardRenderer(
     private var spriteAssetIndex: Map<String, String>? = null
     private val missingSprites = HashSet<String>()
     private var bitmap: Bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+    private var nitroEchoBitmap: Bitmap? = null
+    private var nitroEchoCanvas: Canvas? = null
+    private val nitroCopyPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val nitroEchoPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.SCREEN)
+    }
+    private val nitroStreakPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val nitroHazePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
 
     /** CPU time of the most recent frame (ms), measured around the theme draw (fed to stream stats). */
     @Volatile
@@ -510,6 +534,24 @@ class AndroidDashboardRenderer(
             else -> desc.capabilities.nitroOpaqueTakeover && defaultNitroEffectIsFullyOpaque(nitroFX)
         }
         val instance = store.executable(installId)
+        val cinematicMix = if (nitroCinematicBlurEnabled && !nitroFullyOpaque) {
+            nitroFX.activeMix.coerceIn(0.0, 1.0)
+        } else {
+            0.0
+        }
+        val applyCinematicZoom = cinematicMix > 0.015
+        if (applyCinematicZoom) {
+            val t = nitroFX.effectTime
+            val camZoom = (1.0 + cinematicMix * 0.056).toFloat()
+            val shakeX = (sin(t * 54.0) * 1.65 * cinematicMix).toFloat()
+            val shakeY = (cos(t * 68.0) * 1.15 * cinematicMix).toFloat()
+            val pivX = (screenProfile.width * 0.5).toFloat()
+            val pivY = (screenProfile.height * 0.5).toFloat()
+            rawCanvas.save()
+            rawCanvas.translate(pivX + shakeX, pivY + shakeY)
+            rawCanvas.scale(camZoom, camZoom)
+            rawCanvas.translate(-pivX, -pivY)
+        }
         if (!nitroFullyOpaque) {
             val needsZeehoViewport = screenProfile.id == DashScreenProfile.ZEEHO_SIX_TWO_INCH.id && !desc.capabilities.isReactiveLayout
             val needsLegacyViewport = !needsZeehoViewport && !desc.capabilities.isReactiveLayout && (logicalW != WIDTH || logicalH != HEIGHT)
@@ -574,11 +616,124 @@ class AndroidDashboardRenderer(
             }
         }
 
+        if (applyCinematicZoom) {
+            rawCanvas.restore()
+            applyCinematicNitroRadialBlur(
+                renderW = renderW,
+                renderH = renderH,
+                mix = cinematicMix,
+                effectTime = nitroFX.effectTime,
+                shuttlePhase = nitroFX.shuttlePhase,
+                snapshot = effectiveSnapshot
+            )
+        }
+
         if (drawKeepoutGuides) {
             drawKeepoutDebugOverlay(dashCanvas)
         }
         rawCanvas.restore()
         return bitmap
+    }
+
+    /**
+     * Global 60 FPS cinematic camera radial zoom-blur + hyperspace warp streaks applied on top of
+     * the rendered frame during Nitro Boost (zero full-frame blur filters; zero per-frame allocations).
+     */
+    private fun applyCinematicNitroRadialBlur(
+        renderW: Int,
+        renderH: Int,
+        mix: Double,
+        effectTime: Double,
+        shuttlePhase: Double,
+        snapshot: TelemetrySnapshot
+    ) {
+        val m = mix.coerceIn(0.0, 1.0)
+        if (m <= 0.015 || renderW <= 0 || renderH <= 0) return
+
+        val echoBmp = nitroEchoBitmap?.takeIf { !it.isRecycled && it.width == renderW && it.height == renderH }
+            ?: Bitmap.createBitmap(renderW, renderH, Bitmap.Config.ARGB_8888).also {
+                nitroEchoBitmap = it
+                nitroEchoCanvas = Canvas(it)
+            }
+        val echoCanvas = nitroEchoCanvas ?: Canvas(echoBmp).also { nitroEchoCanvas = it }
+        echoCanvas.drawBitmap(bitmap, 0f, 0f, nitroCopyPaint)
+
+        // Work directly in backing pixel space (unscaled) for razor-fast GPU/Skia blits
+        rawCanvas.save()
+        rawCanvas.setMatrix(null)
+        val cx = renderW * 0.5f
+        val cy = renderH * 0.50f
+
+        // 2 lightweight radial zoom-echo passes (center stays sharp, periphery streaks outward!)
+        val s1 = (1.0 + m * 0.026).toFloat()
+        nitroEchoPaint.alpha = (255.0 * (0.21 * m)).roundToInt().coerceIn(0, 255)
+        rawCanvas.save()
+        rawCanvas.translate(cx, cy)
+        rawCanvas.scale(s1, s1)
+        rawCanvas.translate(-cx, -cy)
+        rawCanvas.drawBitmap(echoBmp, 0f, 0f, nitroEchoPaint)
+        rawCanvas.restore()
+
+        val s2 = (1.0 + m * 0.056).toFloat()
+        nitroEchoPaint.alpha = (255.0 * (0.13 * m)).roundToInt().coerceIn(0, 255)
+        rawCanvas.save()
+        rawCanvas.translate(cx, cy)
+        rawCanvas.scale(s2, s2)
+        rawCanvas.translate(-cx, -cy)
+        rawCanvas.drawBitmap(echoBmp, 0f, 0f, nitroEchoPaint)
+        rawCanvas.restore()
+
+        // Tint streaks/haze to active nitro color palette
+        val accentRgb = when (snapshot.nitro.colorId.lowercase()) {
+            "cyan" -> intArrayOf(45, 226, 255)
+            "red", "orange" -> intArrayOf(255, 101, 42)
+            "green", "mint" -> intArrayOf(52, 245, 184)
+            "gold", "amber" -> intArrayOf(255, 184, 56)
+            else -> intArrayOf(168, 92, 255)
+        }
+        val rCol = accentRgb[0]
+        val gCol = accentRgb[1]
+        val bCol = accentRgb[2]
+
+        // 36 hyperspace radial warp streaks shooting outward from vanishing center
+        val phaseBase = shuttlePhase * 2.0 + effectTime * 0.85
+        val diag = max(renderW, renderH).toDouble()
+        for (i in 0 until 36) {
+            val ang = (i.toDouble() / 36.0) * (2.0 * PI) + sin(i * 3.1) * 0.06
+            val rawU = phaseBase + i * 0.173
+            val u = rawU - floor(rawU)
+            val r1 = (diag * (0.16 + u * 0.34)).toFloat()
+            val r2 = r1 + (diag * (0.06 + u * 0.12 * m)).toFloat()
+            val alpha = (sin(u * PI) * 0.50 * m * 255.0).roundToInt().coerceIn(0, 255)
+            if (alpha <= 2) continue
+            nitroStreakPaint.color = if (i % 3 == 0) {
+                Color.argb(alpha, 255, 255, 255)
+            } else {
+                Color.argb(alpha, rCol, gCol, bCol)
+            }
+            nitroStreakPaint.strokeWidth = ((1.2 + u * 2.3) * m * (renderW / 1024.0)).toFloat().coerceAtLeast(1f)
+            val ca = cos(ang).toFloat()
+            val sa = sin(ang).toFloat()
+            rawCanvas.drawLine(cx + r1 * ca, cy + r1 * sa, cx + r2 * ca, cy + r2 * sa, nitroStreakPaint)
+        }
+
+        // Peripheral tunnel-vision speed haze (edges soft & energized, center 100% readable)
+        val outerR = (diag * 0.62).toFloat()
+        nitroHazePaint.shader = RadialGradient(
+            cx,
+            cy,
+            outerR,
+            intArrayOf(
+                Color.argb(0, 0, 0, 0),
+                Color.argb((0.07 * m * 255.0).roundToInt().coerceIn(0, 255), rCol, gCol, bCol),
+                Color.argb((0.30 * m * 255.0).roundToInt().coerceIn(0, 255), rCol, gCol, bCol)
+            ),
+            floatArrayOf(0f, 0.68f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        rawCanvas.drawRect(0f, 0f, renderW.toFloat(), renderH.toFloat(), nitroHazePaint)
+        nitroHazePaint.shader = null
+        rawCanvas.restore()
     }
 
     fun renderStandaloneBitmap(

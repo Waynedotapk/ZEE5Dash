@@ -138,6 +138,7 @@ fun SettingsSheet(
     onPreferBleChange: (Boolean) -> Unit,
     onKeepoutGuidesChange: (Boolean) -> Unit,
     onNitroEnabledChange: (Boolean) -> Unit,
+    onNitroCinematicBlurChange: (Boolean) -> Unit,
     onNitroModeChange: (NitroTriggerMode) -> Unit,
     onNitroSensitivityChange: (NitroSensitivity) -> Unit,
     onNitroCooldownChange: (Boolean) -> Unit,
@@ -468,6 +469,24 @@ fun SettingsSheet(
                     checked = state.nitroEnabled,
                     onCheckedChange = onNitroEnabledChange
                 )
+                AnimatedVisibility(
+                    visible = state.nitroEnabled,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    Column {
+                        RowDivider(startInset = 16.dp)
+                        SwitchRow(
+                            title = "电影级拉镜动态模糊",
+                            subtitle = "氮气爆发时镜头推进放大并叠加径向高速残影与跃迁流光（全主题通用 · 60 FPS）",
+                            icon = Icons.Default.Bolt,
+                            iconTint = if (state.nitroCinematicBlurEnabled) DashColors.Purple else DashColors.TextSecondary,
+                            accent = DashColors.Purple,
+                            checked = state.nitroCinematicBlurEnabled,
+                            onCheckedChange = onNitroCinematicBlurChange
+                        )
+                    }
+                }
                 RowDivider(startInset = 16.dp)
                 val settingsContext = LocalContext.current
                 ListRow(
@@ -774,7 +793,7 @@ fun SettingsSheet(
             GroupCard {
                 ListRow(
                     title = "版本",
-                    subtitle = "ZEEHO AE5i 专属非官方衍生版（38 套主题 · 7 档映射）",
+                    subtitle = "ZEEHO AE5i 专属非官方衍生版（39 套主题 · 7 档映射）",
                     icon = Icons.Default.Info,
                     iconTint = DashColors.TextSecondary,
                     showChevron = false

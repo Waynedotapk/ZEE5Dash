@@ -61,7 +61,7 @@ data class ThemeAmbientPalette(
 )
 
 /**
- * Resolves a curated dual-color ambient glow for all 38 bundled ZEE5Dash themes,
+ * Resolves a curated dual-color ambient glow for all 39 bundled ZEE5Dash themes,
  * and falls back to live pixel-dominant sampling on [previewBitmap] for external hot themes.
  */
 fun resolveThemeAmbientPalette(
@@ -70,6 +70,7 @@ fun resolveThemeAmbientPalette(
 ): ThemeAmbientPalette {
     val slug = themeId.substringAfterLast('.').lowercase()
     val curated: ThemeAmbientPalette? = when (slug) {
+        "solar_eclipse" -> ThemeAmbientPalette(Color(0xFFFF652A), Color(0xFF38BDF8), Color(0xFFFF8A52))
         "outrun" -> ThemeAmbientPalette(Color(0xFFA855F7), Color(0xFFFF4D8D), Color(0xFF38E8FF))
         "aero_weather" -> ThemeAmbientPalette(Color(0xFF38BDF8), Color(0xFFA855F7), Color(0xFF7DD3FC))
         "material_weather" -> ThemeAmbientPalette(Color(0xFF818CF8), Color(0xFFF472B6), Color(0xFFBAC3FF))

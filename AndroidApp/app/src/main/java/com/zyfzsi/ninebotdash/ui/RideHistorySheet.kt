@@ -10,9 +10,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Delete
@@ -43,6 +44,7 @@ import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideGradeAccent
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideGrader
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideRecord
 import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideStats
+import com.zyfzsi.ninebotdash.core.telemetry.ZeehoRideSummary
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -61,7 +63,7 @@ fun RideHistorySheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var confirmClearAll by remember { mutableStateOf(false) }
     var pendingDeleteId by remember { mutableStateOf<Long?>(null) }
-    var expandedId by remember { mutableStateOf<Long?>(null) }
+    var expandedId by remember(records.firstOrNull()?.id) { mutableStateOf<Long?>(records.firstOrNull()?.id) }
     val totals = remember(records) { ZeehoRideStats.compute(records) }
 
     ModalBottomSheet(
@@ -93,7 +95,7 @@ fun RideHistorySheet(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        "全部骑行记录",
+                        "骑行记录",
                         color = DashColors.TextPrimary,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
@@ -154,9 +156,6 @@ fun RideHistorySheet(
                     }
                 }
             } else {
-                val pinned = records.first()
-                val historyItems = records.drop(1)
-
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -164,17 +163,7 @@ fun RideHistorySheet(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 28.dp)
                 ) {
-                    // 1. Pinned latest ride card (ONLY card displaying end SOC + est remaining range)
-                    item(key = "pinned_${pinned.id}") {
-                        PinnedLatestRideCard(
-                            record = pinned,
-                            baselineWhPerKm = learnedWhPerKm,
-                            packSpecLabel = packSpecLabel,
-                            onDelete = { pendingDeleteId = pinned.id }
-                        )
-                    }
-
-                    // 2. Cumulative Stats Bar (6 metrics)
+                    // 1. Career Overview Hero right at the top (no duplicate pinned latest card!)
                     item(key = "totals") {
                         CumulativeTotalsCard(
                             totalDistanceKm = totals.totalDistanceKm,
@@ -187,29 +176,28 @@ fun RideHistorySheet(
                         )
                     }
 
-                    // 3. Historical Rides (NO remaining range shown on older items)
-                    if (historyItems.isNotEmpty()) {
-                        item(key = "history_header") {
-                            Text(
-                                "历史记录",
-                                color = DashColors.TextTertiary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(top = 6.dp, start = 4.dp)
-                            )
-                        }
-                        items(items = historyItems, key = { it.id }) { rec ->
-                            HistoryRideRowCard(
-                                record = rec,
-                                baselineWhPerKm = learnedWhPerKm,
-                                packSpecLabel = packSpecLabel,
-                                expanded = expandedId == rec.id,
-                                onToggleExpand = {
-                                    expandedId = if (expandedId == rec.id) null else rec.id
-                                },
-                                onDelete = { pendingDeleteId = rec.id }
-                            )
-                        }
+                    // 2. Unified Ride Timeline (latest item marked "最新" & expanded by default)
+                    item(key = "timeline_header") {
+                        Text(
+                            "骑行时间轴（点击展开战报与分享）",
+                            color = DashColors.TextTertiary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 6.dp, start = 4.dp)
+                        )
+                    }
+                    itemsIndexed(items = records, key = { _, it -> it.id }) { index, rec ->
+                        HistoryRideRowCard(
+                            record = rec,
+                            isLatest = index == 0,
+                            baselineWhPerKm = learnedWhPerKm,
+                            packSpecLabel = packSpecLabel,
+                            expanded = expandedId == rec.id,
+                            onToggleExpand = {
+                                expandedId = if (expandedId == rec.id) null else rec.id
+                            },
+                            onDelete = { pendingDeleteId = rec.id }
+                        )
                     }
                 }
             }
@@ -377,27 +365,50 @@ internal fun RideGradeBanner(
 }
 
 @Composable
-private fun PinnedLatestRideCard(
-    record: ZeehoRideRecord,
-    baselineWhPerKm: Double,
+internal fun LatestRideCompactCard(
+    latestRecord: ZeehoRideRecord?,
+    fallbackSummary: ZeehoRideSummary?,
+    totalHistoryCount: Int,
+    learnedWhPerKm: Double,
     packSpecLabel: String,
-    onDelete: () -> Unit
+    onOpenHistory: () -> Unit
 ) {
+    val record = remember(latestRecord, fallbackSummary) {
+        latestRecord ?: fallbackSummary?.let { s ->
+            ZeehoRideRecord(
+                id = s.endedAtEpochMs.takeIf { it > 0L } ?: System.currentTimeMillis(),
+                startedAtEpochMs = (s.endedAtEpochMs - (s.durationSec * 1000.0).toLong()).coerceAtLeast(0L),
+                endedAtEpochMs = s.endedAtEpochMs,
+                distanceKm = s.distanceKm,
+                durationSec = s.durationSec,
+                avgSpeedKmh = s.avgSpeedKmh,
+                maxSpeedKmh = s.maxSpeedKmh,
+                peakPowerWatts = s.peakPowerWatts,
+                consumedWh = s.consumedWh,
+                rideWhPerKm = s.rideWhPerKm,
+                endReason = "",
+                endSocPercent = s.endSocPercent,
+                endRangeKm = s.endRangeKm,
+                hardAccelCount = s.hardAccelCount,
+                hardBrakeCount = s.hardBrakeCount,
+                peakAccelG = s.peakAccelG
+            )
+        }
+    } ?: return
+
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val rideGrade = remember(record, baselineWhPerKm, packSpecLabel) {
-        ZeehoRideGrader.evaluate(record, baselineWhPerKm = baselineWhPerKm, packSpecLabel = packSpecLabel)
+    val rideGrade = remember(record, learnedWhPerKm, packSpecLabel) {
+        ZeehoRideGrader.evaluate(record, baselineWhPerKm = learnedWhPerKm, packSpecLabel = packSpecLabel)
     }
     var quoteIdx by remember(rideGrade) { mutableIntStateOf(rideGrade.defaultQuoteIndex) }
     var busyPoster by remember { mutableStateOf(false) }
-    Surface(
-        color = DashColors.CardSurface,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, DashColors.Cyan.copy(alpha = 0.35f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+
+    GroupCard {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
@@ -407,41 +418,55 @@ private fun PinnedLatestRideCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Surface(
-                        color = DashColors.Cyan.copy(alpha = 0.16f),
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            "最近一次",
-                            color = DashColors.Cyan,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
+                    Icon(
+                        Icons.Default.Bolt,
+                        contentDescription = null,
+                        tint = DashColors.Cyan,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Text(
+                        "最近骑行",
+                        color = DashColors.TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp
+                    )
                     Text(
                         formatRideDateTime(record.endedAtEpochMs),
-                        color = DashColors.TextSecondary,
-                        fontSize = 12.sp,
+                        color = DashColors.TextTertiary,
+                        fontSize = 11.5.sp,
                         fontFamily = FontFamily.Monospace
                     )
-                    if (record.endReason.isNotBlank()) {
+                }
+                Surface(
+                    color = DashColors.Cyan.copy(alpha = 0.14f),
+                    shape = DashShapes.Pill,
+                    border = BorderStroke(1.dp, DashColors.Cyan.copy(alpha = 0.42f)),
+                    modifier = Modifier
+                        .height(32.dp)
+                        .clip(DashShapes.Pill)
+                        .clickable(onClick = onOpenHistory)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 12.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
-                            "· ${record.endReason}",
-                            color = DashColors.TextTertiary,
-                            fontSize = 11.5.sp
+                            if (totalHistoryCount > 0) "全部记录 ($totalHistoryCount)" else "全部记录",
+                            color = DashColors.Cyan,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = DashColors.Cyan,
+                            modifier = Modifier.size(15.dp)
                         )
                     }
-                }
-                IconButton(onClick = onDelete, modifier = Modifier.size(26.dp)) {
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = "删除记录",
-                        tint = DashColors.TextTertiary,
-                        modifier = Modifier.size(16.dp)
-                    )
                 }
             }
 
@@ -451,78 +476,22 @@ private fun PinnedLatestRideCard(
                 onQuoteIdxChange = { quoteIdx = it }
             )
 
-            // Prominent End SOC & Estimated Remaining Range (pinned latest ride only)
-            if (record.endSocPercent != null || record.endRangeKm != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(DashShapes.Small)
-                        .background(DashColors.BgObsidian)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.BatteryChargingFull,
-                            contentDescription = null,
-                            tint = DashColors.Green,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Column {
-                            Text("结束时剩余电量 / 预估续航", color = DashColors.TextTertiary, fontSize = 11.sp)
-                            val socText = record.endSocPercent?.let { "$it%" } ?: "--"
-                            val rngText = record.endRangeKm?.let { String.format(Locale.US, "约 %.0f km", it) } ?: "--"
-                            Text(
-                                "$socText  ·  $rngText",
-                                color = DashColors.Green,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace
-                            )
-                        }
-                    }
-                }
+            // Compact 1-row 4-metric glance bar (Distance · Max Speed · Peak Power · End SOC/Range)
+            val socRngVal = when {
+                record.endSocPercent != null && record.endRangeKm != null ->
+                    "${record.endSocPercent}% · ${String.format(Locale.US, "%.0fkm", record.endRangeKm)}"
+                record.endSocPercent != null -> "${record.endSocPercent}%"
+                record.endRangeKm != null -> String.format(Locale.US, "%.0f km", record.endRangeKm)
+                else -> "--"
             }
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 RideMetricTile("里程", String.format(Locale.US, "%.1f km", record.distanceKm), DashColors.Cyan, Modifier.weight(1f))
-                RideMetricTile("用时", formatRideDuration(record.durationSec), DashColors.TextPrimary, Modifier.weight(1f))
-                RideMetricTile("均速", String.format(Locale.US, "%.1f", record.avgSpeedKmh), DashColors.TextPrimary, Modifier.weight(1f))
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                RideMetricTile("极速", String.format(Locale.US, "%.0f km/h", record.maxSpeedKmh), DashColors.TextPrimary, Modifier.weight(1f))
-                RideMetricTile("峰值功率", TelemetrySnapshot.formatPower(record.peakPowerWatts, compact = true), DashColors.Amber, Modifier.weight(1f))
-                val rateText = record.rideWhPerKm?.let { String.format(Locale.US, "%.1f Wh/km", it) } ?: "--"
-                RideMetricTile("电耗", rateText, DashColors.Green, Modifier.weight(1f))
-            }
-            if (record.hardAccelCount > 0 || record.hardBrakeCount > 0 || record.peakAccelG != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val accelVal = if (record.peakAccelG != null) {
-                        "${record.hardAccelCount} 次 · ${String.format(Locale.US, "%.2fG", record.peakAccelG)}"
-                    } else {
-                        "${record.hardAccelCount} 次"
-                    }
-                    RideMetricTile("急加速 / 推背", accelVal, DashColors.Purple, Modifier.weight(1f))
-                    RideMetricTile(
-                        "急刹",
-                        "${record.hardBrakeCount} 次",
-                        if (record.hardBrakeCount >= 3) DashColors.Red else DashColors.Green,
-                        Modifier.weight(1f)
-                    )
-                }
+                RideMetricTile("极速", String.format(Locale.US, "%.0f", record.maxSpeedKmh) + " km/h", DashColors.TextPrimary, Modifier.weight(1f))
+                RideMetricTile("峰值", TelemetrySnapshot.formatPower(record.peakPowerWatts, compact = true), DashColors.Amber, Modifier.weight(1f))
+                RideMetricTile("余电/续航", socRngVal, DashColors.Green, Modifier.weight(1.15f))
             }
 
             RidePosterActionRow(
@@ -670,7 +639,7 @@ private fun CumulativeTotalsCard(
 }
 
 @Composable
-private fun RidePosterActionRow(
+internal fun RidePosterActionRow(
     enabled: Boolean,
     onSaveGallery: () -> Unit,
     onShare: () -> Unit
@@ -717,6 +686,7 @@ private fun RidePosterActionRow(
 @Composable
 private fun HistoryRideRowCard(
     record: ZeehoRideRecord,
+    isLatest: Boolean,
     baselineWhPerKm: Double,
     packSpecLabel: String,
     expanded: Boolean,
@@ -734,7 +704,7 @@ private fun HistoryRideRowCard(
     Surface(
         color = DashColors.CardSurface,
         shape = DashShapes.Small,
-        border = BorderStroke(1.dp, DashColors.CardBorder),
+        border = BorderStroke(1.dp, if (isLatest) DashColors.Cyan.copy(alpha = 0.40f) else DashColors.CardBorder),
         modifier = Modifier
             .fillMaxWidth()
             .clip(DashShapes.Small)
@@ -751,6 +721,20 @@ private fun HistoryRideRowCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
+                        if (isLatest) {
+                            Surface(
+                                color = DashColors.Cyan.copy(alpha = 0.18f),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    "最新",
+                                    color = DashColors.Cyan,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                )
+                            }
+                        }
                         Surface(
                             color = accent.copy(alpha = 0.16f),
                             shape = RoundedCornerShape(6.dp),
@@ -805,6 +789,43 @@ private fun HistoryRideRowCard(
                         quoteIdxOverride = quoteIdx,
                         onQuoteIdxChange = { quoteIdx = it }
                     )
+                    if (isLatest && (record.endSocPercent != null || record.endRangeKm != null)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(DashShapes.Small)
+                                .background(DashColors.BgObsidian)
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.BatteryChargingFull,
+                                    contentDescription = null,
+                                    tint = DashColors.Green,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    "结束剩余电量 / 预估续航",
+                                    color = DashColors.TextTertiary,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                            val socText = record.endSocPercent?.let { "$it%" } ?: "--"
+                            val rngText = record.endRangeKm?.let { String.format(Locale.US, "约 %.0f km", it) } ?: "--"
+                            Text(
+                                "$socText · $rngText",
+                                color = DashColors.Green,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp
+                            )
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)

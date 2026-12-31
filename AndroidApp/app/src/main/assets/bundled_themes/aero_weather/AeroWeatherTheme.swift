@@ -358,7 +358,7 @@ public func drawAeroWeatherTheme(canvas: DashCanvas, powerFX: PowerFXState, reac
     if musicActive {
         awGlassPanel(canvas: canvas, 30.0, 84.0, 566.0, 238.0, 28.0, 1.05, 0.34)
         if s.media.hasAlbumArt {
-            canvas.drawImage(name: "__media_album_art__", cx: 104.0, cy: 164.0, width: 96.0, height: 96.0, anchorX: 0.5, anchorY: 0.5, rotationDeg: 0.0, scaleX: 1.0, scaleY: 1.0, alpha: 0.96, additive: false)
+            canvas.drawImage(name: "__media_album_art", cx: 104.0, cy: 164.0, width: 96.0, height: 96.0, anchorX: 0.5, anchorY: 0.5, rotationDeg: 0.0, scaleX: 1.0, scaleY: 1.0, alpha: 0.96, additive: false)
         } else {
             let ap = DashPath()
             ap.addRoundedRect(DashRect(x: 56.0, y: 116.0, width: 96.0, height: 96.0), 20.0)

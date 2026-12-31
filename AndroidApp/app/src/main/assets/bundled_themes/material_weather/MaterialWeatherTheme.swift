@@ -323,7 +323,7 @@ public func drawMaterialWeatherTheme(canvas: DashCanvas, powerFX: PowerFXState, 
     if musicActive {
         mwFillRounded(canvas: canvas, 26.0, 82.0, 566.0, 250.0, 36.0, pal.surf)
         if s.media.hasAlbumArt {
-            canvas.drawImage(name: "__media_album_art__", cx: 106.0, cy: 164.0, width: 106.0, height: 106.0, anchorX: 0.5, anchorY: 0.5, rotationDeg: 0.0, scaleX: 1.0, scaleY: 1.0, alpha: 0.96, additive: false)
+            canvas.drawImage(name: "__media_album_art", cx: 106.0, cy: 164.0, width: 106.0, height: 106.0, anchorX: 0.5, anchorY: 0.5, rotationDeg: 0.0, scaleX: 1.0, scaleY: 1.0, alpha: 0.96, additive: false)
         } else {
             mwFillRounded(canvas: canvas, 52.0, 110.0, 108.0, 108.0, 30.0, pal.surfHi)
             mwDrawScallop(canvas: canvas, 106.0, 164.0, 34.0, 8.0, rot8, pal.primary)

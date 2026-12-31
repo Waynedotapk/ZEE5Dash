@@ -2226,6 +2226,7 @@ private fun ThemeSimulatorPlaygroundOverlay(
     val simRenderer = remember(context, runtime) {
         AndroidDashboardRenderer(context.applicationContext, hotThemeStore = runtime.hotThemeStore).apply {
             setDynamicMediaAlbumArt(runtime.demoAlbumArtBitmap())
+            nitroCinematicBlurEnabled = runtime.uiState.value.nitroCinematicBlurEnabled
         }
     }
     val simMutex = remember { Mutex() }
