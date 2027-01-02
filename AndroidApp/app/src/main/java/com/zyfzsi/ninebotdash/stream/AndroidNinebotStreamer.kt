@@ -321,6 +321,12 @@ class AndroidNinebotStreamer(private val appContext: Context) {
     val acceptsVideoFrames: Boolean
         get() = if (usingZeeho) zeehoStreamer.acceptsVideoFrames else acceptsFrames
 
+    fun preWarmZeehoEncoder(model: NinebotDashboardModel, fps: Int, bitrate: Int? = null) {
+        if (model.brand == com.zyfzsi.ninebotdash.core.telemetry.DashboardBrand.ZEEHO) {
+            zeehoStreamer.preWarmEncoder(model = model, fps = fps, bitrate = bitrate)
+        }
+    }
+
     fun notifyExternalWakeTrigger() {
         worker.execute {
             if (!synchronized(lock) { active && !usingZeeho }) return@execute

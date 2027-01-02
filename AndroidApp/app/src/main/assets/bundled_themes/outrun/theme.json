@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "outrun",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "minAppVersion": "1.6.8",
   "name": "Gemini Neon",
   "shortTag": "NEON",

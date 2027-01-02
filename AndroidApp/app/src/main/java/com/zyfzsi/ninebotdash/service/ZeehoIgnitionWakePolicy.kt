@@ -82,6 +82,44 @@ object ZeehoIgnitionWakePolicy {
             dischargePowerWatts != null &&
             dischargePowerWatts >= BMS_DISCHARGE_WAKE_WATTS
     }
+
+    /**
+     * Matches paired AE5i classic Bluetooth multimedia ACL connections (`ACTION_ACL_CONNECTED`)
+     * for zero-scan millisecond ignition wake when the phone connects to the head-unit audio/BT.
+     */
+    fun matchesClassicBtHeadUnit(
+        savedP2pName: String?,
+        savedHotspotSsid: String?,
+        savedP2pMac: String?,
+        companionMacs: List<String>,
+        deviceName: String?,
+        deviceMac: String?,
+        macMatcher: (String, String?) -> Boolean
+    ): Boolean {
+        val cleanDevName = deviceName?.trim().orEmpty()
+        val cleanDevMac = deviceMac?.trim().orEmpty()
+        if (cleanDevName.isEmpty() && cleanDevMac.isEmpty()) return false
+
+        val cleanSavedP2p = savedP2pName?.trim().orEmpty()
+        val cleanSavedSsid = savedHotspotSsid?.trim().orEmpty()
+        if (cleanSavedP2p.length >= 4 && cleanDevName.equals(cleanSavedP2p, ignoreCase = true)) {
+            return true
+        }
+        if (cleanSavedSsid.length >= 4 && cleanDevName.equals(cleanSavedSsid, ignoreCase = true)) {
+            return true
+        }
+        if (cleanDevMac.isNotEmpty() && companionMacs.any { it.equals(cleanDevMac, ignoreCase = true) }) {
+            return true
+        }
+        if (cleanDevMac.isNotEmpty() && !savedP2pMac.isNullOrBlank() && macMatcher(cleanDevMac, savedP2pMac)) {
+            return true
+        }
+        val upper = cleanDevName.uppercase()
+        if (upper.startsWith("ZEEHO-") || upper.startsWith("AE5I") || upper.startsWith("AE5-")) {
+            return true
+        }
+        return false
+    }
 }
 
 class ZeehoIgnitionWakeStateMachine {

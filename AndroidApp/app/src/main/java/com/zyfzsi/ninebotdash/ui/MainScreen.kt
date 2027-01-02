@@ -169,7 +169,9 @@ fun MainScreen(
     onCopyText: (String, String) -> Unit,
     onOpenUrl: (String) -> Unit,
     onShareLogsFile: () -> Unit,
-    onOpenBatteryOptimization: () -> Unit
+    onOpenBatteryOptimization: () -> Unit,
+    onBindCompanionDevice: () -> Unit = {},
+    onUnbindCompanionDevice: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val state by runtime.uiState.collectAsState()
@@ -716,6 +718,8 @@ fun MainScreen(
                 runtime.setAutoWakeOnPowerEnabled(enabled)
             },
             onControllerWakeAssistChange = { runtime.setControllerWakeAssistEnabled(it) },
+            onBindCompanionDevice = onBindCompanionDevice,
+            onUnbindCompanionDevice = onUnbindCompanionDevice,
             onUpdatePowertrainAlertConfig = { runtime.updatePowertrainAlertConfig(it) },
             onResetLearnedConsumption = { runtime.resetLearnedWhPerKm() },
             onImuFusionChange = { runtime.setImuFusionEnabled(it) },

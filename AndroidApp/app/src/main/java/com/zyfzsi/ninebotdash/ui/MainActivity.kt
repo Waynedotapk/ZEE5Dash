@@ -28,6 +28,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.zyfzsi.ninebotdash.ble.AndroidBleTransport
 import com.zyfzsi.ninebotdash.sensor.LocationPermissionPolicy
 import com.zyfzsi.ninebotdash.service.DashboardRuntime
+import com.zyfzsi.ninebotdash.service.ZeehoCompanionHelper
 import com.zyfzsi.ninebotdash.stream.NinebotP2pManager
 
 class MainActivity : ComponentActivity() {
@@ -95,6 +97,49 @@ class MainActivity : ComponentActivity() {
             runtime.markBackgroundLocationPrompted()
             showBackgroundLocationRationale = true
         }
+    }
+
+    private val companionAssociationLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            runtime.refreshCompanionDeviceStatus()
+            runtime.appendLog("✅ 已成功绑定 AE5i 系统伴侣设备特权（清后台/重启免开 App 自启已激活）", "WAKE")
+            Toast.makeText(this, "已激活 AE5i 伴侣设备无感自启特权", Toast.LENGTH_SHORT).show()
+        } else {
+            runtime.appendLog("已取消 AE5i 伴侣设备绑定", "WAKE")
+        }
+    }
+
+    private fun requestCompanionDeviceBinding() {
+        if (!AndroidBleTransport.hasPermissions(this)) {
+            requestBlePermissions()
+            Toast.makeText(this, "请先授予蓝牙权限后再绑定车机伴侣特权", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val savedName = runtime.uiState.value.p2pState.savedDashboard?.name
+            ?: runtime.uiState.value.hotspotState.savedSsid.takeIf { it.isNotBlank() }
+        runtime.appendLog("正在通过系统 CompanionDeviceManager 搜索附近 AE5i 车机…", "WAKE")
+        ZeehoCompanionHelper.requestAssociation(
+            context = this,
+            savedP2pName = savedName,
+            onIntentSenderReady = { sender ->
+                runCatching {
+                    companionAssociationLauncher.launch(IntentSenderRequest.Builder(sender).build())
+                }.onFailure { e ->
+                    runtime.appendLog("拉起伴侣设备确认框失败：${e.message}", "WAKE")
+                }
+            },
+            onAssociated = { summary ->
+                runtime.refreshCompanionDeviceStatus()
+                runtime.appendLog("✅ 已绑定 AE5i 伴侣设备：$summary", "WAKE")
+                Toast.makeText(this, "已激活伴侣自启特权：$summary", Toast.LENGTH_SHORT).show()
+            },
+            onError = { msg ->
+                runtime.appendLog("⚠️ 伴侣设备绑定未完成：$msg", "WAKE")
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            }
+        )
     }
 
     private val backgroundLocationLauncher = registerForActivityResult(
@@ -169,7 +214,9 @@ class MainActivity : ComponentActivity() {
                             onCopyText = { label, text -> copyToClipboard(label, text) },
                             onOpenUrl = { url -> openUrl(url) },
                             onShareLogsFile = { shareDiagnosticLogFile() },
-                            onOpenBatteryOptimization = { openBatterySettings() }
+                            onOpenBatteryOptimization = { openBatterySettings() },
+                            onBindCompanionDevice = { requestCompanionDeviceBinding() },
+                            onUnbindCompanionDevice = { runtime.disassociateCompanionDevice() }
                         )
 
                         if (showBackgroundLocationRationale) {

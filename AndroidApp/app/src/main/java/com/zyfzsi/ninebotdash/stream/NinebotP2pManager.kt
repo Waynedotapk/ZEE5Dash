@@ -104,6 +104,7 @@ class NinebotP2pManager(private val appContext: Context) {
         private const val AUTO_CONNECT_DISCOVER_BUSY_RETRY_MS = 400L
         private const val PEER_POLL_INTERVAL_MS = 200L
         private const val AUTO_CONNECT_DISCOVER_REFRESH_MS = 4_500L
+        internal val EARLY_DISCOVER_BURST_DELAYS_MS = longArrayOf(800L, 1_800L, 3_200L)
         private const val MANUAL_DISCOVER_REFRESH_MS = 12_000L
         private const val CHANNEL_REINIT_DELAY_MS = 1_500L
         private const val CHANNEL_REINIT_MAX_ATTEMPTS = 3
@@ -792,9 +793,10 @@ class NinebotP2pManager(private val appContext: Context) {
 
         mgr.discoverPeers(ch, object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
-                onLog?.invoke("一键重连扫描已启动（最长等待 ${AUTO_CONNECT_SCAN_TIMEOUT_MS / 1000} 秒，高速轮询设备列表）…")
+                onLog?.invoke("一键重连扫描已启动（阶梯快探 0.8s/1.8s/3.2s，最长等待 ${AUTO_CONNECT_SCAN_TIMEOUT_MS / 1000} 秒）…")
                 requestPeers()
                 startPeerPolling()
+                scheduleEarlyDiscoverBursts()
                 scheduleDiscoverRefresh(AUTO_CONNECT_DISCOVER_REFRESH_MS, isAutoConnect = true)
             }
 
@@ -884,7 +886,39 @@ class NinebotP2pManager(private val appContext: Context) {
         mainHandler.postDelayed(task, intervalMs)
     }
 
+    @SuppressLint("MissingPermission")
+    private fun scheduleEarlyDiscoverBursts() {
+        clearEarlyDiscoverBursts()
+        for (delayMs in EARLY_DISCOVER_BURST_DELAYS_MS) {
+            val burst = Runnable {
+                if (pendingAutoConnectSaved == null || _state.value.isGroupFormed) return@Runnable
+                val mgr = manager ?: return@Runnable
+                val ch = channel ?: return@Runnable
+                if (!hasPermissions(appContext)) return@Runnable
+                mgr.discoverPeers(ch, object : WifiP2pManager.ActionListener {
+                    override fun onSuccess() {
+                        requestPeers()
+                    }
+
+                    override fun onFailure(reason: Int) {
+                        requestPeers()
+                    }
+                })
+            }
+            earlyDiscoverBurstRunnables.add(burst)
+            mainHandler.postDelayed(burst, delayMs)
+        }
+    }
+
+    private fun clearEarlyDiscoverBursts() {
+        for (r in earlyDiscoverBurstRunnables) {
+            mainHandler.removeCallbacks(r)
+        }
+        earlyDiscoverBurstRunnables.clear()
+    }
+
     private fun stopPeerPolling() {
+        clearEarlyDiscoverBursts()
         peerPollRunnable?.let { mainHandler.removeCallbacks(it) }
         peerPollRunnable = null
         discoverRefreshRunnable?.let { mainHandler.removeCallbacks(it) }

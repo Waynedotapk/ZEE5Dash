@@ -867,6 +867,20 @@ class AndroidZeehoStreamer(private val appContext: Context) {
     private val wakeLock = Object()
     private val generationCounter = AtomicLong(0L)
 
+    private data class PreWarmedEncoderEntry(
+        val width: Int,
+        val height: Int,
+        val fps: Int,
+        val bitrate: Int,
+        val encoder: AndroidH264Encoder,
+        val createdAtMs: Long
+    )
+
+    private val preWarmLock = Any()
+    @Volatile private var preWarmedEncoder: PreWarmedEncoderEntry? = null
+    @Volatile private var preWarmInFlight: Boolean = false
+    private val preWarmExpiryRunnable = Runnable { releasePreWarmedEncoder() }
+
     @Volatile private var active = false
     private var activeModel: NinebotDashboardModel = NinebotDashboardModel.ZEEHO_SIX_TWO_INCH
     private var targetFps: Int = 30
@@ -1039,7 +1053,124 @@ class AndroidZeehoStreamer(private val appContext: Context) {
         wakeAll()
     }
 
+    fun preWarmEncoder(
+        model: NinebotDashboardModel,
+        fps: Int,
+        bitrate: Int? = null
+    ) {
+        if (active) return
+        val clampedFps = fps.coerceIn(8, model.maxFps)
+        val w = model.width
+        val h = model.height
+        val pixelScale = max(
+            1.0,
+            (w.toDouble() * h.toDouble()) /
+                (ZeehoFrameSize.STANDARD_62.width.toDouble() * ZeehoFrameSize.STANDARD_62.height.toDouble())
+        )
+        val baseBps = bitrate ?: model.recommendedBitrate(clampedFps)
+        val scaledBps = (baseBps * pixelScale).roundToInt().coerceIn(600_000, 24_000_000)
+
+        synchronized(preWarmLock) {
+            val cur = preWarmedEncoder
+            if (cur != null && cur.width == w && cur.height == h && cur.fps == clampedFps && cur.bitrate == scaledBps) {
+                mainHandler.removeCallbacks(preWarmExpiryRunnable)
+                mainHandler.postDelayed(preWarmExpiryRunnable, 45_000L)
+                return
+            }
+            if (preWarmInFlight) return
+            preWarmInFlight = true
+            preWarmedEncoder = null
+            cur?.let { runCatching { it.encoder.release() } }
+        }
+
+        Thread({
+            var built: AndroidH264Encoder? = null
+            try {
+                if (active) return@Thread
+                built = AndroidH264Encoder(
+                    width = w,
+                    height = h,
+                    fps = clampedFps,
+                    bitrate = scaledBps,
+                    fullRangeColor = true,
+                    iFrameIntervalSec = 1,
+                    onDiagnostic = { emitLog("ZEEHO预热编码器：$it") }
+                )
+                val installed = synchronized(preWarmLock) {
+                    preWarmInFlight = false
+                    if (active) {
+                        false
+                    } else {
+                        preWarmedEncoder?.let { runCatching { it.encoder.release() } }
+                        preWarmedEncoder = PreWarmedEncoderEntry(
+                            width = w,
+                            height = h,
+                            fps = clampedFps,
+                            bitrate = scaledBps,
+                            encoder = built!!,
+                            createdAtMs = SystemClock.elapsedRealtime()
+                        )
+                        true
+                    }
+                }
+                if (installed) {
+                    mainHandler.removeCallbacks(preWarmExpiryRunnable)
+                    mainHandler.postDelayed(preWarmExpiryRunnable, 45_000L)
+                    emitLog("⚡ 已并行预热 ZEEHO H.264 编码器 (${w}×${h} @ ${clampedFps} FPS / ${scaledBps / 1000} kbps)")
+                } else {
+                    runCatching { built?.release() }
+                }
+            } catch (_: Throwable) {
+                synchronized(preWarmLock) { preWarmInFlight = false }
+                runCatching { built?.release() }
+            }
+        }, "NinebotDash-ZeehoPreWarm").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun takeMatchingPreWarmedEncoder(
+        width: Int,
+        height: Int,
+        fps: Int,
+        bitrate: Int,
+        failedCandidates: Set<String>
+    ): AndroidH264Encoder? {
+        val entry = synchronized(preWarmLock) {
+            val cur = preWarmedEncoder
+            preWarmedEncoder = null
+            cur
+        } ?: return null
+        mainHandler.removeCallbacks(preWarmExpiryRunnable)
+        val ageMs = SystemClock.elapsedRealtime() - entry.createdAtMs
+        val candidateKey = entry.encoder.activeCandidateKey
+        val matches = ageMs in 0L..50_000L &&
+            entry.width == width &&
+            entry.height == height &&
+            entry.fps == fps &&
+            entry.bitrate == bitrate &&
+            candidateKey !in failedCandidates
+        return if (matches) {
+            entry.encoder
+        } else {
+            runCatching { entry.encoder.release() }
+            null
+        }
+    }
+
+    fun releasePreWarmedEncoder() {
+        mainHandler.removeCallbacks(preWarmExpiryRunnable)
+        val entry = synchronized(preWarmLock) {
+            val cur = preWarmedEncoder
+            preWarmedEncoder = null
+            cur
+        }
+        entry?.let { runCatching { it.encoder.release() } }
+    }
+
     fun stop() {
+        releasePreWarmedEncoder()
         val stopGen: Long
         val conn: AndroidZeehoPxcConnection?
         val wasActive: Boolean
@@ -1390,18 +1521,25 @@ class AndroidZeehoStreamer(private val appContext: Context) {
                     if (!isCurrent(gen)) break
                     try {
                         if (encoder == null) {
-                            encoder = AndroidH264Encoder(
-                                width = size.width,
-                                height = size.height,
-                                fps = curFps,
-                                bitrate = scaledBps,
-                                fullRangeColor = true,
-                                iFrameIntervalSec = 1,
-                                excludedCandidateKeys = failedCandidates,
-                                onDiagnostic = { emitLog("ZEEHO编码器：$it") }
-                            )
-                            emptyAttemptsOnCurrentCodec = 0
-                            emitLog("ZEEHO H.264 编码器已就绪：${encoder!!.activeCodecDescription} @ $curFps FPS / ${scaledBps / 1000} kbps")
+                            val warmed = takeMatchingPreWarmedEncoder(size.width, size.height, curFps, scaledBps, failedCandidates)
+                            if (warmed != null) {
+                                encoder = warmed
+                                emptyAttemptsOnCurrentCodec = 0
+                                emitLog("⚡ 命中预热 H.264 编码器：${encoder!!.activeCodecDescription} @ $curFps FPS / ${scaledBps / 1000} kbps（首帧 0ms 推流）")
+                            } else {
+                                encoder = AndroidH264Encoder(
+                                    width = size.width,
+                                    height = size.height,
+                                    fps = curFps,
+                                    bitrate = scaledBps,
+                                    fullRangeColor = true,
+                                    iFrameIntervalSec = 1,
+                                    excludedCandidateKeys = failedCandidates,
+                                    onDiagnostic = { emitLog("ZEEHO编码器：$it") }
+                                )
+                                emptyAttemptsOnCurrentCodec = 0
+                                emitLog("ZEEHO H.264 编码器已就绪：${encoder!!.activeCodecDescription} @ $curFps FPS / ${scaledBps / 1000} kbps")
+                            }
                             lastKeyframeSec = Double.NEGATIVE_INFINITY
                             synchronized(stateLock) {
                                 currentStats = currentStats.copy(activeBitrateKbps = scaledBps / 1000)

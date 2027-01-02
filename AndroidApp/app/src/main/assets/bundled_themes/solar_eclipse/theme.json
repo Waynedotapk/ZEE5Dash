@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "solar_eclipse",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "minAppVersion": "1.8.17",
   "name": "Solar Eclipse",
   "shortTag": "ECLIPSE",

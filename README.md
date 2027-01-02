@@ -6,7 +6,7 @@
 
   <p>
     <a href="https://github.com/Waynedotapk/ZEE5Dash/releases/latest">
-      <img src="https://img.shields.io/badge/Download-APK%20v1.8.17--zee5-2563eb?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" />
+      <img src="https://img.shields.io/badge/Download-APK%20v1.8.18--zee5-2563eb?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" />
     </a>
   </p>
 
@@ -64,7 +64,8 @@
 - 取消上游比例黑边与高德导航模块，在「设置」中并行提供 **`1024×480`（原厂导航窗）** 与 **`1024×600`（全屏满幅）** 两种分辨率选项，投屏握手严格按 App 所选分辨率上报，通过 PXC/TCP `10930` 硬件 H.264 编码直投 AE5i 6.2 寸 TFT 屏幕（日常推荐 `30 FPS`，支持 `60 FPS`）。
 - 液态玻璃极简双主入口：**「座舱」** + **「主题」**，并打通 **App & 主题双闭环应用内优雅更新**：严格锁定专属源 `Waynedotapk/ZEE5Dash`（App APK，含包名校验与多镜像加速自动回退）与 `Waynedotapk/ZEE5Dash-Themes`（40 套双分辨率 `.nd` 主题，一键批量热更新），绝不串线到上游仓库。
 
-### 2. 车机优先无感上电唤醒 · 连上即投 · 断开即停并结算
+### 2. 车机优先无感上电唤醒 · 系统级特权保活 · 编码器并行预热 · 断开即停结算
+- **套餐 B 完全体系统级自动连接**：支持 Android **Companion Device（伴随设备特权绑定）**、**蓝牙芯片卸载硬件过滤扫描（`PendingIntent` 唤醒，划掉 App 后台仍待命）**、**经典蓝牙 ACL 车机直连唤醒**、开机/升级后自动恢复待命、**阶梯式冷启动 P2P 发现突发（`800ms / 1.8s / 3.2s`）**、**P2P + 热点双通路热切兜底**，以及发现车机瞬间提前 **并行预热 H.264 硬件编码器**，显著压低冷启动首帧出画时间。
 - **车机信号为主，控制器信号解耦**：后台零功耗 BLE 硬件过滤扫描默认**仅监听 AE5i 车机亮屏广播**（`ZEEHO-XXXXXX` / EasyConn `9F03B326`，严格排除 24 小时常电感应解锁 T-Box `0000B354`），避免速牛等常电控制器导致停车误唤醒；在「设置 → 上电自动唤醒投屏」下保留**「控制器辅助唤醒（补充信号）」**折叠开关（默认关闭），供控制器随电门通断的车型按需开启。
 - **连上车机即自动投屏**：无论 App 在前台还是手机锁屏揣兜在后台，只要 Wi-Fi Direct（`onGoReady`）或 AE5i 车机热点连上，立即自动拉起推流并联动回连控制器与 BMS。
 - **断开车机即自动停投并结算行程**：Wi-Fi Direct 断开、车机热点断开或硬断电心跳丢失满 6 秒时，立即停止编码推流、将本次里程/时长/极速/均速/峰值功率/电耗以及**结束剩余电量 `%` 与自学习预估剩余续航 `km`** 写入本地 `ride_history.jsonl` 并置顶展示在「座舱」首页卡片，同步清零本次单程计数（防止常电控制器把上次里程带入下次骑行），经 5 秒断电防抖后自动回归零功耗待机。

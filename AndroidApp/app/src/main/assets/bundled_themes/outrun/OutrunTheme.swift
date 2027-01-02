@@ -211,13 +211,6 @@ private func gnSkyMode(_ hr: Double, _ shift: Double) -> Int {
     return 3
 }
 
-private func gnSkyLabel(_ skyMode: Int) -> String {
-    if skyMode == 0 { return "清晨朝阳" }
-    if skyMode == 1 { return "午后晴空" }
-    if skyMode == 2 { return "经典落日" }
-    return "深夜霓虹月"
-}
-
 // MARK: - Translucent Glass Card & Crisp Shadowed Text Helpers
 
 private func gnGlassCard(canvas: DashCanvas, _ x: Double, _ y: Double, _ w: Double, _ h: Double, _ r: Double, _ borderCol: DashColor, _ accentCol: DashColor, _ alpha: Double) {
@@ -682,7 +675,7 @@ private func gnDrawMusicStage(canvas: DashCanvas, _ ctx: DashThemeContext, _ s: 
 
 // MARK: - Bottom Full-Width Translucent Telemetry Dock (Always Large & Spacious!)
 
-private func gnDrawBottomDock(canvas: DashCanvas, _ ctx: DashThemeContext, _ s: TelemetrySnapshot, _ mode: Int, _ accent: DashColor, _ kw: Double, _ isRegen: Bool, _ skyLabel: String) {
+private func gnDrawBottomDock(canvas: DashCanvas, _ ctx: DashThemeContext, _ s: TelemetrySnapshot, _ mode: Int, _ accent: DashColor, _ kw: Double, _ isRegen: Bool) {
     let x = 28.0
     let y = 358.0
     let w = 968.0
@@ -863,7 +856,6 @@ public func drawOutrunTheme(
     let hr = gnClockHours(snapshotClockText(s))
     let seasonShift = ctx.fx.seasonSunShiftHours
     let skyMode = gnSkyMode(hr, seasonShift)
-    let skyLabel = gnSkyLabel(skyMode)
 
     canvas.fillRect(rect: DashRect(x: work.minX, y: work.minY, width: work.width, height: work.height), color: rgba(4.0, 2.0, 14.0))
     canvas.save()
@@ -900,7 +892,7 @@ public func drawOutrunTheme(
     // 5. Bottom Full-Width Translucent Telemetry Dock (flush to bottom on both 480 & 600!)
     canvas.save()
     canvas.translate(dx: 0.0, dy: extraY)
-    gnDrawBottomDock(canvas, ctx, s, mode, accent, kw, isRegen, skyLabel)
+    gnDrawBottomDock(canvas, ctx, s, mode, accent, kw, isRegen)
     canvas.restore()
 
     // 6. Preserved 1.20s SPORT Neon-Blinds Entry Cinema (native full-height on both 480 & 600!)

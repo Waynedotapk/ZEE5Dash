@@ -37,10 +37,27 @@ class BundledWayneThemesTest {
         val texts = ArrayList<String>()
         val textPositions = ArrayList<Pair<String, Double>>()
         val images = ArrayList<String>()
-        override fun save() {}
-        override fun restore() {}
-        override fun translate(dx: Double, dy: Double) {}
-        override fun scale(sx: Double, sy: Double) {}
+        private data class Transform(val tx: Double, val ty: Double, val sx: Double, val sy: Double)
+        private val stack = ArrayDeque<Transform>()
+        private var tx = 0.0
+        private var ty = 0.0
+        private var sx = 1.0
+        private var sy = 1.0
+        override fun save() { stack.addLast(Transform(tx, ty, sx, sy)) }
+        override fun restore() {
+            if (stack.isNotEmpty()) {
+                val t = stack.removeLast()
+                tx = t.tx; ty = t.ty; sx = t.sx; sy = t.sy
+            }
+        }
+        override fun translate(dx: Double, dy: Double) {
+            tx += dx * sx
+            ty += dy * sy
+        }
+        override fun scale(sx: Double, sy: Double) {
+            this.sx *= sx
+            this.sy *= sy
+        }
         override fun clipRect(rect: DashRect) {}
         override fun clipPath(path: DashPath, evenOdd: Boolean) {}
         override fun clipStrokedPath(path: DashPath, lineWidth: Double, cap: DashLineCap, join: DashLineJoin) {}
@@ -65,15 +82,17 @@ class BundledWayneThemesTest {
             align: DashTextAlign, monoDigits: Boolean, glowColor: DashColor?, skew: Double, kern: Double,
             strokeColor: DashColor?, strokeWidthPercent: Double
         ) {
+            val screenX = tx + x * sx
             texts.add(text)
-            textPositions.add(text to x)
+            textPositions.add(text to screenX)
         }
         override fun drawGradientText(
             text: String, x: Double, y: Double, size: Double, colors: List<DashColor>, glowColor: DashColor,
             skew: Double, align: DashTextAlign, kern: Double, horizontal: Boolean
         ) {
+            val screenX = tx + x * sx
             texts.add(text)
-            textPositions.add(text to x)
+            textPositions.add(text to screenX)
         }
         override fun drawImage(
             name: String, cx: Double, cy: Double, width: Double, height: Double,
@@ -204,6 +223,13 @@ class BundledWayneThemesTest {
                     val extStore = AndroidHotThemeStore(extDir)
                     val dirs = externalRoot.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name }.orEmpty()
                     assertEquals("Expected all 40 themes in ZEE5Dash-Themes", 40, dirs.size)
+                    val rightSpeedFailures = ArrayList<String>()
+                    val rightSpeedRequired = setOf(
+                        "bayside_r34", "alitalia_stratos", "martini_917", "rally_555",
+                        "veilside_rx7", "marlboro_mp4", "zeeho_lyric",
+                        "outrun", "solar_eclipse", "ae5i_chroma_shift", "aero_weather", "material_weather",
+                        "lfa_zeeho_sport", "lfa_cluster", "gulf_gt40", "jps_lotus72", "topo"
+                    )
                     for (tDir in dirs) {
                         val slug = tDir.name
                         val fMap = LinkedHashMap<String, ByteArray>()
@@ -229,7 +255,7 @@ class BundledWayneThemesTest {
                                     vehicleRangeKm = 118.0,
                                     vehicleGear = VehicleGearReading.fromExternalControllerRaw(rawG),
                                     weather = WeatherReading(conditionText = "阵雨", temperatureC = 20.0, weatherKind = WeatherReading.KIND_RAIN),
-                                    media = MediaReading(isPlaying = rawG == 3 || rawG == 4, title = "风吹过空旷的高架尽头", artist = "M83", album = "Midnight City", progress = 0.5, durationSec = 220.0, hasAlbumArt = false),
+                                    media = MediaReading(isPlaying = rawG == 3 || rawG == 4, title = "风吹过空旷的高架公路尽头今晚的霓虹与月色正盛", artist = "M83", album = "Midnight City", progress = 0.5, durationSec = 220.0, hasAlbumArt = false),
                                     nitro = NitroReading(isEnabled = true, isActive = rawG == 4, intensity = 1.0),
                                     dashboardConnected = true
                                 )
@@ -241,6 +267,12 @@ class BundledWayneThemesTest {
                                 val pfx = PowerFXState()
                                 val err = FluxRuntime.renderTheme(exec!!, inst.installId, c, pfx, rx, snap)
                                 assertNull("External $slug [${prof.id}] gear=$rawG fault: ${err?.message}", err)
+                                if (rawG == 3 && slug in rightSpeedRequired) {
+                                    val speedXs = c.textPositions.filter { it.first == "48" }.map { it.second }
+                                    if (speedXs.isEmpty() || speedXs.any { it <= 560.0 }) {
+                                        rightSpeedFailures.add("$slug[${prof.id}]=$speedXs")
+                                    }
+                                }
                                 if (slug == "ae5i_chroma_shift" && rawG == 4) {
                                     val expBg = if (prof.height >= 540.0) "/mt_s_600" else "/mt_s"
                                     assertTrue("ae5i_chroma_shift [${prof.id}] must render $expBg, got ${c.images}", c.images.any { it.endsWith(expBg) })
@@ -249,6 +281,20 @@ class BundledWayneThemesTest {
                                 assertNull("External $slug [${prof.id}] nitro fault: ${nErr?.message}", nErr)
                             }
                         }
+                        val hasPreview = File(tDir, "preview.jpg").isFile || File(tDir, "preview.webp").isFile || File(tDir, "preview.png").isFile
+                        assertTrue("Expected preview image in external theme $slug", hasPreview)
+                        if (slug == "outrun") {
+                            val src = File(tDir, "OutrunTheme.swift").readText(Charsets.UTF_8)
+                            assertTrue("OutrunTheme must not contain literal phase text '清晨朝阳'", !src.contains("清晨朝阳"))
+                            assertTrue("OutrunTheme must not contain literal phase text '经典落日'", !src.contains("经典落日"))
+                        }
+                    }
+                    assertTrue("Right-side speed violations in Music Mode: $rightSpeedFailures", rightSpeedFailures.isEmpty())
+                    val idxFile = File(externalRoot.parentFile, "dist/index.v1.json")
+                    if (idxFile.isFile) {
+                        val idxText = idxFile.readText(Charsets.UTF_8)
+                        val prevCount = Regex("\"previewPath\"\\s*:\\s*\"[^\"]+\"").findAll(idxText).count()
+                        assertEquals("Expected all 40 themes in index.v1.json to have non-empty preview", 40, prevCount)
                     }
                 } finally {
                     extDir.deleteRecursively()
@@ -369,7 +415,7 @@ class BundledWayneThemesTest {
         }
         val upgradedFiles = LinkedHashMap(baseFiles)
         val origManifest = String(baseFiles["theme.json"]!!, Charsets.UTF_8)
-        upgradedFiles["theme.json"] = origManifest.replace("\"version\": \"1.1.0\"", "\"version\": \"1.1.1\"").toByteArray(Charsets.UTF_8)
+        upgradedFiles["theme.json"] = origManifest.replace("\"version\": \"1.1.1\"", "\"version\": \"1.1.2\"").toByteArray(Charsets.UTF_8)
 
         val tempDir = Files.createTempDirectory("ae5i-decouple-test").toFile()
         try {
@@ -382,22 +428,80 @@ class BundledWayneThemesTest {
                 overrideInstallId = "hot.waynedotapk.solar_eclipse"
             )
             assertEquals("hot.waynedotapk.solar_eclipse", initial.installId)
-            assertEquals("1.1.0", initial.manifest.version)
+            assertEquals("1.1.1", initial.manifest.version)
 
             // Importing a local .nd with ownerSlug="local" MUST upgrade hot.waynedotapk.solar_eclipse in-place (no duplicate!)
             val hotUpgraded = store.installFromFileMap(
                 files = upgradedFiles,
                 sourceKind = HotThemeSourceKind.ZIP,
-                sourceUrl = "solar_eclipse-v1.1.1.nd",
+                sourceUrl = "solar_eclipse-v1.1.2.nd",
                 ownerSlug = "local"
             )
             assertEquals("hot.waynedotapk.solar_eclipse", hotUpgraded.installId)
-            assertEquals("1.1.1", hotUpgraded.manifest.version)
+            assertEquals("1.1.2", hotUpgraded.manifest.version)
             assertEquals(1, store.installedThemes().size)
             assertNotNull(store.resolveAssetFile("__hot__/hot.waynedotapk.solar_eclipse/bg"))
             assertNotNull(store.resolveAssetFile("__hot__/hot.waynedotapk.solar_eclipse/bg_600"))
         } finally {
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun autoConnectPackageBPoliciesAndSteppedBurstVerifyCleanly() {
+        // 1. Stepped cold-boot P2P burst delays
+        assertEquals(
+            listOf(800L, 1_800L, 3_200L),
+            com.zyfzsi.ninebotdash.stream.NinebotP2pManager.EARLY_DISCOVER_BURST_DELAYS_MS.toList()
+        )
+
+        // 2. Classic BT ACL head-unit matcher accepts AE5i / companion / combo-chip MAC and rejects unrelated audio
+        assertTrue(
+            com.zyfzsi.ninebotdash.service.ZeehoIgnitionWakePolicy.matchesClassicBtHeadUnit(
+                savedP2pName = "ZEEHO-AE5i-9988",
+                savedHotspotSsid = null,
+                savedP2pMac = "AA:BB:11:22:33:44",
+                companionMacs = listOf("CC:DD:EE:FF:00:11"),
+                deviceName = "ZEEHO-AE5i-9988",
+                deviceMac = "00:11:22:33:44:55",
+                macMatcher = com.zyfzsi.ninebotdash.stream.NinebotP2pManager::macMatchesVehicleBle
+            )
+        )
+        assertTrue(
+            com.zyfzsi.ninebotdash.service.ZeehoIgnitionWakePolicy.matchesClassicBtHeadUnit(
+                savedP2pName = null,
+                savedHotspotSsid = "ZEEHO-HOTSPOT",
+                savedP2pMac = null,
+                companionMacs = listOf("CC:DD:EE:FF:00:11"),
+                deviceName = "Unknown",
+                deviceMac = "cc:dd:ee:ff:00:11",
+                macMatcher = com.zyfzsi.ninebotdash.stream.NinebotP2pManager::macMatchesVehicleBle
+            )
+        )
+        assertTrue(
+            !com.zyfzsi.ninebotdash.service.ZeehoIgnitionWakePolicy.matchesClassicBtHeadUnit(
+                savedP2pName = "ZEEHO-AE5i-9988",
+                savedHotspotSsid = "ZEEHO-HOTSPOT",
+                savedP2pMac = "AA:BB:11:22:33:44",
+                companionMacs = listOf("CC:DD:EE:FF:00:11"),
+                deviceName = "AirPods Pro",
+                deviceMac = "12:34:56:78:9A:BC",
+                macMatcher = com.zyfzsi.ninebotdash.stream.NinebotP2pManager::macMatchesVehicleBle
+            )
+        )
+
+        // 3. Full-mode WakeConfig supports hotspot-only and companion-only wake targets
+        val hsCfg = com.zyfzsi.ninebotdash.service.ZeehoIgnitionWakeMonitor.WakeConfig(
+            enabled = true,
+            isZeehoP2pMode = true,
+            savedHotspotSsid = "ZEEHO-AE5I"
+        )
+        assertTrue(hsCfg.shouldKeepStandbyService)
+        val compCfg = com.zyfzsi.ninebotdash.service.ZeehoIgnitionWakeMonitor.WakeConfig(
+            enabled = true,
+            isZeehoP2pMode = true,
+            companionAssociated = true
+        )
+        assertTrue(compCfg.shouldKeepStandbyService)
     }
 }

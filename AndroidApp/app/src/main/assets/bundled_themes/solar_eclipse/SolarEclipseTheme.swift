@@ -332,9 +332,22 @@ public func drawSolarEclipseTheme(canvas: DashCanvas, powerFX: PowerFXState, rea
             bi = bi + 1
         }
 
-        let lyricLine = s.media.title
-        let lyricSize = strLen(lyricLine) > 13 ? (is600 ? 22.5 : 21.0) : (is600 ? 27.0 : 25.0)
-        canvas.drawText(text: lyricLine, x: 48.0, y: cardY + (is600 ? 146.0 : 124.0), size: lyricSize, weight: DashFontWeight.bold, color: rgba(255.0, 255.0, 255.0, 0.98), align: DashTextAlign.left, glowColor: rgba(0.0, 0.0, 0.0, 0.78))
+        let lyricLine = strLen(ctx.fx.currentMediaTitle) > 0 ? ctx.fx.currentMediaTitle : s.media.title
+        let lFade = 0.32 + 0.68 * smoothstep(dClamp(ctx.fx.mediaLyricElapsedSec / 0.35, 0.0, 1.0))
+        let l0 = strWrapLine(lyricLine, 26, 0)
+        let l1 = strWrapLine(lyricLine, 26, 1)
+        canvas.save()
+        canvas.clipRect(rect: DashRect(x: 42.0, y: cardY + 92.0, width: 360.0, height: cardH - 144.0))
+        if strLen(l1) > 0 {
+            let lSz = is600 ? 22.5 : 21.0
+            let yBase = cardY + (is600 ? 128.0 : 112.0)
+            canvas.drawText(text: l0, x: 48.0, y: yBase, size: lSz, weight: DashFontWeight.bold, color: rgba(255.0, 255.0, 255.0, 0.98 * lFade), align: DashTextAlign.left, glowColor: rgba(0.0, 0.0, 0.0, 0.78))
+            canvas.drawText(text: l1, x: 48.0, y: yBase + (is600 ? 34.0 : 30.0), size: lSz, weight: DashFontWeight.bold, color: rgba(235.0, 244.0, 255.0, 0.92 * lFade), align: DashTextAlign.left, glowColor: rgba(0.0, 0.0, 0.0, 0.72))
+        } else {
+            let lyricSize = strLen(l0) > 13 ? (is600 ? 23.0 : 21.5) : (is600 ? 27.0 : 25.0)
+            canvas.drawText(text: l0, x: 48.0, y: cardY + (is600 ? 146.0 : 124.0), size: lyricSize, weight: DashFontWeight.bold, color: rgba(255.0, 255.0, 255.0, 0.98 * lFade), align: DashTextAlign.left, glowColor: rgba(0.0, 0.0, 0.0, 0.78))
+        }
+        canvas.restore()
 
         let barY = cardY + cardH - 48.0
         let barBg = DashPath()

@@ -55,6 +55,8 @@ class ZeehoIgnitionWakeMonitor(
         val isDemoMode: Boolean = false,
         val savedP2pName: String? = null,
         val savedP2pMac: String? = null,
+        val savedHotspotSsid: String? = null,
+        val companionAssociated: Boolean = false,
         val controllerAssistEnabled: Boolean = false,
         val controllerEnabled: Boolean = false,
         val controllerKindName: String = "外接控制器",
@@ -77,6 +79,8 @@ class ZeehoIgnitionWakeMonitor(
         val hasAnyWakeTarget: Boolean
             get() = !savedP2pName.isNullOrBlank() ||
                 !savedP2pMac.isNullOrBlank() ||
+                !savedHotspotSsid.isNullOrBlank() ||
+                companionAssociated ||
                 (effectiveControllerWakeEnabled && !controllerMac.isNullOrBlank())
 
         val shouldKeepStandbyService: Boolean
@@ -166,6 +170,13 @@ class ZeehoIgnitionWakeMonitor(
             }
             syncScannerOnMain(forceRestart = false)
             syncPeriodicTickOnMain()
+        }
+    }
+
+    fun onExternalWakeSignal(sourceLabel: String) {
+        mainHandler.post {
+            lastHeadUnitBleSeenMs = SystemClock.elapsedRealtime()
+            handleIgnitionSignal(sourceLabel)
         }
     }
 
@@ -320,6 +331,8 @@ class ZeehoIgnitionWakeMonitor(
             append(scanMode).append('|')
             append(cfg.savedP2pName.orEmpty()).append('|')
             append(cfg.savedP2pMac.orEmpty()).append('|')
+            append(cfg.savedHotspotSsid.orEmpty()).append('|')
+            append(cfg.companionAssociated).append('|')
             append(cfg.effectiveControllerWakeEnabled).append('|')
             append(cfg.controllerMac.orEmpty())
         }
@@ -374,12 +387,16 @@ class ZeehoIgnitionWakeMonitor(
     }
 
     private fun buildScanFilters(cfg: WakeConfig): List<ScanFilter> {
-        val out = ArrayList<ScanFilter>(3)
+        val out = ArrayList<ScanFilter>(4)
         val p2pName = cfg.savedP2pName?.trim().orEmpty()
         if (p2pName.length >= 4) {
             out.add(ScanFilter.Builder().setDeviceName(p2pName).build())
         }
-        if (p2pName.isNotEmpty() || !cfg.savedP2pMac.isNullOrBlank()) {
+        val hsSsid = cfg.savedHotspotSsid?.trim().orEmpty()
+        if (hsSsid.length >= 4 && !hsSsid.equals(p2pName, ignoreCase = true)) {
+            out.add(ScanFilter.Builder().setDeviceName(hsSsid).build())
+        }
+        if (p2pName.isNotEmpty() || !cfg.savedP2pMac.isNullOrBlank() || hsSsid.isNotEmpty() || cfg.companionAssociated) {
             out.add(ScanFilter.Builder().setServiceUuid(EASYCONN_PARCEL_UUID).build())
         }
         val ctrlMac = cfg.controllerMac?.trim()?.uppercase(Locale.US).orEmpty()

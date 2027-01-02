@@ -132,6 +132,8 @@ fun SettingsSheet(
     onAutoCastOnP2pChange: (Boolean) -> Unit,
     onAutoWakeOnPowerChange: (Boolean) -> Unit,
     onControllerWakeAssistChange: (Boolean) -> Unit = {},
+    onBindCompanionDevice: () -> Unit = {},
+    onUnbindCompanionDevice: () -> Unit = {},
     onUpdatePowertrainAlertConfig: (ZeehoPowertrainAlertConfig) -> Unit,
     onResetLearnedConsumption: () -> Unit,
     onImuFusionChange: (Boolean) -> Unit,
@@ -389,8 +391,8 @@ fun SettingsSheet(
                     if (isZeeho) {
                         RowDivider()
                         SwitchRow(
-                            title = "上电自动唤醒投屏（后台待机）",
-                            subtitle = "优先监听 AE5i 车机亮屏广播自动直连并投屏，断开车机即停投结算并退回零功耗待机（建议开启下方电池无限制）",
+                            title = "上电自动唤醒投屏（完全体无感待机）",
+                            subtitle = "芯片托管蓝牙扫描 + 车机经典蓝牙秒连 + 编码器并行预热 + P2P/热点双路兜底，断开即停投结算",
                             icon = Icons.Default.PhonelinkLock,
                             iconTint = DashColors.Cyan,
                             checked = state.autoWakeOnPowerEnabled,
@@ -402,6 +404,58 @@ fun SettingsSheet(
                             exit = shrinkVertically() + fadeOut()
                         ) {
                             Column {
+                                if (state.isCompanionSupported) {
+                                    RowDivider(startInset = 16.dp)
+                                    val bound = !state.companionBoundSummary.isNullOrBlank()
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                if (bound) onUnbindCompanionDevice() else onBindCompanionDevice()
+                                            }
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (bound) Icons.Default.Shield else Icons.Default.Bluetooth,
+                                            contentDescription = null,
+                                            tint = if (bound) DashColors.Green else DashColors.Cyan,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = if (bound) "车机伴侣设备特权（已激活）" else "绑定车机伴侣特权（免开 App 自启）",
+                                                color = DashColors.TextPrimary,
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                text = if (bound) {
+                                                    "${state.companionBoundSummary} · 清后台/重启无需常驻通知也能自启（点此解绑）"
+                                                } else {
+                                                    "向系统登记 AE5i 伴侣设备，获 ColorOS/Android 后台直启豁免权（清后台/重启照样上车秒投）"
+                                                },
+                                                color = DashColors.TextSecondary,
+                                                fontSize = 11.5.sp,
+                                                lineHeight = 16.sp
+                                            )
+                                        }
+                                        val pillColor = if (bound) DashColors.Green else DashColors.Cyan
+                                        Surface(
+                                            color = pillColor.copy(alpha = 0.16f),
+                                            shape = RoundedCornerShape(999.dp)
+                                        ) {
+                                            Text(
+                                                text = if (bound) "已激活" else "去绑定",
+                                                color = pillColor,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
                                 RowDivider(startInset = 16.dp)
                                 SwitchRow(
                                     title = "控制器辅助唤醒（补充信号）",

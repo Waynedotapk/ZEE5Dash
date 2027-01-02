@@ -257,6 +257,8 @@ data class DashboardUiState(
     val autoWakeOnPowerEnabled: Boolean = true,
     val controllerWakeAssistEnabled: Boolean = false,
     val isAutoWakeStandbyActive: Boolean = false,
+    val isCompanionSupported: Boolean = false,
+    val companionBoundSummary: String? = null,
     val powertrainAlertConfig: ZeehoPowertrainAlertConfig = ZeehoPowertrainAlertConfig(),
     val activePowertrainAlert: ZeehoPowertrainAlert? = null,
     val learnedWhPerKm: Double = ZeehoEnergyAndRideTracker.DEFAULT_WH_PER_KM,
@@ -1088,6 +1090,8 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             autoConnectAndCastOnP2p = autoCastOnP2p,
             autoWakeOnPowerEnabled = autoWakeOnPower,
             controllerWakeAssistEnabled = controllerWakeAssist,
+            isCompanionSupported = ZeehoCompanionHelper.isSupported(appContext),
+            companionBoundSummary = ZeehoCompanionHelper.boundSummary(appContext),
             powertrainAlertConfig = ptAlertCfg,
             learnedWhPerKm = energyTracker.learnedWhPerKm,
             rangeModelSnapshot = energyTracker.snapshotModel(),
@@ -2771,7 +2775,55 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         if (_uiState.value.isAutoWakeStandbyActive) {
             _uiState.update { it.copy(isAutoWakeStandbyActive = false) }
         }
-        appendLog("App 已从后台关闭，已彻底停止蓝牙待机与 P2P 扫描", "SYS")
+        if (_uiState.value.autoWakeOnPowerEnabled) {
+            ZeehoCompanionHelper.ensurePresenceObservation(appContext)
+            ZeehoSystemBleScanRegistrar.syncSystemPendingIntentScan(appContext)
+            appendLog("App 已退至无常驻通知休眠态（已保留系统芯片托管蓝牙 / 伴侣设备无感唤醒）", "SYS")
+        } else {
+            ZeehoSystemBleScanRegistrar.stopSystemPendingIntentScan(appContext)
+            appendLog("App 已从后台关闭，已彻底停止蓝牙待机与 P2P 扫描", "SYS")
+        }
+    }
+
+    fun refreshCompanionDeviceStatus() {
+        val supported = ZeehoCompanionHelper.isSupported(appContext)
+        val summary = ZeehoCompanionHelper.boundSummary(appContext)
+        _uiState.update {
+            it.copy(
+                isCompanionSupported = supported,
+                companionBoundSummary = summary
+            )
+        }
+        if (summary != null) {
+            ZeehoCompanionHelper.ensurePresenceObservation(appContext)
+        }
+        syncIgnitionWakeStandby(allowStartFgs = appForeground)
+    }
+
+    fun disassociateCompanionDevice() {
+        val removed = ZeehoCompanionHelper.disassociateAll(appContext)
+        refreshCompanionDeviceStatus()
+        if (removed) {
+            appendLog("已解除 AE5i 系统伴侣设备绑定", "WAKE")
+        }
+    }
+
+    /**
+     * Entry point for OS-level background wakes (CompanionDeviceService.onDeviceAppeared,
+     * PendingIntent chip-offloaded BLE match, or paired classic BT ACTION_ACL_CONNECTED).
+     */
+    fun onSystemWakeSignal(sourceLabel: String) {
+        mainHandler.post {
+            val cur = _uiState.value
+            if (cur.dashboardModel.brand != DashboardBrand.ZEEHO || !cur.autoWakeOnPowerEnabled || cur.isDemoMode) {
+                return@post
+            }
+            standbyPausedForSession = false
+            userStoppedZeehoAutoCast = false
+            zeehoPauseClearsOnDisconnect = false
+            syncIgnitionWakeStandby(allowStartFgs = true)
+            ignitionWakeMonitor.onExternalWakeSignal(sourceLabel)
+        }
     }
 
     fun setControllerWakeAssistEnabled(enabled: Boolean) {
@@ -2806,13 +2858,15 @@ class DashboardRuntime private constructor(private val appContext: Context) {
 
     fun shouldKeepStandbyServiceAlive(): Boolean {
         val s = _uiState.value
+        val hasTarget = s.p2pState.savedDashboard != null ||
+            s.hotspotState.savedSsid.isNotBlank() ||
+            !s.companionBoundSummary.isNullOrBlank() ||
+            (s.controllerWakeAssistEnabled && s.externalControllerConfig.enabled && s.externalControllerConfig.isDeviceConfigured)
         return !standbyPausedForSession &&
             s.dashboardModel.brand == DashboardBrand.ZEEHO &&
             s.autoWakeOnPowerEnabled &&
-            s.linkMode == LinkMode.WIFI_DIRECT_P2P &&
             !s.isDemoMode &&
-            (s.p2pState.savedDashboard != null ||
-                (s.controllerWakeAssistEnabled && s.externalControllerConfig.enabled && s.externalControllerConfig.isDeviceConfigured))
+            hasTarget
     }
 
     private fun setupMediaSessionMonitor() {
@@ -2848,7 +2902,8 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                 userStoppedZeehoAutoCast = false
                 zeehoPauseClearsOnDisconnect = false
                 userCancelledStreamP2pRecovery = false
-                // Always pre-warm controller & BMS BLE in parallel as soon as vehicle powers on!
+                // Always pre-warm H.264 encoder + controller & BMS BLE in parallel as soon as vehicle powers on!
+                streamer.preWarmZeehoEncoder(model = cur.dashboardModel, fps = cur.targetFps, bitrate = null)
                 autoLinkExternalControllerForStreaming()
                 autoLinkBmsForStreaming()
 
@@ -2895,10 +2950,15 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                     cur.p2pState.savedDashboard != null &&
                     NinebotP2pManager.hasPermissions(appContext)
                 ) {
-                    appendLog("车机屏幕启动中，第 $attempt 次自动补发 Wi-Fi Direct 直连…", "WAKE")
-                    pendingZeehoAutoReconnect = true
-                    setPendingStreamAfterP2p(active = true)
-                    linkManager.p2pManager.reconnectLastSaved(forceFreshDiscover = false)
+                    if (attempt >= 2 && appForeground && hs.savedSsid.isNotBlank() && !hs.isRequestingInApp) {
+                        appendLog("P2P 建链耗时较长，并行发起已保存车机热点 ${hs.savedSsid} 竞速兜底…", "WAKE")
+                        requestInAppZeehoHotspotConnect(autoStartStream = true)
+                    } else {
+                        appendLog("车机屏幕启动中，第 $attempt 次自动补发 Wi-Fi Direct 直连…", "WAKE")
+                        pendingZeehoAutoReconnect = true
+                        setPendingStreamAfterP2p(active = true)
+                        linkManager.p2pManager.reconnectLastSaved(forceFreshDiscover = false)
+                    }
                 }
             }
         }
@@ -2918,6 +2978,8 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             isDemoMode = s.isDemoMode,
             savedP2pName = s.p2pState.savedDashboard?.name,
             savedP2pMac = s.p2pState.savedDashboard?.address,
+            savedHotspotSsid = s.hotspotState.savedSsid.takeIf { it.isNotBlank() },
+            companionAssociated = !s.companionBoundSummary.isNullOrBlank(),
             controllerAssistEnabled = s.controllerWakeAssistEnabled,
             controllerEnabled = s.externalControllerConfig.enabled,
             controllerKindName = s.externalControllerConfig.kind.displayName,
@@ -2932,6 +2994,12 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             isBmsConnected = s.bmsState.isConnected
         )
         ignitionWakeMonitor.updateConfig(cfg)
+        if (s.dashboardModel.brand == DashboardBrand.ZEEHO && s.autoWakeOnPowerEnabled && !s.isDemoMode) {
+            ZeehoCompanionHelper.ensurePresenceObservation(appContext)
+            ZeehoSystemBleScanRegistrar.syncSystemPendingIntentScan(appContext)
+        } else if (!s.autoWakeOnPowerEnabled) {
+            ZeehoSystemBleScanRegistrar.stopSystemPendingIntentScan(appContext)
+        }
         val wantStandby = cfg.shouldKeepStandbyService
         if (_uiState.value.isAutoWakeStandbyActive != wantStandby) {
             _uiState.update { it.copy(isAutoWakeStandbyActive = wantStandby) }
