@@ -302,18 +302,20 @@ private enum class GalleryPreviewScreen(
     FIVE_INCH("ZEEHO 5\"", "5 寸仪表", DashScreenProfile.FIVE_INCH),
     FOUR_THREE_INCH("ZEEHO 4.3\"", "4.3 寸仪表", DashScreenProfile.FOUR_THREE_INCH),
     SEVEN_INCH("ZEEHO 7\"", "7 寸仪表", DashScreenProfile.SEVEN_INCH),
-    ZEEHO_SIX_TWO_INCH("AE5i 6.2\"", "ZEEHO AE5i 6.2 寸", DashScreenProfile.ZEEHO_SIX_TWO_INCH),
+    ZEEHO_SIX_TWO_INCH("1024×480", "AE5i 标准 (1024×480)", DashScreenProfile.ZEEHO_SIX_TWO_INCH),
+    ZEEHO_SIX_TWO_FULL("1024×600", "AE5i 全屏 (1024×600)", DashScreenProfile.ZEEHO_SIX_TWO_FULL),
     ZEEHO_AE3_FIVE_INCH("ZEEHO AE3", "ZEEHO AE3 5 寸", DashScreenProfile.ZEEHO_AE3_FIVE_INCH),
     ZEEHO_CLEAN("全屏无遮挡", "全屏无遮挡", DashScreenProfile.CLEAN_FULL_SCREEN);
 
     companion object {
-        val ae5iPreviewOptions: List<GalleryPreviewScreen> = listOf(ZEEHO_SIX_TWO_INCH, ZEEHO_CLEAN)
+        val ae5iPreviewOptions: List<GalleryPreviewScreen> = listOf(ZEEHO_SIX_TWO_INCH, ZEEHO_SIX_TWO_FULL)
 
         fun fromModel(model: NinebotDashboardModel): GalleryPreviewScreen = when (model) {
             NinebotDashboardModel.FIVE_INCH -> FIVE_INCH
             NinebotDashboardModel.FOUR_THREE_INCH -> FOUR_THREE_INCH
             NinebotDashboardModel.SEVEN_INCH -> SEVEN_INCH
             NinebotDashboardModel.ZEEHO_SIX_TWO_INCH -> ZEEHO_SIX_TWO_INCH
+            NinebotDashboardModel.ZEEHO_SIX_TWO_FULL -> ZEEHO_SIX_TWO_FULL
             NinebotDashboardModel.ZEEHO_AE3_FIVE_INCH -> ZEEHO_AE3_FIVE_INCH
         }
     }
@@ -709,14 +711,59 @@ fun ThemeGalleryPage(
             }
 
             val filterBar: @Composable (Dp) -> Unit = { horizontalPadding ->
-                GalleryFilterSection(
-                    totalCount = allDescriptors.size,
-                    favoriteCount = allDescriptors.count { it.id in favoriteThemeIds },
-                    onlyFavorites = selectedCategory == GalleryCategory.FAVORITES,
-                    horizontalPadding = horizontalPadding,
-                    onToggleOnlyFavorites = toggleFavoritesOnly,
-                    onOpenImport = { showMarketSheet = true }
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val compatUpdCount = availableHotThemeUpdates.values.count {
+                        com.zyfzsi.ninebotdash.core.hottheme.ThemeRegistryClient.isAppVersionCompatible(
+                            it.minAppVersion,
+                            com.zyfzsi.ninebotdash.BuildConfig.VERSION_NAME
+                        )
+                    }
+                    if (compatUpdCount > 0) {
+                        Surface(
+                            color = DashColors.Cyan.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, DashColors.Cyan.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = horizontalPadding)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    "发现 $compatUpdCount 套主题可热更新",
+                                    color = DashColors.TextPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Surface(
+                                    color = DashColors.Cyan,
+                                    shape = CircleShape,
+                                    modifier = Modifier.clip(CircleShape).clickable { runtime.triggerUpdateAllHotThemes() }
+                                ) {
+                                    Text(
+                                        "一键更新",
+                                        color = DashColors.OnCyan,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    GalleryFilterSection(
+                        totalCount = allDescriptors.size,
+                        favoriteCount = allDescriptors.count { it.id in favoriteThemeIds },
+                        onlyFavorites = selectedCategory == GalleryCategory.FAVORITES,
+                        horizontalPadding = horizontalPadding,
+                        onToggleOnlyFavorites = toggleFavoritesOnly,
+                        onOpenImport = { showMarketSheet = true }
+                    )
+                }
             }
 
             val themeGrid: @Composable (Modifier, PaddingValues) -> Unit = { gridMod, contentPadding ->
@@ -2122,7 +2169,7 @@ private fun CommunityEmptyCard(onOpenUrl: (String) -> Unit) {
                 lineHeight = 18.sp
             )
             Button(
-                onClick = { onOpenUrl("https://github.com/zyfzsi/NinebotDash/blob/main/docs/CONTRIBUTING_THEMES.md") },
+                onClick = { onOpenUrl("https://github.com/Waynedotapk/ZEE5Dash-Themes") },
                 modifier = Modifier.fillMaxWidth().height(42.dp),
                 shape = DashShapes.Small,
                 colors = ButtonDefaults.buttonColors(

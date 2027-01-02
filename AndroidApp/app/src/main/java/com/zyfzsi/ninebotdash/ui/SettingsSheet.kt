@@ -69,9 +69,11 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -152,7 +154,9 @@ fun SettingsSheet(
     onRequestBackgroundLocation: () -> Unit,
     onOpenBatteryOptimization: () -> Unit,
     onCheckForUpdates: () -> Unit,
+    onDownloadAndInstallUpdate: () -> Unit = {},
     onOpenReleasesPage: () -> Unit,
+    onOpenUpstreamRepo: () -> Unit = {},
     onShowWhatsNew: () -> Unit,
     onShowWelcomeNotice: () -> Unit,
     onExportBackupJson: () -> String = { "" },
@@ -278,22 +282,29 @@ fun SettingsSheet(
             // ── Dashboard & streaming ───────────────────────────────────────
             SectionHeader("ZEEHO AE5i 仪表与投屏")
             GroupCard {
-                ListRow(
-                    title = "专属适配仪表",
-                    subtitle = "1024×480 / 484 自适应 · PXC/TCP 10930 · 最高 60 FPS",
-                    icon = Icons.Default.CropFree,
-                    iconTint = DashColors.Cyan,
-                    showChevron = false
+                LabeledBlock(
+                    label = "投屏分辨率模式",
+                    hint = when (state.dashboardModel) {
+                        NinebotDashboardModel.ZEEHO_SIX_TWO_FULL ->
+                            "当前全屏模式：PXC 握手申报与 H.264 编码均按 1024×600 输出，所有适配主题自动展开全屏视野"
+                        else ->
+                            "当前标准模式：PXC 握手申报与 H.264 编码均按 1024×480 输出（兼容原厂顶/底栏窗口）"
+                    }
                 ) {
-                    Text(
-                        text = "AE5i 6.2 寸",
-                        color = DashColors.Cyan,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
+                    ChipRow(
+                        options = listOf(
+                            NinebotDashboardModel.ZEEHO_SIX_TWO_INCH to "标准 1024×480",
+                            NinebotDashboardModel.ZEEHO_SIX_TWO_FULL to "全屏 1024×600"
+                        ),
+                        selected = if (state.dashboardModel == NinebotDashboardModel.ZEEHO_SIX_TWO_FULL) {
+                            NinebotDashboardModel.ZEEHO_SIX_TWO_FULL
+                        } else {
+                            NinebotDashboardModel.ZEEHO_SIX_TWO_INCH
+                        },
+                        onSelect = onDashboardModelChange
                     )
                 }
-                RowDivider()
+                RowDivider(startInset = 16.dp)
                 LabeledBlock(
                     label = if (isZeeho) "ZEEHO仪表地址" else "热点模式仪表地址",
                     hint = if (isZeeho) {
@@ -323,7 +334,8 @@ fun SettingsSheet(
                         NinebotDashboardModel.FOUR_THREE_INCH -> "4.3 寸仪表最高自动限制为 10 FPS"
                         NinebotDashboardModel.SEVEN_INCH -> "7 寸仪表最高自动限制为 25 FPS"
                         NinebotDashboardModel.FIVE_INCH -> "推荐 15 FPS，延迟最低"
-                        NinebotDashboardModel.ZEEHO_SIX_TWO_INCH -> "AE5i 6.2 寸默认推荐 30 FPS（兼顾流畅与稳定）；可按需切换 60 FPS 高帧率"
+                        NinebotDashboardModel.ZEEHO_SIX_TWO_INCH -> "AE5i 6.2 寸 (1024×480) 默认推荐 30 FPS；可按需切换 60 FPS 高帧率"
+                        NinebotDashboardModel.ZEEHO_SIX_TWO_FULL -> "AE5i 全屏 (1024×600) 默认推荐 30 FPS（码率自动按 1.25× 提升）；支持 60 FPS"
                         NinebotDashboardModel.ZEEHO_AE3_FIVE_INCH -> "ZEEHO AE3 支持最高 60 FPS（推荐 30 FPS，1600×770 原生渲染）"
                     }
                 ) {
@@ -791,22 +803,105 @@ fun SettingsSheet(
             // ── About ───────────────────────────────────────────────────────
             SectionHeader("关于 ZEE5Dash")
             GroupCard {
-                ListRow(
-                    title = "版本",
-                    subtitle = "ZEEHO AE5i 专属非官方衍生版（39 套主题 · 7 档映射）",
-                    icon = Icons.Default.Info,
-                    iconTint = DashColors.TextSecondary,
-                    showChevron = false
-                ) {
-                    Text(state.appVersionLabel, color = DashColors.TextSecondary, fontSize = 13.sp)
+                val upd = state.updateCheck
+                val rel = upd.latestRelease
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    ListRow(
+                        title = "版本与在线更新（${state.appVersionLabel}）",
+                        subtitle = upd.errorText ?: if (upd.statusText == "尚未检测") {
+                            "ZEEHO AE5i 专属衍生版（4 套内置 + 40 套云端主题 · 480/600 双分辨率）"
+                        } else {
+                            upd.statusText
+                        },
+                        icon = Icons.Default.Info,
+                        iconTint = if (upd.isUpdateAvailable) DashColors.Cyan else DashColors.TextSecondary,
+                        showChevron = false,
+                        onClick = {
+                            if (upd.isUpdateAvailable && rel != null) {
+                                onDownloadAndInstallUpdate()
+                            } else if (!upd.isChecking && !upd.isDownloadingApk) {
+                                onCheckForUpdates()
+                            }
+                        }
+                    ) {
+                        when {
+                            upd.isChecking -> {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = DashColors.Cyan)
+                            }
+                            upd.isDownloadingApk -> {
+                                Text(
+                                    if (upd.downloadProgress >= 0f) "${(upd.downloadProgress * 100).toInt()}%" else "下载中",
+                                    color = DashColors.Cyan,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            upd.isUpdateAvailable && rel != null -> {
+                                Surface(
+                                    color = DashColors.Cyan,
+                                    shape = CircleShape,
+                                    modifier = Modifier.clip(CircleShape).clickable { onDownloadAndInstallUpdate() }
+                                ) {
+                                    Text(
+                                        if (upd.downloadedApkPath != null) "立即安装" else "更新 ${rel.tagName}",
+                                        color = DashColors.OnCyan,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                            else -> {
+                                Surface(
+                                    color = DashColors.CardSurfaceHigh,
+                                    shape = CircleShape,
+                                    modifier = Modifier.clip(CircleShape).clickable { onCheckForUpdates() }
+                                ) {
+                                    Text(
+                                        "检查更新",
+                                        color = DashColors.Cyan,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (upd.isDownloadingApk) {
+                        Box(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                            if (upd.downloadProgress >= 0f) {
+                                LinearProgressIndicator(
+                                    progress = { upd.downloadProgress.coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
+                                    color = DashColors.Cyan,
+                                    trackColor = DashColors.CardSurfaceHigh
+                                )
+                            } else {
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
+                                    color = DashColors.Cyan,
+                                    trackColor = DashColors.CardSurfaceHigh
+                                )
+                            }
+                        }
+                    }
                 }
                 RowDivider()
                 ListRow(
-                    title = "上游开源仓库（GPL-3.0）",
-                    subtitle = "基于 Fancy (zyfzsi) 的 NinebotDash 开源项目改编",
+                    title = "ZEE5Dash 官方仓库与发布页",
+                    subtitle = "github.com/Waynedotapk/ZEE5Dash · 仅从此仓库检测与更新",
                     icon = Icons.AutoMirrored.Filled.OpenInNew,
                     iconTint = DashColors.Cyan,
                     onClick = onOpenReleasesPage
+                )
+                RowDivider()
+                ListRow(
+                    title = "上游开源致谢（GPL-3.0）",
+                    subtitle = "基于 Fancy (zyfzsi) 的 NinebotDash 开源项目改编",
+                    icon = Icons.AutoMirrored.Filled.OpenInNew,
+                    iconTint = DashColors.TextSecondary,
+                    onClick = onOpenUpstreamRepo
                 )
                 RowDivider()
                 ListRow(

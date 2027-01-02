@@ -338,6 +338,7 @@ class MainActivity : ComponentActivity() {
         runtime.refreshBatteryOptimizationState()
         runtime.refreshLocationPermissionState(upgradeRunningServiceIfNeeded = true)
         runtime.refreshMediaListenerPermission()
+        runtime.onHostActivityResumed()
     }
 
     override fun onStop() {

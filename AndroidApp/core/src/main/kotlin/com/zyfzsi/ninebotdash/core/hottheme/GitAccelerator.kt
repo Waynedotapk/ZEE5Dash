@@ -55,13 +55,17 @@ data class GitAccelerationConfig(
         fun fromJsonMap(map: Map<String, Any?>?): GitAccelerationConfig {
             if (map == null) return GitAccelerationConfig()
             val rawRepo = (map["registryRepo"] as? String)?.trim().orEmpty()
-            val migratedRepo = if (rawRepo.isEmpty() || rawRepo.equals("zyfzsi/NinebotDash-Themes", ignoreCase = true)) {
+            val isLegacyRepo = rawRepo.isEmpty() ||
+                rawRepo.equals("zyfzsi/NinebotDash-Themes", ignoreCase = true) ||
+                rawRepo.startsWith("github-user:", ignoreCase = true) ||
+                rawRepo.equals("Waynedotapk/ZEE5Dash", ignoreCase = true)
+            val migratedRepo = if (isLegacyRepo) {
                 DEFAULT_REGISTRY_REPO
             } else {
                 rawRepo
             }
             val rawBranch = (map["registryBranch"] as? String)?.trim().orEmpty()
-            val migratedBranch = if (rawBranch.isEmpty() || (rawRepo.equals("zyfzsi/NinebotDash-Themes", ignoreCase = true) && rawBranch == "registry-dist")) {
+            val migratedBranch = if (rawBranch.isEmpty() || (isLegacyRepo && rawBranch == "registry-dist")) {
                 DEFAULT_REGISTRY_BRANCH
             } else {
                 rawBranch

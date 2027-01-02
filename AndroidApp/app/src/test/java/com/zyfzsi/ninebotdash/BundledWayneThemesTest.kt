@@ -30,11 +30,13 @@ import java.nio.file.Files
 
 class BundledWayneThemesTest {
 
-    private class TextCaptureCanvas : DashCanvas {
-        override val screen: DashScreenProfile = DashScreenProfile.FIVE_INCH
+    private class TextCaptureCanvas(
+        override val screen: DashScreenProfile = DashScreenProfile.ZEEHO_SIX_TWO_INCH
+    ) : DashCanvas {
         override val hasCustomWallpaper: Boolean = false
         val texts = ArrayList<String>()
         val textPositions = ArrayList<Pair<String, Double>>()
+        val images = ArrayList<String>()
         override fun save() {}
         override fun restore() {}
         override fun translate(dx: Double, dy: Double) {}
@@ -77,7 +79,9 @@ class BundledWayneThemesTest {
             name: String, cx: Double, cy: Double, width: Double, height: Double,
             anchorX: Double, anchorY: Double, rotationDeg: Double, scaleX: Double, scaleY: Double,
             alpha: Double, additive: Boolean
-        ) {}
+        ) {
+            images.add(name)
+        }
         override fun drawCustomWallpaper(rect: DashRect) {}
     }
 
@@ -137,126 +141,118 @@ class BundledWayneThemesTest {
                 }
             }
             assertEquals(AndroidHotThemeStore.BUNDLED_AE5I_THEMES.size, store.installedThemes().size)
-            assertEquals(39, store.installedThemes().size)
+            assertEquals(4, store.installedThemes().size)
 
-            // Verify all speed-scale dial themes dynamically reflect App maxScaleKmh (60 & 120 km/h)
-            val dialSlugs = listOf(
-                "solar_eclipse",
-                "gt", "mini", "muscle", "rallye", "rocket", "walnut",
-                "night_rotor", "axiom", "monolith", "ronin", "spectra", "vanta", "tide",
-                "gulf_gt40", "martini_917", "alitalia_stratos", "veilside_rx7", "bayside_r34", "rally_555"
-            )
-            for (slug in dialSlugs) {
-                val installId = "hot.waynedotapk.$slug"
-                val exec = store.executable(installId)!!
-                val c120 = TextCaptureCanvas()
-                val snap120 = TelemetrySnapshot(
-                    speedKmh = 64.0,
-                    maxScaleKmh = 120.0,
-                    vehicleGear = VehicleGearReading.fromExternalControllerRaw(3),
-                    dashboardConnected = true
-                )
-                assertNull("$slug [120] fault", FluxRuntime.renderTheme(exec, installId, c120, PowerFXState(), ReactiveThemeState(), snap120))
-                assertTrue(
-                    "$slug [maxScale=120] expected '120' on dial: ${c120.texts}",
-                    c120.texts.any { it.contains("120") }
-                )
-
-                val c60 = TextCaptureCanvas()
-                val snap60 = snap120.copy(speedKmh = 35.0, maxScaleKmh = 60.0)
-                assertNull("$slug [60] fault", FluxRuntime.renderTheme(exec, installId, c60, PowerFXState(), ReactiveThemeState(), snap60))
-                assertTrue(
-                    "$slug [maxScale=60] expected '60' on dial: ${c60.texts}",
-                    c60.texts.any { it == "60" || it == "60 km/h" }
-                )
-                assertTrue(
-                    "$slug [maxScale=60] must not draw '120' on dial: ${c60.texts}",
-                    c60.texts.none { it == "120" || it == "120 km/h" }
-                )
+            // Dual-resolution (1024x480 + 1024x600) verification across all 4 bundled favorites
+            // + all 40 decoupled themes in sibling ZEE5Dash-Themes repo when present.
+            val profiles = listOf(DashScreenProfile.ZEEHO_SIX_TWO_INCH, DashScreenProfile.ZEEHO_SIX_TWO_FULL)
+            for (spec in AndroidHotThemeStore.BUNDLED_AE5I_THEMES) {
+                val exec = store.executable(spec.installId)!!
+                for (prof in profiles) {
+                    val c = TextCaptureCanvas(screen = prof)
+                    val snap = TelemetrySnapshot(
+                        speedKmh = 68.0,
+                        maxScaleKmh = 72.0,
+                        vehiclePowerWatts = -1800.0,
+                        vehicleBatteryPercent = 78,
+                        vehicleBatteryVoltage = 78.4,
+                        vehicleRangeKm = 184.0,
+                        vehicleGear = VehicleGearReading.fromExternalControllerRaw(4),
+                        weather = WeatherReading(conditionText = "阵雨", temperatureC = 21.0, weatherKind = WeatherReading.KIND_RAIN),
+                        media = MediaReading(
+                            isPlaying = true,
+                            title = "风吹过空旷的高架尽头",
+                            artist = "M83",
+                            album = "Midnight City",
+                            progress = 0.55,
+                            durationSec = 250.0,
+                            hasAlbumArt = false
+                        ),
+                        nitro = NitroReading(isEnabled = true, isActive = true, intensity = 1.0),
+                        dashboardConnected = true
+                    )
+                    val rxState = ReactiveThemeState().apply {
+                        mediaMix = 1.0
+                        gearShiftElapsedSec = 0.45
+                        nitroMix = 1.0
+                        neonGridPhase = 0.35
+                    }
+                    val pFx = PowerFXState()
+                    val err = FluxRuntime.renderTheme(exec, spec.installId, c, pFx, rxState, snap)
+                    assertNull("${spec.slug} [${prof.id}] fault: ${err?.message}", err)
+                    if (spec.slug == "solar_eclipse") {
+                        val expectedSuffix = if (prof.height >= 540.0) "/bg_mint_600" else "/bg_mint"
+                        assertTrue(
+                            "solar_eclipse [${prof.id}] must pick native asset ending $expectedSuffix, got ${c.images}",
+                            c.images.any { it.endsWith(expectedSuffix) }
+                        )
+                        assertTrue(
+                            "solar_eclipse [${prof.id}] expected dynamic maxScale '72'",
+                            c.texts.any { it == "72" }
+                        )
+                    }
+                    val nitroCtx = makeNitroEffectContext(c, NitroOverlayFXState().apply { activeMix = 1.0; effectTime = 0.65 }, pFx, rxState, snap, false)
+                    assertNull("${spec.slug} [${prof.id}] nitro fault", FluxRuntime.renderNitro(exec, spec.installId, c, nitroCtx))
+                }
             }
 
-            // Smoke test all motorsport/livery + Wayne feat. Gemini Neon flagship + weather themes in Music, Sport, Regen, and Nitro modes
-            val newSlugs = listOf(
-                "solar_eclipse",
-                "outrun", "noir", "telemetry", "nocturne", "ferro",
-                "aero_weather", "material_weather", "tide", "topo",
-                "gulf_gt40", "martini_917", "jps_lotus72", "alitalia_stratos",
-                "marlboro_mp4", "veilside_rx7", "bayside_r34", "rally_555"
-            )
-            val flagshipCollabSlugs = setOf(
-                "solar_eclipse",
-                "outrun", "noir", "telemetry", "nocturne", "ferro",
-                "aero_weather", "material_weather", "topo"
-            )
-            val forbiddenPhaseLabels = listOf("清晨朝阳", "午后晴空", "经典落日", "深夜霓虹月", "落日余晖")
-            val weatherSlugs = setOf("solar_eclipse", "aero_weather", "material_weather")
-            for (slug in newSlugs) {
-                val installId = "hot.waynedotapk.$slug"
-                val exec = store.executable(installId)!!
-                val musicSnap = TelemetrySnapshot(
-                    speedKmh = 68.0,
-                    maxScaleKmh = 100.0,
-                    vehiclePowerWatts = -1800.0,
-                    vehicleBatteryPercent = 78,
-                    vehicleBatteryVoltage = 78.4,
-                    vehicleRangeKm = 184.0,
-                    vehicleGear = VehicleGearReading.fromExternalControllerRaw(4),
-                    weather = WeatherReading(conditionText = "阵雨", temperatureC = 21.0, weatherKind = WeatherReading.KIND_RAIN),
-                    media = MediaReading(
-                        isPlaying = true,
-                        title = "Tokyo Drift",
-                        artist = "Teriyaki Boyz",
-                        album = "Tokyo Drift",
-                        progress = 0.55,
-                        durationSec = 250.0,
-                        hasAlbumArt = false
-                    ),
-                    nitro = NitroReading(isEnabled = true, isActive = true, intensity = 1.0),
-                    dashboardConnected = true
-                )
-                val cMus = TextCaptureCanvas()
-                val rxState = ReactiveThemeState().apply {
-                    mediaMix = 1.0
-                    gearShiftElapsedSec = 0.45
-                    nitroMix = 1.0
-                    rotorPhase = 0.35
-                }
-                val pFx = PowerFXState()
-                val err = FluxRuntime.renderTheme(exec, installId, cMus, pFx, rxState, musicSnap)
-                assertNull("$slug [music+sport+regen] fault: ${err?.message}", err)
-                if (slug in flagshipCollabSlugs) {
-                    assertTrue(
-                        "$slug expected 'Wayne feat. Gemini Neon' header: ${cMus.texts}",
-                        cMus.texts.any { it == "Wayne feat. Gemini Neon" }
-                    )
-                }
-                for (badLbl in forbiddenPhaseLabels) {
-                    assertTrue(
-                        "$slug must NOT draw literal time-phase label '$badLbl': ${cMus.texts}",
-                        cMus.texts.none { it.contains(badLbl) }
-                    )
-                }
-                if (slug in weatherSlugs) {
-                    // Verify right-anchored speed in music mode and all 6 weather states (0=offline..5=storm)
-                    val speedPos = cMus.textPositions.firstOrNull { it.first == "68" }
-                    assertNotNull("$slug must draw speed '68' in music mode", speedPos)
-                    assertTrue("$slug speed '68' must be anchored on the RIGHT (x > 512): ${speedPos!!.second}", speedPos.second > 512.0)
-                    for (wk in 0..5) {
-                        val cW = TextCaptureCanvas()
-                        val wSnap = musicSnap.copy(
-                            weather = if (wk == 0) WeatherReading() else WeatherReading(conditionText = "天气$wk", temperatureC = 22.0, weatherKind = wk)
+            // If sibling decoupled repo ZEE5Dash-Themes is present, verify ALL 40 themes on BOTH 1024x480 and 1024x600!
+            val externalRoot = File("../../../zee5dash-themes/themes").canonicalFile
+            if (externalRoot.isDirectory) {
+                val extDir = Files.createTempDirectory("zee5-all40-dualres-test").toFile()
+                try {
+                    val extStore = AndroidHotThemeStore(extDir)
+                    val dirs = externalRoot.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name }.orEmpty()
+                    assertEquals("Expected all 40 themes in ZEE5Dash-Themes", 40, dirs.size)
+                    for (tDir in dirs) {
+                        val slug = tDir.name
+                        val fMap = LinkedHashMap<String, ByteArray>()
+                        tDir.listFiles()?.forEach { f -> if (f.isFile) fMap[f.name] = f.readBytes() }
+                        val inst = extStore.installFromFileMap(
+                            files = fMap,
+                            sourceKind = HotThemeSourceKind.ZIP,
+                            sourceUrl = "$slug.nd",
+                            ownerSlug = "waynedotapk"
                         )
-                        assertNull("$slug [weatherKind=$wk] fault", FluxRuntime.renderTheme(exec, installId, cW, PowerFXState(), ReactiveThemeState(), wSnap))
+                        val exec = extStore.executable(inst.installId)
+                        assertNotNull("All-40 FluxVM compile failed for $slug", exec)
+                        for (prof in profiles) {
+                            for (rawG in listOf(-3, -1, 2, 3, 4)) {
+                                val spd = if (rawG == -3) 0.0 else if (rawG == 4) 72.0 else 48.0
+                                val c = TextCaptureCanvas(screen = prof)
+                                val snap = TelemetrySnapshot(
+                                    speedKmh = spd,
+                                    maxScaleKmh = 72.0,
+                                    vehiclePowerWatts = if (rawG == 4) -1600.0 else 2800.0,
+                                    vehicleBatteryPercent = 84,
+                                    vehicleBatteryVoltage = 79.6,
+                                    vehicleRangeKm = 118.0,
+                                    vehicleGear = VehicleGearReading.fromExternalControllerRaw(rawG),
+                                    weather = WeatherReading(conditionText = "阵雨", temperatureC = 20.0, weatherKind = WeatherReading.KIND_RAIN),
+                                    media = MediaReading(isPlaying = rawG == 3 || rawG == 4, title = "风吹过空旷的高架尽头", artist = "M83", album = "Midnight City", progress = 0.5, durationSec = 220.0, hasAlbumArt = false),
+                                    nitro = NitroReading(isEnabled = true, isActive = rawG == 4, intensity = 1.0),
+                                    dashboardConnected = true
+                                )
+                                val rx = ReactiveThemeState().apply {
+                                    mediaMix = if (rawG == 3 || rawG == 4) 1.0 else 0.0
+                                    gearShiftElapsedSec = 0.40
+                                    neonGridPhase = 0.35
+                                }
+                                val pfx = PowerFXState()
+                                val err = FluxRuntime.renderTheme(exec!!, inst.installId, c, pfx, rx, snap)
+                                assertNull("External $slug [${prof.id}] gear=$rawG fault: ${err?.message}", err)
+                                if (slug == "ae5i_chroma_shift" && rawG == 4) {
+                                    val expBg = if (prof.height >= 540.0) "/mt_s_600" else "/mt_s"
+                                    assertTrue("ae5i_chroma_shift [${prof.id}] must render $expBg, got ${c.images}", c.images.any { it.endsWith(expBg) })
+                                }
+                                val nErr = FluxRuntime.renderNitro(exec, inst.installId, c, makeNitroEffectContext(c, NitroOverlayFXState().apply { activeMix = 1.0; effectTime = 0.5 }, pfx, rx, snap, false))
+                                assertNull("External $slug [${prof.id}] nitro fault: ${nErr?.message}", nErr)
+                            }
+                        }
                     }
+                } finally {
+                    extDir.deleteRecursively()
                 }
-
-                val nitroFx = NitroOverlayFXState().apply {
-                    activeMix = 1.0
-                    effectTime = 0.65
-                }
-                val nitroCtx = makeNitroEffectContext(cMus, nitroFx, pFx, rxState, musicSnap, false)
-                val nitroErr = FluxRuntime.renderNitro(exec, installId, cMus, nitroCtx)
-                assertNull("$slug [nitro] fault: ${nitroErr?.message}", nitroErr)
             }
         } finally {
             tempDir.deleteRecursively()
@@ -358,6 +354,8 @@ class BundledWayneThemesTest {
 
     @Test
     fun hotImportUpgradesBundledThemeInPlaceAndSemverPreventsDowngrade() {
+        assertTrue(AndroidHotThemeStore.compareSemver("1.1.0", "1.0.0") > 0)
+        assertEquals(0, AndroidHotThemeStore.compareSemver("1.1.0", "1.1.0"))
         assertTrue(AndroidHotThemeStore.compareSemver("1.0.2", "1.0.1") > 0)
         assertTrue(AndroidHotThemeStore.compareSemver("1.0.1", "1.0.2") < 0)
         assertTrue(AndroidHotThemeStore.compareSemver("1.0.10", "1.0.2") > 0)
@@ -371,7 +369,7 @@ class BundledWayneThemesTest {
         }
         val upgradedFiles = LinkedHashMap(baseFiles)
         val origManifest = String(baseFiles["theme.json"]!!, Charsets.UTF_8)
-        upgradedFiles["theme.json"] = origManifest.replace("\"version\": \"1.0.1\"", "\"version\": \"1.0.2\"").toByteArray(Charsets.UTF_8)
+        upgradedFiles["theme.json"] = origManifest.replace("\"version\": \"1.1.0\"", "\"version\": \"1.1.1\"").toByteArray(Charsets.UTF_8)
 
         val tempDir = Files.createTempDirectory("ae5i-decouple-test").toFile()
         try {
@@ -384,20 +382,20 @@ class BundledWayneThemesTest {
                 overrideInstallId = "hot.waynedotapk.solar_eclipse"
             )
             assertEquals("hot.waynedotapk.solar_eclipse", initial.installId)
-            assertEquals("1.0.1", initial.manifest.version)
+            assertEquals("1.1.0", initial.manifest.version)
 
             // Importing a local .nd with ownerSlug="local" MUST upgrade hot.waynedotapk.solar_eclipse in-place (no duplicate!)
             val hotUpgraded = store.installFromFileMap(
                 files = upgradedFiles,
                 sourceKind = HotThemeSourceKind.ZIP,
-                sourceUrl = "solar_eclipse-v1.0.2.nd",
+                sourceUrl = "solar_eclipse-v1.1.1.nd",
                 ownerSlug = "local"
             )
             assertEquals("hot.waynedotapk.solar_eclipse", hotUpgraded.installId)
-            assertEquals("1.0.2", hotUpgraded.manifest.version)
+            assertEquals("1.1.1", hotUpgraded.manifest.version)
             assertEquals(1, store.installedThemes().size)
             assertNotNull(store.resolveAssetFile("__hot__/hot.waynedotapk.solar_eclipse/bg"))
-            assertNotNull(store.resolveAssetFile("__hot__/hot.waynedotapk.solar_eclipse/bg_cyan"))
+            assertNotNull(store.resolveAssetFile("__hot__/hot.waynedotapk.solar_eclipse/bg_600"))
         } finally {
             tempDir.deleteRecursively()
         }

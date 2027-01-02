@@ -987,6 +987,7 @@ class NinebotDashCoreTest {
         assertEquals(
             listOf(
                 NinebotDashboardModel.ZEEHO_SIX_TWO_INCH,
+                NinebotDashboardModel.ZEEHO_SIX_TWO_FULL,
                 NinebotDashboardModel.ZEEHO_AE3_FIVE_INCH
             ),
             brandGroups[1].models
@@ -2307,11 +2308,24 @@ class NinebotDashCoreTest {
         assertNull(AppSemanticVersion.parse(""))
         assertNull(AppSemanticVersion.parse("not-a-version"))
 
+        // 1b. ZEE5Dash official "-zee5" edition suffix is treated as stable (not prerelease!)
+        val v1816Zee = AppSemanticVersion.parse("1.8.16-zee5")
+        val v1817Zee = AppSemanticVersion.parse("v1.8.17-zee5")
+        val v1817Plain = AppSemanticVersion.parse("1.8.17")
+        assertNotNull(v1816Zee)
+        assertNotNull(v1817Zee)
+        assertFalse(v1817Zee!!.isPrerelease)
+        assertTrue(v1817Zee > v1816Zee!!)
+        assertEquals(0, v1817Zee.compareTo(v1817Plain!!))
+        assertTrue(AppUpdateChecker.isNewer(v1817Zee, "1.8.16-zee5"))
+        assertTrue(com.zyfzsi.ninebotdash.core.hottheme.ThemeRegistryClient.isAppVersionCompatible("1.8.17", "1.8.17-zee5"))
+        assertFalse(com.zyfzsi.ninebotdash.core.hottheme.ThemeRegistryClient.isAppVersionCompatible("1.8.17", "1.8.16-zee5"))
+
         // 2. jsDelivr parser ignores prerelease for stable installs and picks highest version
         val jsDelivrJson = """
             {
               "type": "gh",
-              "name": "zyfzsi/NinebotDash",
+              "name": "Waynedotapk/ZEE5Dash",
               "versions": [
                 { "version": "1.3.6-beta.1" },
                 { "version": "1.3.4" },
@@ -2326,47 +2340,77 @@ class NinebotDashCoreTest {
         val betaParsed = AppUpdateChecker.parseJsDelivrVersions(jsDelivrJson, allowPrerelease = true)
         assertEquals("v1.3.6-beta.1", betaParsed?.tagName)
 
-        // 3. GitHub Releases Atom parser extracts tag, title, and pinned URL
+        // 3. GitHub Releases Atom parser extracts tag, title, and pinned Waynedotapk/ZEE5Dash URL
         val atomXml = """
             <?xml version="1.0" encoding="UTF-8"?>
             <feed xmlns="http://www.w3.org/2005/Atom">
               <entry>
-                <id>tag:github.com,2008:Repository/1/v1.3.7-beta.1</id>
-                <link rel="alternate" type="text/html" href="https://github.com/zyfzsi/NinebotDash/releases/tag/v1.3.7-beta.1"/>
-                <title>NinebotDash v1.3.7-beta.1</title>
+                <id>tag:github.com,2008:Repository/1/v1.8.18-beta.1</id>
+                <link rel="alternate" type="text/html" href="https://github.com/Waynedotapk/ZEE5Dash/releases/tag/v1.8.18-beta.1"/>
+                <title>ZEE5Dash v1.8.18-beta.1</title>
               </entry>
               <entry>
-                <id>tag:github.com,2008:Repository/1/v1.3.6</id>
-                <link rel="alternate" type="text/html" href="https://github.com/zyfzsi/NinebotDash/releases/tag/v1.3.6"/>
-                <title>NinebotDash v1.3.6 (Build 15)</title>
+                <id>tag:github.com,2008:Repository/1/v1.8.17-zee5</id>
+                <link rel="alternate" type="text/html" href="https://github.com/Waynedotapk/ZEE5Dash/releases/tag/v1.8.17-zee5"/>
+                <title>ZEE5Dash v1.8.17-zee5</title>
               </entry>
             </feed>
         """.trimIndent()
         val atomParsed = AppUpdateChecker.parseGitHubReleasesAtom(atomXml, allowPrerelease = false, sourceName = "gh-proxy.com")
-        assertEquals("v1.3.6", atomParsed?.tagName)
-        assertEquals("NinebotDash v1.3.6 (Build 15)", atomParsed?.title)
-        assertEquals("https://github.com/zyfzsi/NinebotDash/releases/tag/v1.3.6", atomParsed?.releaseUrl)
+        assertEquals("v1.8.17-zee5", atomParsed?.tagName)
+        assertEquals("ZEE5Dash v1.8.17-zee5", atomParsed?.title)
+        assertEquals("https://github.com/Waynedotapk/ZEE5Dash/releases/tag/v1.8.17-zee5", atomParsed?.releaseUrl)
         assertEquals("gh-proxy.com", atomParsed?.sourceName)
 
         // 4. Shields JSON parser
-        val shieldsJson = """{"label":"release","message":"v1.3.6","value":"v1.3.6"}"""
+        val shieldsJson = """{"label":"release","message":"v1.8.17-zee5","value":"v1.8.17-zee5"}"""
         val shieldsParsed = AppUpdateChecker.parseShieldsReleaseJson(shieldsJson, allowPrerelease = false)
-        assertEquals("v1.3.6", shieldsParsed?.tagName)
+        assertEquals("v1.8.17-zee5", shieldsParsed?.tagName)
         assertEquals(AppUpdateChecker.DEFAULT_RELEASES_PAGE_URL, shieldsParsed?.releaseUrl)
 
-        // 5. GitHub Latest Release JSON parser + strict URL pinning against proxy hijack
+        // 5. GitHub Latest Release JSON parser + strict URL & APK pinning against proxy/upstream hijack
         val ghHijackedJson = """
             {
-              "tag_name": "v1.3.6",
-              "name": "NinebotDash v1.3.6",
+              "tag_name": "v1.8.17-zee5",
+              "name": "ZEE5Dash v1.8.17-zee5",
               "html_url": "https://evil.example.com/phishing.apk",
               "draft": false,
-              "prerelease": false
+              "prerelease": false,
+              "assets": [
+                { "browser_download_url": "https://github.com/zyfzsi/NinebotDash/releases/download/v1.8.17/NinebotDash.apk" }
+              ]
             }
         """.trimIndent()
         val ghParsed = AppUpdateChecker.parseGitHubLatestReleaseJson(ghHijackedJson, allowPrerelease = false)
-        assertEquals("v1.3.6", ghParsed?.tagName)
+        assertEquals("v1.8.17-zee5", ghParsed?.tagName)
         assertEquals(AppUpdateChecker.DEFAULT_RELEASES_PAGE_URL, ghParsed?.releaseUrl)
+        assertNull("Upstream NinebotDash APK URL must be rejected", ghParsed?.apkDownloadUrl)
+
+        val ghLegitJson = """
+            {
+              "tag_name": "v1.8.17-zee5",
+              "name": "ZEE5Dash v1.8.17-zee5",
+              "html_url": "https://github.com/Waynedotapk/ZEE5Dash/releases/tag/v1.8.17-zee5",
+              "body": "新增 1024x600 双分辨率支持",
+              "draft": false,
+              "prerelease": false,
+              "assets": [
+                { "browser_download_url": "https://github.com/Waynedotapk/ZEE5Dash/releases/download/v1.8.17-zee5/ZEE5Dash-v1.8.17-release.apk" }
+              ]
+            }
+        """.trimIndent()
+        val ghLegit = AppUpdateChecker.parseGitHubLatestReleaseJson(ghLegitJson, allowPrerelease = false)
+        assertEquals("https://github.com/Waynedotapk/ZEE5Dash/releases/download/v1.8.17-zee5/ZEE5Dash-v1.8.17-release.apk", ghLegit?.apkDownloadUrl)
+        assertEquals("ZEE5Dash-v1.8.17-release.apk", ghLegit?.apkFileName)
+        val dlCands = AppUpdateChecker.buildApkDownloadCandidates(ghLegit!!, customProxyUrl = "")
+        assertTrue(dlCands.any { it.second.startsWith("https://ghfast.top/https://github.com/Waynedotapk/ZEE5Dash/releases/download/") })
+        assertTrue(dlCands.any { it.second == ghLegit.apkDownloadUrl })
+
+        // 6. Legacy theme registry configs auto-migrate to Waynedotapk/ZEE5Dash-Themes
+        val mig1 = com.zyfzsi.ninebotdash.core.hottheme.GitAccelerationConfig.fromJsonMap(mapOf("registryRepo" to "zyfzsi/NinebotDash-Themes"))
+        val mig2 = com.zyfzsi.ninebotdash.core.hottheme.GitAccelerationConfig.fromJsonMap(mapOf("registryRepo" to "github-user:Waynedotapk"))
+        assertEquals("Waynedotapk/ZEE5Dash-Themes", mig1.registryRepo)
+        assertEquals("Waynedotapk/ZEE5Dash-Themes", mig2.registryRepo)
 
         val ghDraftJson = """{"tag_name":"v1.4.0","draft":true,"prerelease":false}"""
         assertNull(AppUpdateChecker.parseGitHubLatestReleaseJson(ghDraftJson, allowPrerelease = true))

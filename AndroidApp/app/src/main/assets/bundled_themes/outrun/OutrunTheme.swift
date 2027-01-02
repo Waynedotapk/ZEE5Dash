@@ -263,15 +263,14 @@ private func gnCrispText(
 
 // MARK: - Celestial Sun / Cyber Moon + Wireframe Mountains + Anti-Dazzle Neon Grid
 
-private func gnDrawSun(canvas: DashCanvas, _ cx: Double, _ cy: Double, _ r: Double, _ topC: DashColor, _ midC: DashColor, _ botC: DashColor, _ cutC: DashColor) {
-    // Draw horizontal gradient strips clipped above horizon (24 bands -> crisp + low draw-call budget)
+private func gnDrawSun(canvas: DashCanvas, _ cx: Double, _ cy: Double, _ r: Double, _ hz: Double, _ topC: DashColor, _ midC: DashColor, _ botC: DashColor, _ cutC: DashColor) {
     let bands = 24
     let step = (r * 2.0) / toDouble(bands)
     var i = 0
     while i < bands {
         let yy = cy - r + toDouble(i) * step
-        if yy < gnHorizon {
-            let bh = dMin(step + 0.9, gnHorizon - yy)
+        if yy < hz {
+            let bh = dMin(step + 0.9, hz - yy)
             let dy = (yy + bh * 0.5 - cy) / r
             let sq = 1.0 - dy * dy
             if sq > 0.002 {
@@ -283,33 +282,32 @@ private func gnDrawSun(canvas: DashCanvas, _ cx: Double, _ cy: Double, _ r: Doub
         }
         i = i + 1
     }
-    // 4 retro synthwave scanline cutouts across lower half
     var k = 0
     while k < 4 {
         let f = 0.24 + toDouble(k) * 0.16
         let y0 = cy + r * (f - 0.10)
         let sh = 2.8 + toDouble(k) * 2.3
-        if y0 < gnHorizon {
+        if y0 < hz {
             let dy2 = (y0 + sh * 0.5 - cy) / r
             let sq2 = 1.0 - dy2 * dy2
             if sq2 > 0.002 {
                 let hw2 = r * gnSqrt(sq2) * 1.02
-                canvas.fillRect(rect: DashRect(x: cx - hw2, y: y0, width: hw2 * 2.0, height: dMin(sh, gnHorizon - y0)), color: cutC)
+                canvas.fillRect(rect: DashRect(x: cx - hw2, y: y0, width: hw2 * 2.0, height: dMin(sh, hz - y0)), color: cutC)
             }
         }
         k = k + 1
     }
 }
 
-private func gnDrawMountain(canvas: DashCanvas, _ x1: Double, _ xm: Double, _ ym: Double, _ x2: Double, _ ridgeOff: Double, _ edgeCol: DashColor, _ accent: DashColor) {
+private func gnDrawMountain(canvas: DashCanvas, _ x1: Double, _ xm: Double, _ ym: Double, _ x2: Double, _ hz: Double, _ ridgeOff: Double, _ edgeCol: DashColor, _ accent: DashColor) {
     let p = DashPath()
-    p.moveTo(x1, gnHorizon)
+    p.moveTo(x1, hz)
     p.lineTo(xm, ym)
-    p.lineTo(x2, gnHorizon)
+    p.lineTo(x2, hz)
     p.close()
     canvas.fillPath(path: p, color: rgba(16.0, 5.0, 34.0, 0.96))
     canvas.strokePath(path: p, color: withAlpha(edgeCol, 0.84), lineWidth: 1.7, cap: DashLineCap.butt, join: DashLineJoin.round)
-    canvas.drawLine(x1: xm, y1: ym, x2: xm + ridgeOff, y2: gnHorizon, color: withAlpha(accent, 0.36), width: 1.0, cap: DashLineCap.butt)
+    canvas.drawLine(x1: xm, y1: ym, x2: xm + ridgeOff, y2: hz, color: withAlpha(accent, 0.36), width: 1.0, cap: DashLineCap.butt)
 }
 
 private func gnDrawScene(
@@ -322,7 +320,9 @@ private func gnDrawScene(
     _ spdFrac: Double,
     _ nm: Double,
     _ lean: Double,
-    _ accent: DashColor
+    _ accent: DashColor,
+    _ vh: Double,
+    _ hz: Double
 ) {
     let dawnStart = 5.8 - seasonShift * 0.75
     let dawnEnd = dawnStart + 3.6
@@ -387,10 +387,11 @@ private func gnDrawScene(
         sunR = 74.0
     }
 
-    // 1. Sky Gradient
+    // 1. Sky Gradient (native full-height sky up to dynamic horizon hz)
+    let hzShift = hz - gnHorizon
     canvas.fillLinearGradient(
-        rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: gnHorizon),
-        x1: 0.0, y1: 0.0, x2: 0.0, y2: gnHorizon,
+        rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: hz),
+        x1: 0.0, y1: 0.0, x2: 0.0, y2: hz,
         colors: [skyTop, skyMid, skyBot],
         locations: [0.0, 0.58, 1.0]
     )
@@ -398,9 +399,9 @@ private func gnDrawScene(
     // 2. Twinkling Starfield + Night Shooting Star
     if starAlpha > 0.02 {
         var si = 0
-        while si < 28 {
+        while si < 32 {
             let sx = gnFrac(dSin(toDouble(si) * 3.17 + 1.3) * 43.1) * 1024.0
-            let sy = 10.0 + gnFrac(dSin(toDouble(si) * 5.31 + 2.1) * 17.7) * 218.0
+            let sy = 10.0 + gnFrac(dSin(toDouble(si) * 5.31 + 2.1) * 17.7) * (hz - 30.0)
             let sr = 0.85 + toDouble(si % 3) * 0.45
             let tw = 0.35 + 0.65 * (0.5 + 0.5 * dSin(t * 1.8 + toDouble(si) * 1.37))
             canvas.fillCircle(cx: sx, cy: sy, radius: sr, color: rgba(242.0, 248.0, 255.0, starAlpha * tw))
@@ -411,57 +412,56 @@ private func gnDrawScene(
             if cyc < 0.14 {
                 let p = cyc / 0.14
                 let mx = dLerp(840.0, 540.0, p)
-                let my = dLerp(34.0, 124.0, p)
+                let my = dLerp(34.0, 124.0 + hzShift * 0.5, p)
                 canvas.drawLine(x1: mx, y1: my, x2: mx + 68.0, y2: my - 21.0, color: rgba(160.0, 248.0, 255.0, 0.85 * (1.0 - p)), width: 2.0, cap: DashLineCap.round)
             }
         }
     }
 
-    // 3. Celestial Halo + Sun / Cyber Crescent Moon
+    // 3. Celestial Halo + Sun / Cyber Crescent Moon (100% ROUND on both 480 & 600!)
+    let effSunY = sunY + hzShift * 0.85
     let haloCol = skyMode == 3 ? rgba(95.0, 246.0, 255.0) : bodyMid
     canvas.drawRadialGradient(
-        cx: sunX, cy: sunY, radius: sunR * 2.35,
+        cx: sunX, cy: effSunY, radius: sunR * 2.35,
         colors: [withAlpha(haloCol, 0.42 + 0.18 * nm), withAlpha(bodyBot, 0.14), rgba(0.0, 0.0, 0.0, 0.0)],
         locations: [0.0, 0.52, 1.0]
     )
     if skyMode == 3 {
-        // Cyber Neon Crescent Moon
-        canvas.fillCircle(cx: sunX, cy: sunY, radius: sunR, color: rgba(128.0, 240.0, 255.0))
-        canvas.fillCircle(cx: sunX + sunR * 0.36, cy: sunY - sunR * 0.18, radius: sunR * 0.86, color: withAlpha(skyMid, 0.96))
-        canvas.drawArc(cx: sunX, cy: sunY, radius: sunR, startDeg: 0.0, endDeg: 360.0, color: rgba(95.0, 246.0, 255.0, 0.55), lineWidth: 1.8, cap: DashLineCap.butt)
+        canvas.fillCircle(cx: sunX, cy: effSunY, radius: sunR, color: rgba(128.0, 240.0, 255.0))
+        canvas.fillCircle(cx: sunX + sunR * 0.36, cy: effSunY - sunR * 0.18, radius: sunR * 0.86, color: withAlpha(skyMid, 0.96))
+        canvas.drawArc(cx: sunX, cy: effSunY, radius: sunR, startDeg: 0.0, endDeg: 360.0, color: rgba(95.0, 246.0, 255.0, 0.55), lineWidth: 1.8, cap: DashLineCap.butt)
     } else {
-        gnDrawSun(canvas, sunX, sunY, sunR, bodyTop, bodyMid, bodyBot, withAlpha(skyBot, 0.92))
+        gnDrawSun(canvas, sunX, effSunY, sunR, hz, bodyTop, bodyMid, bodyBot, withAlpha(skyBot, 0.92))
     }
 
     // 4. Full-Width Synthwave Wireframe Mountain Range
     let mBase = skyMode == 0 ? rgba(255.0, 196.0, 120.0) : rgba(95.0, 246.0, 255.0)
     let mEdge = mixColor(mBase, accent, 0.38)
-    gnDrawMountain(canvas, 0.0, 78.0, 178.0, 162.0, 18.0, mEdge, accent)
-    gnDrawMountain(canvas, 118.0, 212.0, 152.0, 314.0, -16.0, mEdge, accent)
-    gnDrawMountain(canvas, 262.0, 344.0, 194.0, 428.0, 14.0, mEdge, accent)
-    gnDrawMountain(canvas, 548.0, 636.0, 158.0, 728.0, -18.0, mEdge, accent)
-    gnDrawMountain(canvas, 682.0, 774.0, 176.0, 868.0, 16.0, mEdge, accent)
-    gnDrawMountain(canvas, 838.0, 922.0, 164.0, 1024.0, -16.0, mEdge, accent)
+    gnDrawMountain(canvas, 0.0, 78.0, 178.0 + hzShift, 162.0, hz, 18.0, mEdge, accent)
+    gnDrawMountain(canvas, 118.0, 212.0, 152.0 + hzShift, 314.0, hz, -16.0, mEdge, accent)
+    gnDrawMountain(canvas, 262.0, 344.0, 194.0 + hzShift, 428.0, hz, 14.0, mEdge, accent)
+    gnDrawMountain(canvas, 548.0, 636.0, 158.0 + hzShift, 728.0, hz, -18.0, mEdge, accent)
+    gnDrawMountain(canvas, 682.0, 774.0, 176.0 + hzShift, 868.0, hz, 16.0, mEdge, accent)
+    gnDrawMountain(canvas, 838.0, 922.0, 164.0 + hzShift, 1024.0, hz, -16.0, mEdge, accent)
 
     // 5. Highway Floor + Shimmering Celestial Road Reflection
     canvas.fillLinearGradient(
-        rect: DashRect(x: 0.0, y: gnHorizon, width: 1024.0, height: 480.0 - gnHorizon),
-        x1: 0.0, y1: gnHorizon, x2: 0.0, y2: 480.0,
+        rect: DashRect(x: 0.0, y: hz, width: 1024.0, height: vh - hz),
+        x1: 0.0, y1: hz, x2: 0.0, y2: vh,
         colors: [rgba(34.0, 7.0, 58.0), rgba(12.0, 4.0, 26.0), rgba(5.0, 2.0, 13.0)],
         locations: [0.0, 0.55, 1.0]
     )
     canvas.drawRadialGradient(
-        cx: sunX, cy: gnHorizon + 42.0, radius: 185.0,
+        cx: sunX, cy: hz + 44.0, radius: 195.0,
         colors: [withAlpha(haloCol, 0.24), withAlpha(accent, 0.10), rgba(0.0, 0.0, 0.0, 0.0)],
         locations: [0.0, 0.55, 1.0]
     )
 
-    // 6. Dual-Tone Neon Perspective Highway Grid (Anti-Dazzle + Speed-Integrated!)
+    // 6. Dual-Tone Neon Perspective Highway Grid (native full-height down to vh!)
     let neonHot = mixColor(rgba(255.0, 45.0, 149.0), accent, 0.52)
     let neonCyan = rgba(0.0, 245.0, 255.0)
     let boost = 0.74 + spdFrac * 0.36 + nm * 0.25
 
-    // Longitudinal perspective rails (subtle lean shift, dimmed near bottom dock)
     let vpx = 512.0 + lean * 1.1
     var k = -6
     while k <= 6 {
@@ -471,19 +471,18 @@ private func gnDrawScene(
         let railCol = isEdge ? neonCyan : (isCenter ? rgba(255.0, 255.0, 255.0) : neonHot)
         let rAlpha = isEdge ? 0.64 : (isCenter ? 0.16 : 0.32 * boost)
         let rw = isEdge ? 2.1 : 1.2
-        canvas.drawLine(x1: vpx, y1: gnHorizon, x2: xb, y2: 480.0, color: withAlpha(railCol, rAlpha), width: rw, cap: DashLineCap.butt)
+        canvas.drawLine(x1: vpx, y1: hz, x2: xb, y2: vh, color: withAlpha(railCol, rAlpha), width: rw, cap: DashLineCap.butt)
         k = k + 1
     }
 
-    // Horizontal rushing neon waves driven by calm ctx.fx.neonGridPhase (0 km/h = STILL!)
+    let dockFadeStart = vh - 138.0
     var j = 0
-    while j < 11 {
-        let p = gnFrac(toDouble(j) / 11.0 + gridPhase)
+    while j < 12 {
+        let p = gnFrac(toDouble(j) / 12.0 + gridPhase)
         if p >= 0.03 {
             let depth = p * p * (0.58 + 0.42 * p)
-            let yy = gnHorizon + (480.0 - gnHorizon) * depth
-            // Foreground anti-dazzle envelope: brightest in open mid-road (260..342), softly dims under dock (y > 342)
-            let dockFade = yy <= 342.0 ? 1.0 : dLerp(1.0, 0.26, dClamp((yy - 342.0) / 92.0, 0.0, 1.0))
+            let yy = hz + (vh - hz) * depth
+            let dockFade = yy <= dockFadeStart ? 1.0 : dLerp(1.0, 0.26, dClamp((yy - dockFadeStart) / 96.0, 0.0, 1.0))
             let a = dClamp((0.18 + 0.68 * p) * boost * dockFade, 0.0, 0.92)
             let lw = 1.0 + 1.8 * p
             let rowCol = j % 3 == 0 ? mixColor(neonCyan, neonHot, 0.42) : neonHot
@@ -493,10 +492,9 @@ private func gnDrawScene(
         j = j + 1
     }
 
-    // Blazing Neon Horizon Laser Strip
-    canvas.fillRect(rect: DashRect(x: 0.0, y: gnHorizon - 8.0, width: 1024.0, height: 16.0), color: withAlpha(neonHot, 0.24 + 0.14 * nm))
-    canvas.fillRect(rect: DashRect(x: 0.0, y: gnHorizon - 1.5, width: 1024.0, height: 3.0), color: withAlpha(neonHot, 0.95))
-    canvas.fillRect(rect: DashRect(x: 0.0, y: gnHorizon - 0.5, width: 1024.0, height: 1.1), color: rgba(255.0, 250.0, 255.0, 0.85))
+    canvas.fillRect(rect: DashRect(x: 0.0, y: hz - 8.0, width: 1024.0, height: 16.0), color: withAlpha(neonHot, 0.24 + 0.14 * nm))
+    canvas.fillRect(rect: DashRect(x: 0.0, y: hz - 1.5, width: 1024.0, height: 3.0), color: withAlpha(neonHot, 0.95))
+    canvas.fillRect(rect: DashRect(x: 0.0, y: hz - 0.5, width: 1024.0, height: 1.1), color: rgba(255.0, 250.0, 255.0, 0.85))
 }
 
 // MARK: - Top-Right Synced Neon Tribute Header ("Wayne feat. Gemini Neon")
@@ -519,22 +517,22 @@ private func gnDrawTopRightTribute(canvas: DashCanvas, _ spdMid: DashColor, _ sp
 
 // MARK: - Hero Speed Numeral (Right-Anchored · 0–72 km/h Neon Spectrum)
 
-private func gnDrawSpeedHero(canvas: DashCanvas, _ s: TelemetrySnapshot, _ mode: Int, _ accent: DashColor, _ spdMid: DashColor, _ spdBot: DashColor, _ spdFrac: Double, _ musicMix: Double, _ t: Double, _ nm: Double) {
+private func gnDrawSpeedHero(canvas: DashCanvas, _ s: TelemetrySnapshot, _ mode: Int, _ accent: DashColor, _ spdMid: DashColor, _ spdBot: DashColor, _ spdFrac: Double, _ musicMix: Double, _ t: Double, _ nm: Double, _ extraY: Double) {
     let lock = gnLockGlyph(mode)
     let glyph = lock != "" ? lock : dashboardSpeedText(s)
     let isLocked = lock != ""
-    var size = dLerp(290.0, 260.0, musicMix)
+    let boost600 = extraY > 40.0 ? 1.08 : 1.0
+    var size = dLerp(290.0, 260.0, musicMix) * boost600
     if strLen(glyph) >= 3 {
-        size = dLerp(222.0, 206.0, musicMix)
+        size = dLerp(222.0, 206.0, musicMix) * boost600
     } else if isLocked {
-        size = dLerp(310.0, 276.0, musicMix)
+        size = dLerp(310.0, 276.0, musicMix) * boost600
     }
-    let cy = dLerp(202.0, 194.0, musicMix)
+    let cy = dLerp(202.0, 194.0, musicMix) + extraY * 0.44
     let nx = 986.0 + dSin(t * 72.0) * 2.4 * nm
     let activeMid = isLocked ? accent : spdMid
     let activeBot = isLocked ? mixColor(accent, rgba(20.0, 10.0, 40.0), 0.25) : spdBot
 
-    // High-speed Neon Chromatic Aberration Split (ramps up 56..72 km/h or Nitro!)
     let overdrive = isLocked ? 0.0 : dClamp((s.speedKmh - 56.0) / 16.0, 0.0, 1.0)
     let chroma = dMax(overdrive, nm)
     if chroma > 0.02 {
@@ -550,8 +548,7 @@ private func gnDrawSpeedHero(canvas: DashCanvas, _ s: TelemetrySnapshot, _ mode:
         skew: 0.14, align: DashTextAlign.right, kern: -0.015 * size, horizontal: false
     )
 
-    // Unit + Calibrated Neon Speed Bar right underneath
-    let unitY = dLerp(320.0, 308.0, musicMix)
+    let unitY = dLerp(320.0, 308.0, musicMix) + extraY * 0.68
     let unitText = isLocked ? gnGearName(mode) : "KM/H"
     gnCrispText(canvas, unitText, nx, unitY, 20.0, DashFontWeight.heavy, withAlpha(activeMid, 0.98), DashTextAlign.right, 0.14, 3.0, withAlpha(activeMid, 0.72))
 
@@ -741,42 +738,47 @@ private func gnDrawBottomDock(canvas: DashCanvas, _ ctx: DashThemeContext, _ s: 
 
 // MARK: - Preserved 1.20s SPORT Neon-Blinds Entry Cinema (mode == 4 ONLY!)
 
-private func gnSportCinema(canvas: DashCanvas, _ el: Double) {
+private func gnSportCinema(canvas: DashCanvas, _ el: Double, _ vh: Double) {
     let cA = rgba(255.0, 45.0, 149.0)
     let cB = rgba(95.0, 246.0, 255.0)
+    let barH = vh / 7.0
     canvas.setFontDesign(design: DashFontDesign.mecha)
     if el < 0.26 {
         let p1 = smoothstep(dClamp(el / 0.26, 0.0, 1.0))
         let w = 1024.0 * p1
         var i = 0
         while i < 7 {
-            let yy = toDouble(i) * (480.0 / 7.0)
+            let yy = toDouble(i) * barH
             if i % 2 == 0 {
-                canvas.fillRect(rect: DashRect(x: 0.0, y: yy, width: w, height: 480.0 / 7.0 + 0.6), color: cA)
+                canvas.fillRect(rect: DashRect(x: 0.0, y: yy, width: w, height: barH + 0.6), color: cA)
             } else {
-                canvas.fillRect(rect: DashRect(x: 1024.0 - w, y: yy, width: w, height: 480.0 / 7.0 + 0.6), color: cB)
+                canvas.fillRect(rect: DashRect(x: 1024.0 - w, y: yy, width: w, height: barH + 0.6), color: cB)
             }
             i = i + 1
         }
     } else if el < 0.86 {
-        canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0), color: rgba(12.0, 3.0, 26.0))
+        canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: vh), color: rgba(12.0, 3.0, 26.0))
+        let extraY = vh - 480.0
+        let cHz = 322.0 + extraY * 0.62
+        let groundH = vh - cHz
+        let midY = extraY * 0.45
         let pp = (el - 0.26) / 0.60
         let conv = smoothstep(dClamp(pp / 0.75, 0.0, 1.0))
-        canvas.drawRadialGradient(cx: 190.0, cy: 322.0, radius: 240.0, colors: [rgba(255.0, 170.0, 110.0, 0.42), rgba(255.0, 45.0, 149.0, 0.0)], locations: [0.0, 1.0])
-        gnDrawSun(canvas, 190.0, 322.0, 130.0, rgba(255.0, 236.0, 98.0), rgba(255.0, 136.0, 52.0), rgba(255.0, 32.0, 62.0), rgba(18.0, 4.0, 31.0))
-        canvas.fillRect(rect: DashRect(x: 0.0, y: 322.0, width: 1024.0, height: 158.0), color: rgba(18.0, 4.0, 31.0))
-        canvas.fillRect(rect: DashRect(x: 0.0, y: 320.5, width: 1024.0, height: 2.6), color: rgba(255.0, 45.0, 149.0, 0.90))
+        canvas.drawRadialGradient(cx: 190.0, cy: cHz, radius: 240.0, colors: [rgba(255.0, 170.0, 110.0, 0.42), rgba(255.0, 45.0, 149.0, 0.0)], locations: [0.0, 1.0])
+        gnDrawSun(canvas, 190.0, cHz, 130.0, cHz, rgba(255.0, 236.0, 98.0), rgba(255.0, 136.0, 52.0), rgba(255.0, 32.0, 62.0), rgba(18.0, 4.0, 31.0))
+        canvas.fillRect(rect: DashRect(x: 0.0, y: cHz, width: 1024.0, height: groundH), color: rgba(18.0, 4.0, 31.0))
+        canvas.fillRect(rect: DashRect(x: 0.0, y: cHz - 1.5, width: 1024.0, height: 2.6), color: rgba(255.0, 45.0, 149.0, 0.90))
         var j = 0
         while j < 4 {
             let pj = toDouble(j + 1) / 4.0
-            let yy = 322.0 + 158.0 * pj * pj
+            let yy = cHz + groundH * pj * pj
             canvas.fillRect(rect: DashRect(x: 0.0, y: yy, width: 1024.0, height: 1.0 + toDouble(j) * 0.5), color: rgba(255.0, 45.0, 149.0, 0.26 + 0.10 * toDouble(j)))
             j = j + 1
         }
         var k = 0
         while k <= 10 {
             let xb = 512.0 + (toDouble(k) - 5.0) * 150.0
-            canvas.drawLine(x1: 512.0, y1: 322.0, x2: xb, y2: 480.0, color: rgba(255.0, 45.0, 149.0, 0.50), width: 1.4, cap: DashLineCap.butt)
+            canvas.drawLine(x1: 512.0, y1: cHz, x2: xb, y2: vh, color: rgba(255.0, 45.0, 149.0, 0.50), width: 1.4, cap: DashLineCap.butt)
             k = k + 1
         }
         let amp = dLerp(30.0, 0.0, conv)
@@ -784,36 +786,36 @@ private func gnSportCinema(canvas: DashCanvas, _ el: Double) {
         let sc = dLerp(1.05, 1.0, smoothstep(dClamp(pp / 0.45, 0.0, 1.0)))
         let ghostA = 0.75 * (1.0 - conv * 0.9)
         canvas.save()
-        canvas.translate(dx: 612.0, dy: 240.0)
+        canvas.translate(dx: 612.0, dy: 240.0 + midY)
         canvas.scale(sx: sc, sy: sc)
-        canvas.translate(dx: -612.0, dy: -240.0)
+        canvas.translate(dx: -612.0, dy: -(240.0 + midY))
         if ghostA > 0.02 {
-            canvas.drawText(text: "ZEEHO", x: 612.0 + amp + jit, y: 136.0, size: 106.0, weight: DashFontWeight.heavy, color: rgba(95.0, 246.0, 255.0, ghostA), align: DashTextAlign.center, skew: 0.16)
-            canvas.drawText(text: "SPORT", x: 612.0 - amp + jit, y: 244.0, size: 148.0, weight: DashFontWeight.heavy, color: rgba(255.0, 45.0, 149.0, ghostA), align: DashTextAlign.center, skew: 0.16)
+            canvas.drawText(text: "ZEEHO", x: 612.0 + amp + jit, y: 136.0 + midY, size: 106.0, weight: DashFontWeight.heavy, color: rgba(95.0, 246.0, 255.0, ghostA), align: DashTextAlign.center, skew: 0.16)
+            canvas.drawText(text: "SPORT", x: 612.0 - amp + jit, y: 244.0 + midY, size: 148.0, weight: DashFontWeight.heavy, color: rgba(255.0, 45.0, 149.0, ghostA), align: DashTextAlign.center, skew: 0.16)
         }
         canvas.drawGradientText(
-            text: "ZEEHO", x: 612.0, y: 136.0, size: 106.0,
+            text: "ZEEHO", x: 612.0, y: 136.0 + midY, size: 106.0,
             colors: [rgba(255.0, 255.0, 255.0), rgba(184.0, 246.0, 255.0), rgba(95.0, 246.0, 255.0)],
             glowColor: rgba(95.0, 246.0, 255.0, 0.75), skew: 0.16, align: DashTextAlign.center, kern: -2.0, horizontal: false
         )
         canvas.drawGradientText(
-            text: "SPORT", x: 612.0, y: 244.0, size: 148.0,
+            text: "SPORT", x: 612.0, y: 244.0 + midY, size: 148.0,
             colors: [rgba(255.0, 228.0, 92.0), rgba(255.0, 154.0, 60.0), rgba(255.0, 45.0, 149.0), rgba(255.0, 24.0, 72.0)],
             glowColor: rgba(255.0, 45.0, 149.0, 0.85), skew: 0.16, align: DashTextAlign.center, kern: -2.0, horizontal: false
         )
         canvas.restore()
-        canvas.drawText(text: "GEAR S · ZEEHO SPORT", x: 612.0, y: 442.0, size: 15.0, weight: DashFontWeight.bold, color: rgba(95.0, 246.0, 255.0, 0.95), align: DashTextAlign.center, glowColor: rgba(95.0, 246.0, 255.0, 0.45), kern: 6.0)
+        canvas.drawText(text: "GEAR S · ZEEHO SPORT", x: 612.0, y: vh - 38.0, size: 15.0, weight: DashFontWeight.bold, color: rgba(95.0, 246.0, 255.0, 0.95), align: DashTextAlign.center, glowColor: rgba(95.0, 246.0, 255.0, 0.45), kern: 6.0)
         canvas.drawText(text: "GEMINI NEON · OVERDRIVE", x: 512.0, y: 36.0, size: 12.5, weight: DashFontWeight.bold, color: rgba(255.0, 107.0, 214.0, 0.92), align: DashTextAlign.center, kern: 7.0)
     } else {
         let p3 = smoothstep(dClamp((el - 0.86) / 0.34, 0.0, 1.0))
         let w = 1024.0 * (1.0 - p3)
         var i = 0
         while i < 7 {
-            let yy = toDouble(i) * (480.0 / 7.0)
+            let yy = toDouble(i) * barH
             if i % 2 == 0 {
-                canvas.fillRect(rect: DashRect(x: 0.0, y: yy, width: w, height: 480.0 / 7.0 + 0.6), color: cA)
+                canvas.fillRect(rect: DashRect(x: 0.0, y: yy, width: w, height: barH + 0.6), color: cA)
             } else {
-                canvas.fillRect(rect: DashRect(x: 1024.0 - w, y: yy, width: w, height: 480.0 / 7.0 + 0.6), color: cB)
+                canvas.fillRect(rect: DashRect(x: 1024.0 - w, y: yy, width: w, height: barH + 0.6), color: cB)
             }
             i = i + 1
         }
@@ -831,8 +833,12 @@ public func drawOutrunTheme(
     let ctx = beginReactiveThemeFrame(themeKey: "outrun", canvas: canvas, state: reactiveFX, powerFX: powerFX, s: s)
     let stage = resolveResponsiveStage(ctx: ctx, policy: UpperLayoutPolicy.expandHeroWhenNoNav)
     let work = stage.workRect
+    let is600 = (work.height / dMax(1.0, work.width)) > 0.52
+    let vh = is600 ? 600.0 : 480.0
+    let extraY = vh - 480.0
+    let hz = is600 ? 310.0 : gnHorizon
     let sx = work.width / 1024.0
-    let sy = work.height / 480.0
+    let sy = work.height / vh
 
     let mode = gnModeFromGear(ctx.effectiveGear)
     let isSport = mode == 4
@@ -866,8 +872,8 @@ public func drawOutrunTheme(
     canvas.translate(dx: work.minX, dy: work.minY)
     canvas.scale(sx: sx, sy: sy)
 
-    // 1. 24h Diurnal Celestial Sky + Mountains + Anti-Dazzle Speed-Linked Neon Grid
-    gnDrawScene(canvas, hr, seasonShift, skyMode, t, ctx.fx.neonGridPhase, spdFrac, nm, lean, accent)
+    // 1. 24h Diurnal Celestial Sky + Mountains + Anti-Dazzle Speed-Linked Neon Grid (native 480 & 600!)
+    gnDrawScene(canvas, hr, seasonShift, skyMode, t, ctx.fx.neonGridPhase, spdFrac, nm, lean, accent, vh, hz)
 
     // 2. Top-Right Synced Neon Tribute Header ("Wayne feat. Gemini Neon")
     gnDrawTopRightTribute(canvas, gnLockGlyph(mode) != "" ? accent : spdMid, spdFrac)
@@ -875,34 +881,48 @@ public func drawOutrunTheme(
     // 3. Left Zone: Open-Sky Gear Hero <-> Spacious Translucent Commuter Music Stage
     let aRide = 1.0 - smoothstep(dClamp(musicMix / 0.55, 0.0, 1.0))
     if aRide > 0.02 {
+        canvas.save()
+        canvas.translate(dx: 0.0, dy: extraY * 0.22)
         gnDrawRidingLeft(canvas, mode, accent, aRide)
+        canvas.restore()
     }
     let aMus = smoothstep(dClamp((musicMix - 0.20) / 0.65, 0.0, 1.0))
     if aMus > 0.02 {
+        canvas.save()
+        canvas.translate(dx: 0.0, dy: extraY * 0.34)
         gnDrawMusicStage(canvas, ctx, s, accent, t, aMus)
+        canvas.restore()
     }
 
     // 4. Right Hero Speed Numeral (0–72 km/h Neon Spectrum)
-    gnDrawSpeedHero(canvas, s, mode, accent, spdMid, spdBot, spdFrac, musicMix, t, nm)
+    gnDrawSpeedHero(canvas, s, mode, accent, spdMid, spdBot, spdFrac, musicMix, t, nm, extraY)
 
-    // 5. Bottom Full-Width Translucent Telemetry Dock (Zero shrinking in music mode!)
+    // 5. Bottom Full-Width Translucent Telemetry Dock (flush to bottom on both 480 & 600!)
+    canvas.save()
+    canvas.translate(dx: 0.0, dy: extraY)
     gnDrawBottomDock(canvas, ctx, s, mode, accent, kw, isRegen, skyLabel)
+    canvas.restore()
 
-    // 6. Preserved 1.20s SPORT Neon-Blinds Entry Cinema
+    // 6. Preserved 1.20s SPORT Neon-Blinds Entry Cinema (native full-height on both 480 & 600!)
     if isSport && ctx.effectiveGear.hasData && ctx.fx.gearShiftElapsedSec >= 0.0 && ctx.fx.gearShiftElapsedSec < 1.2 {
-        gnSportCinema(canvas, ctx.fx.gearShiftElapsedSec)
+        gnSportCinema(canvas, ctx.fx.gearShiftElapsedSec, vh)
     }
     canvas.restore()
 }
 
-// MARK: - Preserved Sunset-Flare & Neon Speed-Line Nitro (Zero Side Pillars)
+// MARK: - Preserved Sunset-Flare & Neon Speed-Line Nitro (Zero Side Pillars, Native 480 & 600)
 
 public func drawOutrunNitro(canvas: DashCanvas, ctx: NitroEffectContext) {
     let nm = dClamp(ctx.fx.activeMix, 0.0, 1.0)
     if nm <= 0.01 { return }
     let sp = ctx.screen
-    let sx = (sp.width - sp.leftInset - sp.rightInset) / 1024.0
-    let sy = (sp.height - sp.topInset - sp.bottomInset) / 480.0
+    let wW = sp.width - sp.leftInset - sp.rightInset
+    let wH = sp.height - sp.topInset - sp.bottomInset
+    let is600 = (wH / dMax(1.0, wW)) > 0.52
+    let vh = is600 ? 600.0 : 480.0
+    let hz = is600 ? 310.0 : gnHorizon
+    let sx = wW / 1024.0
+    let sy = wH / vh
     let mode = gnModeFromGear(ctx.s.vehicleGear)
     let acc = gnGearAccent(mode)
     let nt = ctx.fx.effectTime
@@ -913,22 +933,22 @@ public func drawOutrunNitro(canvas: DashCanvas, ctx: NitroEffectContext) {
     canvas.scale(sx: sx, sy: sy)
 
     if nt >= 0.0 && nt < 0.14 {
-        canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 480.0), color: rgba(255.0, 240.0, 255.0, (1.0 - nt / 0.14) * 0.28))
+        canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: vh), color: rgba(255.0, 240.0, 255.0, (1.0 - nt / 0.14) * 0.28))
     }
     canvas.drawRadialGradient(
-        cx: 480.0, cy: gnHorizon, radius: 260.0,
+        cx: 480.0, cy: hz, radius: 260.0,
         colors: [rgba(255.0, 214.0, 120.0, 0.40 * nm), rgba(255.0, 110.0, 120.0, 0.18 * nm), rgba(255.0, 45.0, 149.0, 0.0)],
         locations: [0.0, 0.6, 1.0]
     )
-    canvas.fillRect(rect: DashRect(x: 0.0, y: 238.0, width: 1024.0, height: 20.0), color: rgba(95.0, 246.0, 255.0, 0.22 * nm))
-    canvas.fillRect(rect: DashRect(x: 0.0, y: 245.0, width: 1024.0, height: 5.0), color: rgba(255.0, 45.0, 149.0, 0.85 * nm))
-    canvas.fillRect(rect: DashRect(x: 0.0, y: 246.8, width: 1024.0, height: 2.2), color: rgba(255.0, 255.0, 255.0, 0.85 * nm))
+    canvas.fillRect(rect: DashRect(x: 0.0, y: hz - 10.0, width: 1024.0, height: 20.0), color: rgba(95.0, 246.0, 255.0, 0.22 * nm))
+    canvas.fillRect(rect: DashRect(x: 0.0, y: hz - 3.0, width: 1024.0, height: 5.0), color: rgba(255.0, 45.0, 149.0, 0.85 * nm))
+    canvas.fillRect(rect: DashRect(x: 0.0, y: hz - 1.2, width: 1024.0, height: 2.2), color: rgba(255.0, 255.0, 255.0, 0.85 * nm))
 
     var i = 0
     while i < 18 {
         let top = i % 2 == 0
-        let yA = top ? 26.0 : 272.0
-        let yB = top ? 222.0 : 452.0
+        let yA = top ? 26.0 : (hz + 24.0)
+        let yB = top ? (hz - 26.0) : (vh - 28.0)
         let ph = gnFrac(nt * (1.7 + gnHash(i + 5) * 1.3) + gnHash(i + 21))
         let len = 90.0 + 240.0 * gnHash(i + 33)
         let x = 1040.0 - ph * (1024.0 + len)
@@ -943,7 +963,7 @@ public func drawOutrunNitro(canvas: DashCanvas, ctx: NitroEffectContext) {
     }
 
     canvas.fillRect(rect: DashRect(x: 0.0, y: 0.0, width: 1024.0, height: 3.0), color: rgba(95.0, 246.0, 255.0, 0.82 * nm))
-    canvas.fillRect(rect: DashRect(x: 0.0, y: 477.0, width: 1024.0, height: 3.0), color: rgba(255.0, 45.0, 149.0, 0.82 * nm))
+    canvas.fillRect(rect: DashRect(x: 0.0, y: vh - 3.0, width: 1024.0, height: 3.0), color: rgba(255.0, 45.0, 149.0, 0.82 * nm))
     let bl = 26.0 + 8.0 * nm
     let cy = rgba(95.0, 246.0, 255.0, 0.85 * nm)
     let pk = rgba(255.0, 45.0, 149.0, 0.85 * nm)
@@ -951,15 +971,15 @@ public func drawOutrunNitro(canvas: DashCanvas, ctx: NitroEffectContext) {
     canvas.fillRect(rect: DashRect(x: 14.0, y: 14.0, width: 2.4, height: bl), color: cy)
     canvas.fillRect(rect: DashRect(x: 1010.0 - bl, y: 14.0, width: bl, height: 2.4), color: cy)
     canvas.fillRect(rect: DashRect(x: 1007.6, y: 14.0, width: 2.4, height: bl), color: cy)
-    canvas.fillRect(rect: DashRect(x: 14.0, y: 463.6, width: bl, height: 2.4), color: pk)
-    canvas.fillRect(rect: DashRect(x: 14.0, y: 466.0 - bl, width: 2.4, height: bl), color: pk)
-    canvas.fillRect(rect: DashRect(x: 1010.0 - bl, y: 463.6, width: bl, height: 2.4), color: pk)
-    canvas.fillRect(rect: DashRect(x: 1007.6, y: 466.0 - bl, width: 2.4, height: bl), color: pk)
+    canvas.fillRect(rect: DashRect(x: 14.0, y: vh - 16.4, width: bl, height: 2.4), color: pk)
+    canvas.fillRect(rect: DashRect(x: 14.0, y: vh - 14.0 - bl, width: 2.4, height: bl), color: pk)
+    canvas.fillRect(rect: DashRect(x: 1010.0 - bl, y: vh - 16.4, width: bl, height: 2.4), color: pk)
+    canvas.fillRect(rect: DashRect(x: 1007.6, y: vh - 14.0 - bl, width: 2.4, height: bl), color: pk)
 
     var k = 0
     while k < 3 {
         let w2 = 260.0 * nm * (0.55 + 0.45 * dSin(nt * 9.0 + toDouble(k) * 1.9))
-        canvas.fillRect(rect: DashRect(x: 760.0 - w2, y: 448.0 + toDouble(k) * 6.0, width: w2, height: 2.0), color: withAlpha(acc, 0.55 * nm))
+        canvas.fillRect(rect: DashRect(x: 760.0 - w2, y: vh - 32.0 + toDouble(k) * 6.0, width: w2, height: 2.0), color: withAlpha(acc, 0.55 * nm))
         k = k + 1
     }
     canvas.restore()

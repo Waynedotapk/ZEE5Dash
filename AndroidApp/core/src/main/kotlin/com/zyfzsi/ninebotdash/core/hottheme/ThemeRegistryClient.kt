@@ -329,8 +329,14 @@ class ThemeRegistryClient(
             )
         }
         val branches = listOf(cfg.registryBranch, GitAccelerationConfig.FALLBACK_REGISTRY_BRANCH).distinct()
+        val cleanSub = runCatching { GitRepoLocator.normalizeSubpath(entry.subpath) }.getOrDefault("")
+        val repoPreviewPath = if (cleanSub.isNotEmpty() && !previewPath.startsWith("$cleanSub/")) {
+            GitRepoLocator.joinRepoPath(cleanSub, previewPath)
+        } else {
+            previewPath
+        }
         for (branch in branches) {
-            val candidates = accelerator.buildRawFileCandidates(repoSource, branch, previewPath)
+            val candidates = accelerator.buildRawFileCandidates(repoSource, branch, repoPreviewPath)
             try {
                 val fetched = accelerator.fetchWithFailover(
                     candidates = candidates,
@@ -666,21 +672,20 @@ class ThemeRegistryClient(
         installed: List<InstalledHotTheme>,
         forceRefresh: Boolean = true
     ): Map<String, ThemeRegistryEntry> {
-        val onlineInstalled = installed.filter {
-            it.sourceKind == HotThemeSourceKind.REGISTRY || it.sourceKind == HotThemeSourceKind.GIT
-        }
-        if (onlineInstalled.isEmpty()) return emptyMap()
+        if (installed.isEmpty()) return emptyMap()
 
         val updates = LinkedHashMap<String, ThemeRegistryEntry>()
         var registryKnownIds = emptySet<String>()
         try {
             val reg = fetchRegistryIndex(forceRefresh = forceRefresh)
-            updates.putAll(availableUpdates(onlineInstalled, reg.index))
+            // Match ALL installed themes (including bundled GIT, REGISTRY, and sideloaded .nd ZIP)
+            // against the official ZEE5Dash-Themes registry index so every Waynedotapk theme gets OTA updates!
+            updates.putAll(availableUpdates(installed, reg.index))
             registryKnownIds = reg.index.themes.map { it.installId }.toSet()
         } catch (_: Exception) {
         }
 
-        for (item in onlineInstalled) {
+        for (item in installed) {
             if (item.sourceKind == HotThemeSourceKind.GIT && item.installId !in registryKnownIds) {
                 checkDirectGitThemeUpdate(item)?.let { updates[item.installId] = it }
             }

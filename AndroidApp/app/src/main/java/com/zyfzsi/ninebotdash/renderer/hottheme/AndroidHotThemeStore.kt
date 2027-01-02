@@ -43,88 +43,35 @@ class AndroidHotThemeStore(private val baseDir: File) {
 
         val BUNDLED_AE5I_THEMES: List<BundledThemeAsset> = listOf(
             BundledThemeAsset(
-                slug = "lfa_zeeho_sport",
-                installId = "hot.waynedotapk.lfa_zeeho_sport",
-                repoUrl = "https://github.com/Waynedotapk/ninebot-theme-lfa-cluster"
-            ),
-            BundledThemeAsset(
-                slug = "lfa_cluster",
-                installId = "hot.waynedotapk.lfa_cluster",
-                repoUrl = "https://github.com/Waynedotapk/ninebot-theme-lfa-cluster"
-            ),
-            BundledThemeAsset(
-                slug = "zeeho_lyric",
-                installId = "hot.waynedotapk.zeeho_lyric",
-                repoUrl = "https://github.com/Waynedotapk/ninebot-theme-zeeho-lyric"
-            ),
-            BundledThemeAsset(
-                slug = "night_rotor",
-                installId = "hot.waynedotapk.night_rotor",
-                repoUrl = "https://github.com/Waynedotapk/ZEE5Dash"
-            ),
-            BundledThemeAsset(
-                slug = "aero_weather",
-                installId = "hot.waynedotapk.aero_weather",
-                repoUrl = "https://github.com/Waynedotapk/ZEE5Dash"
-            ),
-            BundledThemeAsset(
-                slug = "material_weather",
-                installId = "hot.waynedotapk.material_weather",
-                repoUrl = "https://github.com/Waynedotapk/ZEE5Dash"
+                slug = "outrun",
+                installId = "hot.waynedotapk.outrun",
+                repoUrl = "https://github.com/Waynedotapk/ZEE5Dash-Themes"
             ),
             BundledThemeAsset(
                 slug = "solar_eclipse",
                 installId = "hot.waynedotapk.solar_eclipse",
-                repoUrl = "https://github.com/Waynedotapk/ZEE5Dash"
+                repoUrl = "https://github.com/Waynedotapk/ZEE5Dash-Themes"
             ),
-            // MUSE circular mechanical dials (5)
-            BundledThemeAsset("vanta", "hot.waynedotapk.vanta", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("axiom", "hot.waynedotapk.axiom", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("ronin", "hot.waynedotapk.ronin", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("spectra", "hot.waynedotapk.spectra", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("monolith", "hot.waynedotapk.monolith", "https://github.com/Waynedotapk/ZEE5Dash"),
-            // MUSE retro automotive analog pointer family (6)
-            BundledThemeAsset("gt", "hot.waynedotapk.gt", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("muscle", "hot.waynedotapk.muscle", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("rocket", "hot.waynedotapk.rocket", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("walnut", "hot.waynedotapk.walnut", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("mini", "hot.waynedotapk.mini", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("rallye", "hot.waynedotapk.rallye", "https://github.com/Waynedotapk/ZEE5Dash"),
-            // MUSE graphic & right-anchored digital family (13)
-            BundledThemeAsset("transit", "hot.waynedotapk.transit", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("nocturne", "hot.waynedotapk.nocturne", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("ferro", "hot.waynedotapk.ferro", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("asphalt", "hot.waynedotapk.asphalt", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("telemetry", "hot.waynedotapk.telemetry", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("op", "hot.waynedotapk.op", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("livery", "hot.waynedotapk.livery", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("topo", "hot.waynedotapk.topo", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("noir", "hot.waynedotapk.noir", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("grid", "hot.waynedotapk.grid", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("tide", "hot.waynedotapk.tide", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("outrun", "hot.waynedotapk.outrun", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("comic", "hot.waynedotapk.comic", "https://github.com/Waynedotapk/ZEE5Dash"),
-            // Iconic Motorsport Livery & Performance Cluster family (8)
-            BundledThemeAsset("gulf_gt40", "hot.waynedotapk.gulf_gt40", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("martini_917", "hot.waynedotapk.martini_917", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("jps_lotus72", "hot.waynedotapk.jps_lotus72", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("alitalia_stratos", "hot.waynedotapk.alitalia_stratos", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("marlboro_mp4", "hot.waynedotapk.marlboro_mp4", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("veilside_rx7", "hot.waynedotapk.veilside_rx7", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("bayside_r34", "hot.waynedotapk.bayside_r34", "https://github.com/Waynedotapk/ZEE5Dash"),
-            BundledThemeAsset("rally_555", "hot.waynedotapk.rally_555", "https://github.com/Waynedotapk/ZEE5Dash")
+            BundledThemeAsset(
+                slug = "lfa_zeeho_sport",
+                installId = "hot.waynedotapk.lfa_zeeho_sport",
+                repoUrl = "https://github.com/Waynedotapk/ZEE5Dash-Themes"
+            ),
+            BundledThemeAsset(
+                slug = "lfa_cluster",
+                installId = "hot.waynedotapk.lfa_cluster",
+                repoUrl = "https://github.com/Waynedotapk/ZEE5Dash-Themes"
+            )
         )
 
         val BUNDLED_INSTALL_IDS: Set<String> = BUNDLED_AE5I_THEMES.map { it.installId }.toSet()
 
         /** Default core favorites shown on the Cockpit quick-strip on a fresh install. */
         val DEFAULT_FAVORITE_IDS: List<String> = listOf(
+            "hot.waynedotapk.outrun",
+            "hot.waynedotapk.solar_eclipse",
             "hot.waynedotapk.lfa_zeeho_sport",
-            "hot.waynedotapk.lfa_cluster",
-            "hot.waynedotapk.zeeho_lyric",
-            "hot.waynedotapk.night_rotor",
-            "hot.waynedotapk.walnut",
-            "hot.waynedotapk.rallye"
+            "hot.waynedotapk.lfa_cluster"
         )
         /** Compare dot-separated semantic versions (`a` vs `b`); returns >0 if `a > b`. */
         fun compareSemver(a: String, b: String): Int {

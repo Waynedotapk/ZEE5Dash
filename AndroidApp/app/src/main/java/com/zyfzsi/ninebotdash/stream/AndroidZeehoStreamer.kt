@@ -776,7 +776,8 @@ internal class AndroidZeehoPxcConnection(
                     val reportedW = bb.short.toInt() and 0xFFFF
                     val reportedH = bb.short.toInt() and 0xFFFF
                     val reported = ZeehoFrameSize(reportedW, reportedH)
-                    val negotiated = ZeehoFrameSize.negotiateSixTwoInch(reported)
+                    val requested = ZeehoFrameSize(displayWidth, displayHeight)
+                    val negotiated = ZeehoFrameSize.resolveForRequestedSize(reported, requested)
                         ?: throw IOException("ZEEHO仪表不支持上报尺寸：$reported")
                     if (!identified.await(5, TimeUnit.SECONDS)) {
                         throw IOException("媒体配置早于有效仪表身份")
@@ -797,7 +798,7 @@ internal class AndroidZeehoPxcConnection(
                     output.write(ZeehoPxcProtocol.encodeAuxiliary(0x11, req.token, cfgPayload))
                     output.flush()
                     configured = true
-                    onLog("ZEEHO媒体身份校验通过：仪表上报 $reported -> 回应 H.264 / $negotiated")
+                    onLog("ZEEHO媒体身份校验通过：仪表上报 $reported · App设置 $requested -> 回应 H.264 / $negotiated")
                 }
                 0x70 -> {
                     if (!configured) throw IOException("仪表在媒体配置完成前请求启动")
@@ -1346,7 +1347,7 @@ class AndroidZeehoStreamer(private val appContext: Context) {
                 }
                 val pullWaitMs = pendingPullWaitMs
 
-                val frameBitmap = waitAndSnapshotLatestBitmap(gen, sessionGen, conn) { w, h ->
+                val frameBitmap = waitAndSnapshotLatestBitmap(gen, sessionGen, conn, size.width, size.height) { w, h ->
                     val existing = sessionEncodeBitmap
                     if (existing != null && existing.width == w && existing.height == h) {
                         existing to sessionEncodeCanvas!!
@@ -1554,24 +1555,34 @@ class AndroidZeehoStreamer(private val appContext: Context) {
         gen: Long,
         sessionGen: Long,
         conn: AndroidZeehoPxcConnection,
+        targetWidth: Int,
+        targetHeight: Int,
         acquireSessionBuffer: (width: Int, height: Int) -> Pair<Bitmap, Canvas>
     ): Bitmap? {
         val deadlineMs = SystemClock.elapsedRealtime() + 2_000L
+        fun copyIntoTarget(src: Bitmap): Bitmap {
+            val (eb, canvas) = acquireSessionBuffer(targetWidth, targetHeight)
+            if (src.width == targetWidth && src.height == targetHeight) {
+                canvas.drawBitmap(src, 0f, 0f, null)
+            } else {
+                val srcRect = android.graphics.Rect(0, 0, src.width, src.height)
+                val dstRect = android.graphics.Rect(0, 0, targetWidth, targetHeight)
+                val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+                canvas.drawBitmap(src, srcRect, dstRect, paint)
+            }
+            return eb
+        }
         while (isCurrent(gen) && SystemClock.elapsedRealtime() < deadlineMs) {
             synchronized(frameLock) {
                 val sb = stagingBitmap
                 if (hasFrame && latestFrameGen == sessionGen && sb != null) {
-                    val (eb, canvas) = acquireSessionBuffer(sb.width, sb.height)
-                    canvas.drawBitmap(sb, 0f, 0f, null)
-                    return eb
+                    return copyIntoTarget(sb)
                 }
                 val waitMs = min(200L, max(1L, deadlineMs - SystemClock.elapsedRealtime()))
                 runCatching { frameLock.wait(waitMs) }
                 val sbAfter = stagingBitmap
                 if (isCurrent(gen) && hasFrame && latestFrameGen == sessionGen && sbAfter != null) {
-                    val (eb, canvas) = acquireSessionBuffer(sbAfter.width, sbAfter.height)
-                    canvas.drawBitmap(sbAfter, 0f, 0f, null)
-                    return eb
+                    return copyIntoTarget(sbAfter)
                 }
             }
             runCatching { conn.checkHealth() }.onFailure { return null }

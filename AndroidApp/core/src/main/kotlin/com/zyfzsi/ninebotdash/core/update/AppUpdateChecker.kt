@@ -99,11 +99,16 @@ data class AppSemanticVersion(
             if (prereleasePart != null) {
                 val parts = prereleasePart.split('.')
                 if (parts.isEmpty()) return null
-                for (p in parts) {
-                    if (p.isEmpty() || !p.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' }) {
-                        return null
+                // ZEE5Dash official stable edition suffix ("-zee5") is NOT a SemVer prerelease,
+                // so "1.8.17-zee5" compares equal to stable "1.8.17" and satisfies minAppVersion="1.8.17".
+                val isOfficialEditionSuffix = parts.size == 1 && parts[0].equals("zee5", ignoreCase = true)
+                if (!isOfficialEditionSuffix) {
+                    for (p in parts) {
+                        if (p.isEmpty() || !p.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' }) {
+                            return null
+                        }
+                        preIds.add(p)
                     }
-                    preIds.add(p)
                 }
             }
 
@@ -123,7 +128,11 @@ data class AppReleaseInfo(
     val tagName: String,
     val title: String,
     val releaseUrl: String,
-    val sourceName: String
+    val sourceName: String,
+    val apkDownloadUrl: String? = null,
+    val apkFileName: String? = null,
+    val apkSizeBytes: Long = 0L,
+    val releaseNotes: String = ""
 )
 
 data class AppUpdateCheckResult(
@@ -134,14 +143,15 @@ data class AppUpdateCheckResult(
 )
 
 /**
- * Checks the latest published NinebotDash release on GitHub (`zyfzsi/NinebotDash`)
+ * Checks the latest published ZEE5Dash release exclusively on GitHub (`Waynedotapk/ZEE5Dash`)
  * using a mainland-China-friendly CDN/proxy fallback chain before direct GitHub endpoints.
- * Never downloads binaries automatically — only resolves metadata and a pinned GitHub Releases URL.
+ * Strictly pins all release and APK download URLs to `Waynedotapk/ZEE5Dash`.
  */
 object AppUpdateChecker {
-    const val PUBLIC_REPO_SLUG = "zyfzsi/NinebotDash"
-    const val OFFICIAL_RELEASES_PREFIX = "https://github.com/zyfzsi/NinebotDash/releases"
-    const val DEFAULT_RELEASES_PAGE_URL = "https://github.com/zyfzsi/NinebotDash/releases/latest"
+    const val PUBLIC_REPO_SLUG = "Waynedotapk/ZEE5Dash"
+    const val OFFICIAL_RELEASES_PREFIX = "https://github.com/Waynedotapk/ZEE5Dash/releases"
+    const val OFFICIAL_DOWNLOAD_PREFIX = "https://github.com/Waynedotapk/ZEE5Dash/releases/download/"
+    const val DEFAULT_RELEASES_PAGE_URL = "https://github.com/Waynedotapk/ZEE5Dash/releases/latest"
 
     enum class SourceKind {
         JSDELIVR,
@@ -158,9 +168,9 @@ object AppUpdateChecker {
 
     val defaultEndpoints: List<Endpoint> = listOf(
         Endpoint(
-            name = "jsDelivr",
-            url = "https://data.jsdelivr.com/v1/packages/gh/$PUBLIC_REPO_SLUG",
-            kind = SourceKind.JSDELIVR
+            name = "ghfast.top",
+            url = "https://ghfast.top/https://github.com/$PUBLIC_REPO_SLUG/releases.atom",
+            kind = SourceKind.GITHUB_ATOM
         ),
         Endpoint(
             name = "gh-proxy.com",
@@ -168,9 +178,9 @@ object AppUpdateChecker {
             kind = SourceKind.GITHUB_ATOM
         ),
         Endpoint(
-            name = "gh-proxy.org",
-            url = "https://gh-proxy.org/https://github.com/$PUBLIC_REPO_SLUG/releases.atom",
-            kind = SourceKind.GITHUB_ATOM
+            name = "GitHub API",
+            url = "https://api.github.com/repos/$PUBLIC_REPO_SLUG/releases/latest",
+            kind = SourceKind.GITHUB_RELEASE_JSON
         ),
         Endpoint(
             name = "Shields.io",
@@ -178,9 +188,9 @@ object AppUpdateChecker {
             kind = SourceKind.SHIELDS_JSON
         ),
         Endpoint(
-            name = "GitHub API",
-            url = "https://api.github.com/repos/$PUBLIC_REPO_SLUG/releases/latest",
-            kind = SourceKind.GITHUB_RELEASE_JSON
+            name = "gh-proxy.org",
+            url = "https://gh-proxy.org/https://github.com/$PUBLIC_REPO_SLUG/releases.atom",
+            kind = SourceKind.GITHUB_ATOM
         ),
         Endpoint(
             name = "GitHub Atom",
@@ -190,14 +200,18 @@ object AppUpdateChecker {
     )
 
     private val jsDelivrVersionRegex = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"")
-    private val atomLinkRegex = Regex("href=\"(https://github\\.com/zyfzsi/NinebotDash/releases/tag/[^\"]+)\"")
+    private val atomLinkRegex = Regex("href=\"(https://github\\.com/Waynedotapk/ZEE5Dash/releases/tag/[^\"]+)\"")
     private val atomIdTagRegex = Regex("<id>[^<]*/([^/<]+)</id>")
     private val atomTitleRegex = Regex("<title[^>]*>([^<]+)</title>")
+    private val apkAssetUrlRegex = Regex(
+        "\"browser_download_url\"\\s*:\\s*\"(https://github\\.com/Waynedotapk/ZEE5Dash/releases/download/[^\"]+\\.apk)\"",
+        RegexOption.IGNORE_CASE
+    )
     private val jsonStringFieldCache = HashMap<String, Regex>()
 
     /**
-     * Pins any parsed download URL strictly to our official GitHub Releases namespace
-     * so third-party mirror proxies can never redirect the user to untrusted domains.
+     * Pins any parsed release URL strictly to `Waynedotapk/ZEE5Dash/releases`
+     * so third-party mirror proxies or upstream repos can never hijack the destination.
      */
     fun sanitizedReleaseUrl(candidate: String?): String {
         val raw = candidate?.trim().orEmpty()
@@ -211,6 +225,98 @@ object AppUpdateChecker {
             URL(raw)
             raw
         }.getOrDefault(DEFAULT_RELEASES_PAGE_URL)
+    }
+
+    /**
+     * Pins any parsed `.apk` download URL strictly to `Waynedotapk/ZEE5Dash/releases/download/...apk`.
+     */
+    fun sanitizedApkDownloadUrl(candidate: String?): String? {
+        val raw = candidate?.trim().orEmpty()
+        if (raw.isEmpty() || !raw.startsWith(OFFICIAL_DOWNLOAD_PREFIX) || !raw.endsWith(".apk", ignoreCase = true)) {
+            return null
+        }
+        if (raw.any { it.isWhitespace() || it == '"' || it == '\'' || it == '<' || it == '>' }) {
+            return null
+        }
+        return runCatching {
+            URL(raw)
+            raw
+        }.getOrNull()
+    }
+
+    /**
+     * Resolves an ordered list of `(mirrorLabel, downloadUrl)` candidates for downloading the `.apk`
+     * of a ZEE5Dash GitHub Release via mainland-China acceleration proxies with direct GitHub fallback.
+     */
+    fun buildApkDownloadCandidates(
+        release: AppReleaseInfo,
+        customProxyUrl: String = "",
+        fetchTagReleaseJson: ((String) -> String?)? = null
+    ): List<Pair<String, String>> {
+        val canonicalUrls = LinkedHashSet<String>()
+        sanitizedApkDownloadUrl(release.apkDownloadUrl)?.let { canonicalUrls.add(it) }
+
+        if (canonicalUrls.isEmpty()) {
+            val tagJson = if (fetchTagReleaseJson != null) {
+                runCatching { fetchTagReleaseJson(release.tagName) }.getOrNull()
+            } else {
+                fetchReleaseTagJsonQuietly(release.tagName)
+            }
+            if (!tagJson.isNullOrBlank()) {
+                parseGitHubLatestReleaseJson(tagJson, allowPrerelease = true)?.apkDownloadUrl
+                    ?.let { sanitizedApkDownloadUrl(it) }
+                    ?.let { canonicalUrls.add(it) }
+            }
+        }
+
+        // Deterministic fallback asset names matching ZEE5Dash Release naming convention
+        val tag = release.tagName.trim()
+        val coreV = "v${release.version.coreString}"
+        val fallbackNames = listOf(
+            "ZEE5Dash-$coreV-release.apk",
+            "ZEE5Dash-$tag-release.apk",
+            "ZEE5Dash-$tag.apk",
+            "ZEE5Dash-${tag.removePrefix("v")}-release.apk"
+        ).distinct()
+        for (name in fallbackNames) {
+            sanitizedApkDownloadUrl("$OFFICIAL_DOWNLOAD_PREFIX$tag/$name")?.let { canonicalUrls.add(it) }
+        }
+
+        val out = ArrayList<Pair<String, String>>()
+        val trimmedCustom = customProxyUrl.trim().trimEnd('/')
+        for (canonical in canonicalUrls) {
+            if (trimmedCustom.startsWith("https://") || trimmedCustom.startsWith("http://")) {
+                out.add("自定义代理" to "$trimmedCustom/$canonical")
+            }
+            out.add("ghfast.top" to "https://ghfast.top/$canonical")
+            out.add("gh-proxy.com" to "https://gh-proxy.com/$canonical")
+            out.add("gh-proxy.org" to "https://gh-proxy.org/$canonical")
+            out.add("GitHub 直连" to canonical)
+        }
+        return out
+    }
+
+    private fun fetchReleaseTagJsonQuietly(tagName: String): String? {
+        val url = "https://api.github.com/repos/$PUBLIC_REPO_SLUG/releases/tags/$tagName"
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                connectTimeout = 3500
+                readTimeout = 3500
+                useCaches = false
+                setRequestProperty("User-Agent", "ZEE5Dash/OTA")
+                setRequestProperty("Accept", "application/vnd.github+json")
+            }
+            if (conn.responseCode !in 200..299) return null
+            val bytes = readLimitedBytes(conn.inputStream, 256 * 1024) ?: return null
+            String(bytes, StandardCharsets.UTF_8)
+        } catch (_: Throwable) {
+            null
+        } finally {
+            runCatching { conn?.disconnect() }
+        }
     }
 
     fun isNewer(remote: AppSemanticVersion, currentRaw: String): Boolean {
@@ -256,7 +362,7 @@ object AppUpdateChecker {
         return AppReleaseInfo(
             version = chosen,
             tagName = tag,
-            title = "NinebotDash $tag",
+            title = "ZEE5Dash $tag",
             releaseUrl = DEFAULT_RELEASES_PAGE_URL,
             sourceName = sourceName
         )
@@ -277,7 +383,7 @@ object AppUpdateChecker {
         return AppReleaseInfo(
             version = semver,
             tagName = tag,
-            title = "NinebotDash $tag",
+            title = "ZEE5Dash $tag",
             releaseUrl = DEFAULT_RELEASES_PAGE_URL,
             sourceName = sourceName
         )
@@ -295,12 +401,21 @@ object AppUpdateChecker {
         if (semver.isPrerelease && !allowPrerelease) return null
         val name = extractJsonStringField(jsonText, "name")?.trim().orEmpty()
         val htmlUrl = extractJsonStringField(jsonText, "html_url")
+        val body = extractJsonStringField(jsonText, "body")?.trim().orEmpty()
+        val rawApkUrl = apkAssetUrlRegex.find(jsonText)?.groupValues?.getOrNull(1)?.let { unescapeJsonString(it) }
+        val apkUrl = sanitizedApkDownloadUrl(rawApkUrl)
+        val apkFileName = apkUrl?.substringAfterLast('/')?.let {
+            runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault(it)
+        }
         return AppReleaseInfo(
             version = semver,
             tagName = rawTag,
-            title = name.ifEmpty { "NinebotDash $rawTag" },
+            title = name.ifEmpty { "ZEE5Dash $rawTag" },
             releaseUrl = sanitizedReleaseUrl(htmlUrl),
-            sourceName = sourceName
+            sourceName = sourceName,
+            apkDownloadUrl = apkUrl,
+            apkFileName = apkFileName,
+            releaseNotes = body
         )
     }
 
@@ -339,7 +454,7 @@ object AppUpdateChecker {
             val tag = rawTag?.trim() ?: continue
             val semver = AppSemanticVersion.parse(tag) ?: continue
             val rawTitle = atomTitleRegex.find(block)?.groupValues?.getOrNull(1)
-            val title = unescapeXml(rawTitle ?: "NinebotDash $tag").trim().ifEmpty { "NinebotDash $tag" }
+            val title = unescapeXml(rawTitle ?: "ZEE5Dash $tag").trim().ifEmpty { "ZEE5Dash $tag" }
             val info = AppReleaseInfo(
                 version = semver,
                 tagName = tag,
@@ -377,7 +492,7 @@ object AppUpdateChecker {
                     connectTimeout = timeoutPerSourceMs
                     readTimeout = timeoutPerSourceMs
                     useCaches = false
-                    setRequestProperty("User-Agent", "NinebotDash/$currentVersion")
+                    setRequestProperty("User-Agent", "ZEE5Dash/$currentVersion")
                     setRequestProperty("Cache-Control", "no-cache")
                     setRequestProperty(
                         "Accept",

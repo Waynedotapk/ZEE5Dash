@@ -73,6 +73,23 @@ class ZeehoPxcProtocolTest {
         assertNull(ZeehoFrameSize.negotiateSixTwoInch(ZeehoFrameSize(1023, 480)))
         assertNull(ZeehoFrameSize.negotiateSixTwoInch(ZeehoFrameSize(480, 1024)))
         assertNull(ZeehoFrameSize.negotiateSixTwoInch(ZeehoFrameSize(200, 100)))
+
+        // App-setting-driven resolution handshake: 480 -> 480, 600 -> 600 regardless of reported height
+        assertEquals(
+            ZeehoFrameSize(1024, 480),
+            ZeehoFrameSize.resolveForRequestedSize(ZeehoFrameSize(1024, 600), ZeehoFrameSize.STANDARD_62)
+        )
+        assertEquals(
+            ZeehoFrameSize(1024, 600),
+            ZeehoFrameSize.resolveForRequestedSize(ZeehoFrameSize(1024, 480), ZeehoFrameSize.FULL_62)
+        )
+        assertEquals(
+            ZeehoFrameSize(1024, 600),
+            ZeehoFrameSize.resolveForRequestedSize(ZeehoFrameSize(1024, 600), ZeehoFrameSize.FULL_62)
+        )
+        assertEquals(NinebotDashboardModel.ZEEHO_SIX_TWO_FULL, NinebotDashboardModel.fromRaw("zeeho6.2full"))
+        assertEquals(1024, NinebotDashboardModel.ZEEHO_SIX_TWO_FULL.width)
+        assertEquals(600, NinebotDashboardModel.ZEEHO_SIX_TWO_FULL.height)
     }
 
     @Test

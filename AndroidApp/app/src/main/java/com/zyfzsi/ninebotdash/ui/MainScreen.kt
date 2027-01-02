@@ -84,6 +84,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -349,7 +350,151 @@ fun MainScreen(
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                // App & theme update banners intentionally disabled in ZEEHODash.
+                // Elegant Liquid-Glass App & Theme OTA Update Banners (Waynedotapk/ZEE5Dash & ZEE5Dash-Themes)
+                val appUpd = state.updateCheck
+                val appRel = appUpd.latestRelease
+                AnimatedVisibility(
+                    visible = (appUpd.isUpdateAvailable && appRel != null && !appUpd.bannerDismissed) || appUpd.isDownloadingApk,
+                    enter = fadeIn(tween(220)) + expandVertically(),
+                    exit = fadeOut(tween(180)) + shrinkVertically()
+                ) {
+                    if (appRel != null) {
+                        Surface(
+                            color = DashColors.CardSurface.copy(alpha = 0.88f),
+                            shape = RoundedCornerShape(18.dp),
+                            border = BorderStroke(1.dp, DashColors.Cyan.copy(alpha = 0.42f))
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(DashColors.Cyan.copy(alpha = 0.16f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = DashColors.Cyan, modifier = Modifier.size(18.dp))
+                                    }
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            "发现新版本 ZEE5Dash ${appRel.tagName}",
+                                            color = DashColors.TextPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp
+                                        )
+                                        Text(
+                                            appUpd.errorText ?: appUpd.statusText,
+                                            color = if (appUpd.errorText != null) DashColors.Amber else DashColors.TextSecondary,
+                                            fontSize = 11.5.sp,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (!appUpd.isDownloadingApk) {
+                                        IconButton(onClick = { runtime.dismissUpdateBanner() }, modifier = Modifier.size(28.dp)) {
+                                            Icon(Icons.Default.Close, contentDescription = "收起", tint = DashColors.TextTertiary, modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+                                }
+                                if (appUpd.isDownloadingApk) {
+                                    if (appUpd.downloadProgress >= 0f) {
+                                        LinearProgressIndicator(
+                                            progress = { appUpd.downloadProgress.coerceIn(0f, 1f) },
+                                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+                                            color = DashColors.Cyan,
+                                            trackColor = DashColors.CardSurfaceHigh
+                                        )
+                                    } else {
+                                        LinearProgressIndicator(
+                                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+                                            color = DashColors.Cyan,
+                                            trackColor = DashColors.CardSurfaceHigh
+                                        )
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Button(
+                                        onClick = { runtime.downloadAndInstallAppUpdate() },
+                                        enabled = !appUpd.isDownloadingApk,
+                                        shape = CircleShape,
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = DashColors.Cyan, contentColor = DashColors.OnCyan)
+                                    ) {
+                                        val btnLabel = when {
+                                            appUpd.isDownloadingApk && appUpd.downloadProgress >= 0f ->
+                                                "下载中 ${(appUpd.downloadProgress * 100).toInt()}%"
+                                            appUpd.isDownloadingApk -> "加速下载中…"
+                                            appUpd.downloadedApkPath != null -> "立即安装"
+                                            else -> "一键加速更新"
+                                        }
+                                        Text(btnLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    TextButton(
+                                        onClick = { onOpenUrl(AppUpdateChecker.sanitizedReleaseUrl(appRel.releaseUrl)) }
+                                    ) {
+                                        Text("发布页", color = DashColors.TextSecondary, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val compatThemeUpdCount = state.availableHotThemeUpdates.values.count {
+                    com.zyfzsi.ninebotdash.core.hottheme.ThemeRegistryClient.isAppVersionCompatible(
+                        it.minAppVersion,
+                        com.zyfzsi.ninebotdash.BuildConfig.VERSION_NAME
+                    )
+                }
+                AnimatedVisibility(
+                    visible = (compatThemeUpdCount > 0 && !state.hotThemeUpdateBannerDismissed) || state.isUpdatingHotThemes,
+                    enter = fadeIn(tween(220)) + expandVertically(),
+                    exit = fadeOut(tween(180)) + shrinkVertically()
+                ) {
+                    Surface(
+                        color = DashColors.CardSurface.copy(alpha = 0.86f),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, DashColors.Purple.copy(alpha = 0.38f))
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Default.Palette, contentDescription = null, tint = DashColors.Purple, modifier = Modifier.size(18.dp))
+                            Text(
+                                if (state.isUpdatingHotThemes) "正在热更新主题…" else "发现 $compatThemeUpdCount 套主题有新版本",
+                                color = DashColors.TextPrimary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (state.isUpdatingHotThemes) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = DashColors.Purple)
+                            } else {
+                                Surface(
+                                    color = DashColors.Purple.copy(alpha = 0.22f),
+                                    shape = CircleShape,
+                                    modifier = Modifier.clip(CircleShape).clickable { runtime.triggerUpdateAllHotThemes() }
+                                ) {
+                                    Text(
+                                        "一键热更",
+                                        color = DashColors.Purple,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                                    )
+                                }
+                                IconButton(onClick = { runtime.dismissHotThemeUpdateBanner() }, modifier = Modifier.size(24.dp)) {
+                                    Icon(Icons.Default.Close, contentDescription = "收起", tint = DashColors.TextTertiary, modifier = Modifier.size(14.dp))
+                                }
+                            }
+                        }
+                    }
+                }
 
                 HeroCard(
                     runtime = runtime,
@@ -593,8 +738,12 @@ fun MainScreen(
             onRequestBackgroundLocation = onRequestBackgroundLocation,
             onOpenBatteryOptimization = onOpenBatteryOptimization,
             onCheckForUpdates = { runtime.checkForUpdates(manual = true) },
+            onDownloadAndInstallUpdate = { runtime.downloadAndInstallAppUpdate() },
             onOpenReleasesPage = {
                 onOpenUrl(AppUpdateChecker.sanitizedReleaseUrl(state.updateCheck.latestRelease?.releaseUrl))
+            },
+            onOpenUpstreamRepo = {
+                onOpenUrl("https://github.com/zyfzsi/NinebotDash")
             },
             onShowWhatsNew = {
                 showSettings = false
@@ -1015,7 +1164,7 @@ private fun HeroCard(
         }
         state.isStreamingToNinebot -> "连接仪表中…"
         state.isAutoConnectingP2p -> "P2P 直连中…"
-        else -> "AE5i · 6.2\""
+        else -> "AE5i · ${state.dashboardModel.resolutionText}"
     }
     val showSourceBadge = state.isDemoMode || (state.activeTelemetrySource == TelemetrySource.EXTERNAL_CONTROLLER && state.controllerState.isConnected)
     val sourceLabel = if (state.isDemoMode) "模拟骑行" else state.externalControllerConfig.kind.shortBadge
@@ -2521,7 +2670,7 @@ private fun WelcomeNoticeDialog(
         listOf(
             Triple("1", "提醒：投屏前请先关闭官方 ZEEHO App", "官方 ZEEHO App 后台可能占用投屏端口 TCP 10930；如出现端口占用提示，从多任务后台划掉官方 App 再重试即可。"),
             Triple("2", "免扫码：首次扫描绑定一次，之后自动无感直连", "无需登录云账号也无需扫码：靠近通电的 AE5i 仪表点首页「扫描并绑定 ZEEHO 仪表」连接一次后，App 会自动记住车机 P2P MAC，后续打开即自动直连投屏。"),
-            Triple("3", "控制器 / BMS 直读 + 30/60 FPS + 39 套精选主题", "首次扫描请允许附近设备与前台定位权限（用于 ColorOS Wi-Fi Direct 与蓝牙外设发现），首页可直接连接速牛控制器与蚂蚁保护板直读数据，默认 30 FPS（可选 60 FPS），内置 39 套精选主题。")
+            Triple("3", "控制器 / BMS 直读 + 30/60 FPS + 480/600 双分辨率", "首次扫描请允许附近设备与前台定位权限（用于 ColorOS Wi-Fi Direct 与蓝牙外设发现），首页可直接连接速牛控制器与蚂蚁保护板直读数据，默认 30 FPS（可选 60 FPS），内置 4 套核心主题，在线主题库支持 40 套原生双分辨率主题按需下载与热更新。")
         )
     }
 

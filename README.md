@@ -1,19 +1,19 @@
 <div align="center">
   <img src="assets/app-icon.png" alt="ZEE5Dash Icon" width="112" />
   <h1>ZEE5Dash</h1>
-  <p><strong>面向极核 AE5i 6.2 寸全彩 TFT（1024×480）的开源改装车投屏座舱</strong></p>
-  <p>7 档全实车映射 · 36 套内置主题 · 实时蓝牙歌词 · 车机优先无感连断 · 速牛 / 蚂蚁 BMS 双蓝牙直读 · FluxVM 热加载主题</p>
+  <p><strong>面向极核 AE5i 6.2 寸全彩 TFT（原生并行 1024×480 / 1024×600）的开源改装车投屏座舱</strong></p>
+  <p>7 档全实车映射 · 4 套精选内置 + 40 套云端双分辨率 OTA 主题 · 实时蓝牙歌词 · 车机优先无感连断 · 速牛 / 蚂蚁 BMS 双蓝牙直读 · App & 主题全链路应用内优雅更新</p>
 
   <p>
     <a href="https://github.com/Waynedotapk/ZEE5Dash/releases/latest">
-      <img src="https://img.shields.io/badge/Download-APK%20v1.8.10--zee5-2563eb?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" />
+      <img src="https://img.shields.io/badge/Download-APK%20v1.8.17--zee5-2563eb?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" />
     </a>
   </p>
 
   <p>
     <img src="https://img.shields.io/badge/Platform-Android%208.0%2B-3ddc84?style=flat-square" alt="Android 8.0+" />
-    <img src="https://img.shields.io/badge/Display-AE5i%201024%C3%97480%20%C2%B7%2060%20FPS-0ea5e9?style=flat-square" alt="1024x480 60FPS" />
-    <img src="https://img.shields.io/badge/Themes-36%20Bundled%20FluxVM%20(.nd)-8b5cf6?style=flat-square" alt="36 Bundled FluxVM Themes" />
+    <img src="https://img.shields.io/badge/Display-1024%C3%97480%20%2F%20600%20%C2%B7%2060%20FPS-0ea5e9?style=flat-square" alt="1024x480 / 1024x600 60FPS" />
+    <img src="https://img.shields.io/badge/Themes-4%20Bundled%20%2B%2040%20Cloud%20OTA%20(.nd)-8b5cf6?style=flat-square" alt="4 Bundled + 40 Cloud OTA FluxVM Themes" />
     <img src="https://img.shields.io/badge/Engineered%20by-Google%20Gemini%20(~4%E4%BA%BF%20Tokens)-f59e0b?style=flat-square" alt="Built by Gemini · ~400M Tokens" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/License-GPL--3.0--only-22c55e?style=flat-square" alt="License: GPL-3.0-only" />
@@ -23,11 +23,13 @@
   <p>
     <a href="https://github.com/Waynedotapk/ZEE5Dash/releases/latest"><strong>下载最新 APK</strong></a>
     ·
+    <a href="https://github.com/Waynedotapk/ZEE5Dash-Themes"><strong>独立主题仓 (40 套双分辨率)</strong></a>
+    ·
     <a href="#项目来源与致谢">来源与致谢</a>
     ·
     <a href="#核心特性">核心特性</a>
     ·
-    <a href="#内置主题与独立包">内置主题</a>
+    <a href="#内置主题与独立云端主题库">内置与云端主题</a>
     ·
     <a href="#仪表主题支持什么">主题支持能力</a>
     ·
@@ -39,7 +41,7 @@
 
 > [!IMPORTANT]
 > **非官方衍生修改声明（GPL-3.0 §5(a) & §7(c)）**
-> - **ZEE5Dash**（包名 `com.zeehodash.app`，修改日期 `2026-12-24 ~ 2026-12-30`）是基于 [@Fancy (`zyfzsi`)](https://github.com/zyfzsi) 的开源项目 **[NinebotDash](https://github.com/zyfzsi/NinebotDash)** 进行深度定制修改的非官方衍生版本，与 NinebotDash 原作者、极核（ZEEHO / 春风动力）或任何控制器/BMS 厂商无隶属或背书关系。
+> - **ZEE5Dash**（包名 `com.zeehodash.app`，修改日期 `2026-12-24 ~ 2027-01-02`）是基于 [@Fancy (`zyfzsi`)](https://github.com/zyfzsi) 的开源项目 **[NinebotDash](https://github.com/zyfzsi/NinebotDash)** 进行深度定制修改的非官方衍生版本，与 NinebotDash 原作者、极核（ZEEHO / 春风动力）或任何控制器/BMS 厂商无隶属或背书关系。
 > - 在极核 AE5i 车机投屏协议、P2P/EasyConn 发现与连接链路设计上，本项目**充分参考了开源项目 [几何面板 (`lswlc33/zeeho-dashboard-next`)](https://github.com/lswlc33/zeeho-dashboard-next)**。
 > - 本项目的架构定制、协议对齐、4 套核心原创主题、8 套赛事涂装与高转转子主题落地、蓝牙歌词引擎、双层续航模型、骑行战报打分与单测由 **Google Gemini（累计耗费近 4 亿 Tokens）** 完成；24 套机械/复古/图形系主题与赛事涂装创意原型由 **DeepSeek** 设计创作，随后适配编入 FluxVM 引擎。
 
@@ -58,9 +60,9 @@
 
 ## 核心特性
 
-### 1. 极核 AE5i 原生满幅投屏（`1024×480` · 最高 `60 FPS`）
-- 取消上游比例黑边与高德导航模块，原生 `1024×480` 满幅矢量直绘，通过 PXC/TCP `10930` 硬件 H.264 编码直投 AE5i 6.2 寸 TFT 屏幕（日常推荐 `30 FPS`，支持 `60 FPS`）。
-- 暗夜钛金极简双主入口：**「座舱」** + **「主题」**，彻底切断外部 App/主题更新检测弹窗。
+### 1. 极核 AE5i 原生并行双分辨率投屏（`1024×480` / `1024×600` · 最高 `60 FPS`）
+- 取消上游比例黑边与高德导航模块，在「设置」中并行提供 **`1024×480`（原厂导航窗）** 与 **`1024×600`（全屏满幅）** 两种分辨率选项，投屏握手严格按 App 所选分辨率上报，通过 PXC/TCP `10930` 硬件 H.264 编码直投 AE5i 6.2 寸 TFT 屏幕（日常推荐 `30 FPS`，支持 `60 FPS`）。
+- 液态玻璃极简双主入口：**「座舱」** + **「主题」**，并打通 **App & 主题双闭环应用内优雅更新**：严格锁定专属源 `Waynedotapk/ZEE5Dash`（App APK，含包名校验与多镜像加速自动回退）与 `Waynedotapk/ZEE5Dash-Themes`（40 套双分辨率 `.nd` 主题，一键批量热更新），绝不串线到上游仓库。
 
 ### 2. 车机优先无感上电唤醒 · 连上即投 · 断开即停并结算
 - **车机信号为主，控制器信号解耦**：后台零功耗 BLE 硬件过滤扫描默认**仅监听 AE5i 车机亮屏广播**（`ZEEHO-XXXXXX` / EasyConn `9F03B326`，严格排除 24 小时常电感应解锁 T-Box `0000B354`），避免速牛等常电控制器导致停车误唤醒；在「设置 → 上电自动唤醒投屏」下保留**「控制器辅助唤醒（补充信号）」**折叠开关（默认关闭），供控制器随电门通断的车型按需开启。
@@ -76,17 +78,18 @@
 
 ---
 
-## 内置主题
+## 内置主题与独立云端主题库
 
-App 现已内置 **39 套**专为 AE5i `1024×480` 满幅设计的 **7 档全视觉换色（`ASSIST / ECO / STREET / ZEEHO SPORT / R / H / P`）+ 动态满刻度 + 实时歌词 + 60 FPS 电影级拉镜氮气**主题（含 `Solar Eclipse` 日蚀旗舰、2 套实况气象、`Gemini Neon` 旗舰、4 套核心原创、**24 套 DeepSeek 机械/复古/图形系**、8 套传奇赛事涂装与高转转子性能表盘，以及全屏交互式「模拟骑行」试玩舱）：
+自 `v1.8.17-zee5` 起，ZEE5Dash 正式完成 **APK 瘦身与主题彻底解耦**：APK 内仅保留 **4 套精选核心内置主题**，全部 **40 套**（均已升级为**单 `.nd` 文件原生自适应 `1024×480` / `1024×600` 双分辨率**、7 档全视觉换色 + 动态满刻度 + 实时歌词 + 60 FPS 电影级拉镜氮气）均托管于独立主题仓 **[`Waynedotapk/ZEE5Dash-Themes`](https://github.com/Waynedotapk/ZEE5Dash-Themes)**，在 App「主题 → 在线主题库」中支持预览、一键安装与一键全部热更新：
 
-| 主题 | 预览 | 特点 |
+| 精选内置主题 | 标识 / 预览 | 特点 |
 | :--- | :---: | :--- |
-| **Zeeho Gear**<br>`lfa_zeeho_sport` | <img src="AndroidApp/app/src/main/assets/bundled_themes/lfa_zeeho_sport/preview.jpg" alt="Zeeho Gear" width="260" /> | 居中运动圆表盘，0 km/h 仅保留极简圆环、起步信息分步进场；7 档全视觉独立色域 + 5 阶功率/动能回收刻度；切入 `ZEEHO SPORT` 触发三幕收缩进场动画；放歌时自动切入左歌曲封面/歌词、右电量功率的 Scheme B 滑移布局。 |
-| **Lfa Metal Ring**<br>`lfa_cluster` | <img src="AndroidApp/app/src/main/assets/bundled_themes/lfa_cluster/preview.jpg" alt="Lfa Metal Ring" width="260" /> | 6 层 CNC 拉丝金属滑环，随 7 个档位（含 `R / H / P`）动态变换金属材质（哑光原钛 / 冰钛 / 香槟金钛 / 锻造黑钛 + 猩红斜边 / 冰蓝 / 铜橙 / 冷钢灰）；支持 Sport 三幕进场动画与滑环右侧大封面实时歌词。 |
-| **Zeeho Lyric**<br>`zeeho_lyric` | <img src="AndroidApp/app/src/main/assets/bundled_themes/zeeho_lyric/preview.jpg" alt="Zeeho Lyric" width="260" /> | 专为 6.2 寸小屏重构的左右分屏歌词座舱：顶部精简车速/功率条/7 档换色电量，左侧 `152×152` 大封面 + 歌名/歌手 + 播放时长进度卡片，右侧左对齐 40–45pt 大字多行歌词与上一句回显；未放歌时退回居中大车速极简仪表。 |
+| **Gemini Neon**<br>`outrun` | `Wayne feat. Gemini Neon`<br>24h 实况天象 + 霓虹透视网格 | 24 小时日出/正午/落日/月夜天象联动，速度驱动透视网格与速度数字霓虹变色；放歌时半透明液态玻璃歌词居左、速度居右；`ZEEHO SPORT` 触发全幅 7 条霓虹百叶窗进场动画。 |
+| **Solar Eclipse**<br>`solar_eclipse` | 日蚀光轨 + 星际山脉<br>电影级拉镜氮气 | 巨型日蚀光环与动态星际公路光轨随 7 档实时换色，动能回收浮现绿色极光，氮气加速触发电影级镜头拉近与动态模糊特效。 |
+| **Zeeho Gear**<br>`lfa_zeeho_sport` | <img src="AndroidApp/app/src/main/assets/bundled_themes/lfa_zeeho_sport/preview.jpg" alt="Zeeho Gear" width="240" /> | 居中运动圆表盘，0 km/h 仅保留极简圆环、起步信息分步进场；7 档全视觉独立色域 + 5 阶功率/动能回收刻度；切入 `ZEEHO SPORT` 触发三幕收缩进场动画；放歌时自动切入左歌曲封面/歌词、右电量功率的 Scheme B 滑移布局。 |
+| **Lfa Metal Ring**<br>`lfa_cluster` | <img src="AndroidApp/app/src/main/assets/bundled_themes/lfa_cluster/preview.jpg" alt="Lfa Metal Ring" width="240" /> | 6 层 CNC 拉丝金属滑环，随 7 个档位（含 `R / H / P`）动态变换金属材质（哑光原钛 / 冰钛 / 香槟金钛 / 锻造黑钛 + 猩红斜边 / 冰蓝 / 铜橙 / 冷钢灰）；支持 Sport 三幕进场动画与滑环右侧大封面实时歌词。 |
 
-> 其余 **36 套内置主题**（`Solar Eclipse` 日蚀光轨、`Aero Weather` & `Material Weather` 实况气象、`Night Rotor` 航空涡轮、**24 套 DeepSeek 机械/复古/图形系**、以及 8 套赛事涂装与高转转子表盘）均已随 APK 预置打包，安装后即可在「主题」页直接预览、全屏模拟骑行与一键切换。
+> 其余 **36 套主题**（含 `AE5i Chroma Shift` 实车小米车漆三合一、`Aero Weather` & `Material Weather` 实况气象、`Zeeho Lyric`、`Night Rotor` 航空涡轮、**24 套 DeepSeek 机械/复古/图形系**以及 **8 套传奇赛事涂装与高转转子性能表盘**）均已发布在 **[`Waynedotapk/ZEE5Dash-Themes`](https://github.com/Waynedotapk/ZEE5Dash-Themes)**，支持 App 内一键下载、在线升级与全屏模拟骑行（支持 `480p ↔ 600p` 实时切换预览）。
 
 ---
 

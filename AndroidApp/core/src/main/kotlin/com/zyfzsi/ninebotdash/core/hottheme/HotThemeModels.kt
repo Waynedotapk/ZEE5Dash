@@ -390,7 +390,9 @@ object HotThemeQuota {
     const val MAX_SWIFT_SOURCE_BYTES: Int = 1_572_864
     const val MAX_SINGLE_IMAGE_BYTES: Int = 2 * 1024 * 1024
     const val MAX_IMAGE_DIMENSION: Int = 2048
-    const val MAX_TOTAL_DECODED_RGBA_BYTES: Int = 24 * 1024 * 1024
+    // Dual-res (.nd packing both 1024x480 and 1024x600 WebP plates) static sum cap;
+    // runtime AndroidDashboardRenderer.spriteCache decodes active-res assets lazily under a 28 MiB LRU cap.
+    const val MAX_TOTAL_DECODED_RGBA_BYTES: Int = 64 * 1024 * 1024
 
     val ALLOWED_IMAGE_EXTENSIONS: Set<String> = setOf("png", "jpg", "jpeg", "webp")
     val FORBIDDEN_FONT_EXTENSIONS: Set<String> = setOf("ttf", "otf", "ttc", "woff", "woff2")

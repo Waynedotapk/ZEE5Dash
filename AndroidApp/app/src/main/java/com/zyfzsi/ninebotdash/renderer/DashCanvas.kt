@@ -155,6 +155,19 @@ data class DashScreenProfile(
             screenSize = DashboardScreenSize.SIX_TWO_INCH
         )
 
+        val ZEEHO_SIX_TWO_FULL = DashScreenProfile(
+            id = "zeeho_6.2full",
+            displayName = "极核 6.2 寸全屏 (1024×600)",
+            width = 1024.0,
+            height = 600.0,
+            physicalInches = 6.2,
+            topInset = 0.0,
+            floatingAnchor = KeepoutAnchor.NONE,
+            floatingKeepout = null,
+            brand = DashboardBrand.ZEEHO,
+            screenSize = DashboardScreenSize.SIX_TWO_INCH
+        )
+
         val ZEEHO_AE3_FIVE_INCH = DashScreenProfile(
             id = "zeeho_ae3",
             displayName = "极核 AE3 5 寸 (1600×770)",
@@ -272,6 +285,7 @@ data class DashScreenProfile(
             FOUR_THREE_INCH,
             SEVEN_INCH,
             ZEEHO_SIX_TWO_INCH,
+            ZEEHO_SIX_TWO_FULL,
             ZEEHO_AE3_FIVE_INCH,
             CLEAN_FULL_SCREEN,
             TOP_LEFT_KEEPOUT,
@@ -284,8 +298,9 @@ data class DashScreenProfile(
             return when (k) {
                 "5inch", "5", "848x480" -> FIVE_INCH
                 "4.3inch", "4.3", "480x272" -> FOUR_THREE_INCH
-                "7inch", "7", "1024x600" -> SEVEN_INCH
+                "7inch", "7" -> SEVEN_INCH
                 "zeeho6.2inch", "zeeho_6.2inch", "zeeho62", "6.2inch", "6.2", "1024x480" -> ZEEHO_SIX_TWO_INCH
+                "zeeho6.2full", "zeeho_6.2full", "zeeho600", "6.2full", "1024x600" -> ZEEHO_SIX_TWO_FULL
                 "zeehoae3", "zeeho_ae3", "ae3", "1600x770" -> ZEEHO_AE3_FIVE_INCH
                 "clean", "clean_full", "fullscreen", "zeeho" -> CLEAN_FULL_SCREEN
                 "phone", "phone_full", "phone_fullscreen" -> phoneFullScreen()
@@ -304,6 +319,7 @@ val NinebotDashboardModel.screenProfile: DashScreenProfile
         NinebotDashboardModel.FOUR_THREE_INCH -> DashScreenProfile.FOUR_THREE_INCH
         NinebotDashboardModel.SEVEN_INCH -> DashScreenProfile.SEVEN_INCH
         NinebotDashboardModel.ZEEHO_SIX_TWO_INCH -> DashScreenProfile.ZEEHO_SIX_TWO_INCH
+        NinebotDashboardModel.ZEEHO_SIX_TWO_FULL -> DashScreenProfile.ZEEHO_SIX_TWO_FULL
         NinebotDashboardModel.ZEEHO_AE3_FIVE_INCH -> DashScreenProfile.ZEEHO_AE3_FIVE_INCH
     }
 

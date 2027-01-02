@@ -21,6 +21,24 @@ data class ZeehoFrameSize(val width: Int, val height: Int) {
 
     companion object {
         val STANDARD_62 = ZeehoFrameSize(1024, 480)
+        val FULL_62 = ZeehoFrameSize(1024, 600)
+
+        /**
+         * Resolves output H.264 encoder & `0x11` media-reply dimensions according to the user's explicit
+         * App resolution choice:
+         * - App set to 1024×480 (`STANDARD_62`) -> replies & encodes 1024×480.
+         * - App set to 1024×600 (`FULL_62`) -> replies & encodes 1024×600.
+         * - Other models (e.g. AE3 1600×770) fall back to standard `negotiateSixTwoInch(reported)`.
+         */
+        fun resolveForRequestedSize(
+            reported: ZeehoFrameSize,
+            requested: ZeehoFrameSize
+        ): ZeehoFrameSize? {
+            if (requested == STANDARD_62 || requested == FULL_62) {
+                return requested
+            }
+            return negotiateSixTwoInch(reported)
+        }
 
         /**
          * Resolves output H.264 encoder & media-reply dimensions for ZEEHO 6.2-inch instruments.

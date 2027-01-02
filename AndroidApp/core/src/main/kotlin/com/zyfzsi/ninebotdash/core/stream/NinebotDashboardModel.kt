@@ -76,16 +76,32 @@ enum class NinebotDashboardModel(
     ),
     ZEEHO_SIX_TWO_INCH(
         rawValue = "zeeho6.2inch",
-        displayName = "ZEEHO AE5i 6.2 寸",
-        shortBadge = "ZEEHO 6.2\"",
-        shortActionTitle = "ZEEHO AE5i 仪表",
+        displayName = "ZEEHO AE5i 6.2 寸 (1024×480)",
+        shortBadge = "AE5i 480",
+        shortActionTitle = "ZEEHO AE5i 仪表 (480)",
         width = 1024,
         height = 480,
         codec = NinebotTransportCodec.H264_ZEEHO_TCP,
         defaultIp = "192.168.0.1",
         maxFps = 60,
         recommendedFps = 30,
-        specSummary = "ZEEHO AE5i 6.2 寸 (1024×480) · PXC/TCP 直连，支持 60 FPS"
+        specSummary = "ZEEHO AE5i 标准投屏 (1024×480) · PXC/TCP 直连，支持 60 FPS"
+    ),
+    /**
+     * ZEEHO AE5i 6.2 寸全屏投屏模式：1024×600 无遮挡全幅渲染，按 App 设置上报并回传 1024×600。
+     */
+    ZEEHO_SIX_TWO_FULL(
+        rawValue = "zeeho6.2full",
+        displayName = "ZEEHO AE5i 6.2 寸全屏 (1024×600)",
+        shortBadge = "AE5i 600",
+        shortActionTitle = "ZEEHO AE5i 全屏仪表 (600)",
+        width = 1024,
+        height = 600,
+        codec = NinebotTransportCodec.H264_ZEEHO_TCP,
+        defaultIp = "192.168.0.1",
+        maxFps = 60,
+        recommendedFps = 30,
+        specSummary = "ZEEHO AE5i 全屏投屏 (1024×600) · PXC/TCP 原生全屏，支持 60 FPS"
     ),
     /**
      * ZEEHO AE3 5 寸：仪表上报 1600×770，PXC/TCP 反向直连（兼容 10921/10920 与 10711/10710 回连）。
@@ -107,7 +123,7 @@ enum class NinebotDashboardModel(
 
     val brand: com.zyfzsi.ninebotdash.core.telemetry.DashboardBrand
         get() = when (this) {
-            ZEEHO_SIX_TWO_INCH, ZEEHO_AE3_FIVE_INCH -> com.zyfzsi.ninebotdash.core.telemetry.DashboardBrand.ZEEHO
+            ZEEHO_SIX_TWO_INCH, ZEEHO_SIX_TWO_FULL, ZEEHO_AE3_FIVE_INCH -> com.zyfzsi.ninebotdash.core.telemetry.DashboardBrand.ZEEHO
             FIVE_INCH, FOUR_THREE_INCH, SEVEN_INCH -> com.zyfzsi.ninebotdash.core.telemetry.DashboardBrand.NINEBOT
         }
 
@@ -118,7 +134,7 @@ enum class NinebotDashboardModel(
     val supportsTFTNaviTheme: Boolean
         get() = when (this) {
             FOUR_THREE_INCH, FIVE_INCH, SEVEN_INCH -> true
-            ZEEHO_SIX_TWO_INCH, ZEEHO_AE3_FIVE_INCH -> false
+            ZEEHO_SIX_TWO_INCH, ZEEHO_SIX_TWO_FULL, ZEEHO_AE3_FIVE_INCH -> false
         }
 
     val screenSize: com.zyfzsi.ninebotdash.core.telemetry.DashboardScreenSize
@@ -126,13 +142,13 @@ enum class NinebotDashboardModel(
             FIVE_INCH -> com.zyfzsi.ninebotdash.core.telemetry.DashboardScreenSize.FIVE_INCH
             FOUR_THREE_INCH -> com.zyfzsi.ninebotdash.core.telemetry.DashboardScreenSize.FOUR_THREE_INCH
             SEVEN_INCH -> com.zyfzsi.ninebotdash.core.telemetry.DashboardScreenSize.SEVEN_INCH
-            ZEEHO_SIX_TWO_INCH, ZEEHO_AE3_FIVE_INCH -> com.zyfzsi.ninebotdash.core.telemetry.DashboardScreenSize.SIX_TWO_INCH
+            ZEEHO_SIX_TWO_INCH, ZEEHO_SIX_TWO_FULL, ZEEHO_AE3_FIVE_INCH -> com.zyfzsi.ninebotdash.core.telemetry.DashboardScreenSize.SIX_TWO_INCH
         }
 
     /** Selectable FPS options exposed in Settings UI. ZEEHO models add 60 FPS on top of the standard 12-30 choices. */
     val availableFpsOptions: List<Int>
         get() = when (this) {
-            ZEEHO_SIX_TWO_INCH, ZEEHO_AE3_FIVE_INCH -> listOf(12, 15, 20, 25, 30, 60)
+            ZEEHO_SIX_TWO_INCH, ZEEHO_SIX_TWO_FULL, ZEEHO_AE3_FIVE_INCH -> listOf(12, 15, 20, 25, 30, 60)
             FIVE_INCH, FOUR_THREE_INCH, SEVEN_INCH -> listOf(12, 15, 20, 25, 30)
         }
 
@@ -142,7 +158,8 @@ enum class NinebotDashboardModel(
             FIVE_INCH -> "九号 5 寸"
             FOUR_THREE_INCH -> "九号 4.3 寸"
             SEVEN_INCH -> "九号 7 寸"
-            ZEEHO_SIX_TWO_INCH -> "ZEEHO 6.2 寸"
+            ZEEHO_SIX_TWO_INCH -> "ZEEHO 6.2 寸 (480)"
+            ZEEHO_SIX_TWO_FULL -> "ZEEHO 6.2 寸全屏 (600)"
             ZEEHO_AE3_FIVE_INCH -> "ZEEHO AE3 5 寸"
         }
 
@@ -156,7 +173,8 @@ enum class NinebotDashboardModel(
             FIVE_INCH -> "$resolutionText · 主力推荐（默认）"
             FOUR_THREE_INCH -> "$resolutionText · 紧凑小屏（实验）"
             SEVEN_INCH -> "$resolutionText · 宽幅大屏（实验）"
-            ZEEHO_SIX_TWO_INCH -> "$resolutionText · 支持 60 FPS（实验）"
+            ZEEHO_SIX_TWO_INCH -> "$resolutionText · 标准投屏 · 60 FPS"
+            ZEEHO_SIX_TWO_FULL -> "$resolutionText · 全屏投屏 · 60 FPS"
             ZEEHO_AE3_FIVE_INCH -> "$resolutionText · 原生高清 60 FPS（实验）"
         }
 
@@ -174,7 +192,7 @@ enum class NinebotDashboardModel(
             fps <= 20 -> 1_700_000
             else -> 2_100_000
         }
-        ZEEHO_SIX_TWO_INCH, ZEEHO_AE3_FIVE_INCH -> when {
+        ZEEHO_SIX_TWO_INCH, ZEEHO_SIX_TWO_FULL, ZEEHO_AE3_FIVE_INCH -> when {
             fps <= 13 -> 1_500_000
             fps <= 17 -> 1_800_000
             fps <= 22 -> 2_200_000

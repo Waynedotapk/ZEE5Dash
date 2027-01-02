@@ -86,6 +86,7 @@ import com.zyfzsi.ninebotdash.core.hottheme.ThemeRegistryClient
 import com.zyfzsi.ninebotdash.core.hottheme.ThemeRegistryEntry
 import com.zyfzsi.ninebotdash.core.hottheme.ThemeSelection
 import com.zyfzsi.ninebotdash.core.telemetry.ThemeStyleTag
+import com.zyfzsi.ninebotdash.renderer.hottheme.AndroidHotThemeStore
 import com.zyfzsi.ninebotdash.service.AndroidGitImportOutcome
 import com.zyfzsi.ninebotdash.service.DashboardRuntime
 import kotlinx.coroutines.Dispatchers
@@ -421,6 +422,78 @@ fun HotThemeMarketSheet(
                             }
                         }
 
+                        val updatableEntries = registryEntries.filter { entry ->
+                            val inst = state.installedHotThemes.firstOrNull { it.installId == entry.installId }
+                            inst != null &&
+                                AndroidHotThemeStore.compareSemver(entry.version, inst.manifest.version) > 0 &&
+                                ThemeRegistryClient.isAppVersionCompatible(entry.minAppVersion, BuildConfig.VERSION_NAME)
+                        }
+                        if (updatableEntries.isNotEmpty() || state.isUpdatingHotThemes) {
+                            item {
+                                Surface(
+                                    color = DashColors.Cyan.copy(alpha = 0.12f),
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, DashColors.Cyan.copy(alpha = 0.42f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                if (state.isUpdatingHotThemes) "正在批量热更新主题…" else "发现 ${updatableEntries.size} 套已装主题可更新",
+                                                color = DashColors.TextPrimary,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                "支持单文件双分辨率热替换，无需重新安装 App",
+                                                color = DashColors.TextSecondary,
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                        if (state.isUpdatingHotThemes || installingId == "__batch__") {
+                                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = DashColors.Cyan)
+                                        } else {
+                                            Surface(
+                                                color = DashColors.Cyan,
+                                                shape = CircleShape,
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .clickable {
+                                                        scope.launch {
+                                                            installingId = "__batch__"
+                                                            var ok = 0
+                                                            var fail = 0
+                                                            for (entry in updatableEntries) {
+                                                                runCatching { runtime.installHotThemeFromRegistry(entry, activate = false) }
+                                                                    .onSuccess { ok++ }
+                                                                    .onFailure { fail++ }
+                                                            }
+                                                            installingId = null
+                                                            if (fail == 0) {
+                                                                showToast("已完成全部 $ok 套主题热更新", false)
+                                                            } else {
+                                                                showToast("已更新 $ok 套，$fail 套失败（可重试）", true)
+                                                            }
+                                                        }
+                                                    }
+                                            ) {
+                                                Text(
+                                                    "一键全部更新",
+                                                    color = DashColors.OnCyan,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         if (registryError != null && registryEntries.isEmpty()) {
                             item {
                                 Surface(
@@ -469,7 +542,8 @@ fun HotThemeMarketSheet(
                         } else {
                             items(filtered, key = { it.installId }) { entry ->
                                 val installed = state.installedHotThemes.firstOrNull { it.installId == entry.installId }
-                                val hasUpdate = false
+                                val hasUpdate = installed != null &&
+                                    AndroidHotThemeStore.compareSemver(entry.version, installed.manifest.version) > 0
                                 val isActive = state.activeThemeSelection == ThemeSelection.Hot(entry.installId)
                                 val appCompatible = ThemeRegistryClient.isAppVersionCompatible(entry.minAppVersion, BuildConfig.VERSION_NAME)
                                 val isBusy = installingId == entry.installId
@@ -559,7 +633,7 @@ fun HotThemeMarketSheet(
 
                                         if (!appCompatible && !entry.minAppVersion.isNullOrBlank()) {
                                             Text(
-                                                "需要 NinebotDash v${entry.minAppVersion} 或更高版本（当前 v${BuildConfig.VERSION_NAME}）",
+                                                "需要 ZEE5Dash v${entry.minAppVersion} 或更高版本（当前 v${BuildConfig.VERSION_NAME}）",
                                                 color = DashColors.Amber,
                                                 fontSize = 11.sp
                                             )
@@ -983,7 +1057,7 @@ fun HotThemeMarketSheet(
                                 OutlinedTextField(
                                     value = registryRepoDraft,
                                     onValueChange = { registryRepoDraft = it },
-                                    label = { Text("官方市场仓库（默认 zyfzsi/NinebotDash-Themes）", fontSize = 11.sp) },
+                                    label = { Text("官方市场仓库（默认 Waynedotapk/ZEE5Dash-Themes）", fontSize = 11.sp) },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )

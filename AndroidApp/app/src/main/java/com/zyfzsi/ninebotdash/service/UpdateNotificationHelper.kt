@@ -71,7 +71,7 @@ object UpdateNotificationHelper {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("发现新版本 NinebotDash ${release.tagName}")
+            .setContentTitle("发现新版本 ZEE5Dash ${release.tagName}")
             .setContentText(shortText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(expandedText))
             .setAutoCancel(true)
@@ -93,7 +93,7 @@ object UpdateNotificationHelper {
                 "版本更新提醒",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "检测到 NinebotDash 发布新版本时提醒前往 GitHub 下载页面"
+                description = "检测到 ZEE5Dash 发布新版本时提醒前往 GitHub 下载页面"
             }
             nm.createNotificationChannel(channel)
         }

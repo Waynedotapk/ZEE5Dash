@@ -7,12 +7,15 @@ package com.zyfzsi.ninebotdash.service
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import com.zyfzsi.ninebotdash.BuildConfig
 import com.zyfzsi.ninebotdash.ble.AndroidBleTransport
 import com.zyfzsi.ninebotdash.ble.AndroidKeystoreCredentialStore
@@ -188,7 +191,13 @@ data class UpdateCheckUiState(
     val latestRelease: AppReleaseInfo? = null,
     val isUpdateAvailable: Boolean = false,
     val bannerDismissed: Boolean = false,
-    val statusText: String = "尚未检测"
+    val statusText: String = "尚未检测",
+    val isDownloadingApk: Boolean = false,
+    val downloadProgress: Float = 0f,
+    val downloadedApkPath: String? = null,
+    val awaitingInstallPermission: Boolean = false,
+    val usedMirrorName: String = "",
+    val errorText: String? = null
 )
 
 sealed class AndroidGitImportOutcome {
@@ -422,7 +431,10 @@ class DashboardRuntime private constructor(private val appContext: Context) {
 
     val hotThemeStore = AndroidHotThemeStore(appContext)
     private val hotThemeIoExecutor = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "NinebotDash-HotThemeIO").apply { isDaemon = true }
+        Thread(r, "ZEE5Dash-HotThemeIO").apply { isDaemon = true }
+    }
+    private val appUpdateIoExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "ZEE5Dash-AppUpdateIO").apply { isDaemon = true }
     }
     @Volatile
     private var isHotThemeUpdateCheckRunning = false
@@ -1270,6 +1282,10 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         syncBackgroundPowerState()
         if (foreground) {
             standbyPausedForSession = false
+            if (changed && !_uiState.value.isStreamingToNinebot) {
+                checkForUpdates(manual = false)
+                checkHotThemeUpdates(manual = false)
+            }
             if (uiLogsDirtyInBackground) {
                 flushLogsToUiStateImmediate()
             }
@@ -1417,7 +1433,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         ) {
             DashboardForegroundService.start(
                 appContext,
-                "NinebotDash 正在投屏到${prev.dashboardModel.shortActionTitle}"
+                "ZEE5Dash 正在投屏到${prev.dashboardModel.shortActionTitle}"
             )
         }
     }
@@ -1494,22 +1510,34 @@ class DashboardRuntime private constructor(private val appContext: Context) {
     }
 
     fun checkHotThemeUpdates(manual: Boolean = false) {
+        val nowMs = System.currentTimeMillis()
         if (!manual) {
-            // Keep cold-start silent; check on-demand when browsing Theme Market or triggered manually.
-            return
+            if (_uiState.value.isStreamingToNinebot) return
+            val lastMs = prefs.getLong("nd_last_theme_update_check_ms", 0L)
+            if (nowMs - lastMs < 6L * 3600_000L) return
         }
+        if (isHotThemeUpdateCheckRunning) return
+        isHotThemeUpdateCheckRunning = true
         hotThemeIoExecutor.execute {
-            val updates = runCatching {
-                themeRegistryClient.checkInstalledThemeUpdates(
-                    installed = hotThemeStore.installedThemes(),
-                    forceRefresh = true
-                )
-            }.getOrDefault(emptyMap())
-            refreshHotThemeCatalogState(updatesOverride = updates)
-            if (updates.isNotEmpty()) {
-                appendLog("发现 ${updates.size} 个热加载主题新版本（来源：${_uiState.value.gitAccelerationConfig.registryRepo}）", "UPD")
-            } else {
-                appendLog("所有主题均为最新版本（来源：${_uiState.value.gitAccelerationConfig.registryRepo}）", "UPD")
+            try {
+                val updates = runCatching {
+                    themeRegistryClient.checkInstalledThemeUpdates(
+                        installed = hotThemeStore.installedThemes(),
+                        forceRefresh = manual
+                    )
+                }.getOrDefault(emptyMap()).filterValues { entry ->
+                    ThemeRegistryClient.isAppVersionCompatible(entry.minAppVersion, BuildConfig.VERSION_NAME)
+                }
+                prefs.edit().putLong("nd_last_theme_update_check_ms", System.currentTimeMillis()).apply()
+                refreshHotThemeCatalogState(updatesOverride = updates)
+                if (updates.isNotEmpty()) {
+                    _uiState.update { it.copy(hotThemeUpdateBannerDismissed = false) }
+                    appendLog("发现 ${updates.size} 套主题可热更新（来源：${_uiState.value.gitAccelerationConfig.registryRepo}）", "UPD")
+                } else if (manual) {
+                    appendLog("所有主题均为最新版本（来源：${_uiState.value.gitAccelerationConfig.registryRepo}）", "UPD")
+                }
+            } finally {
+                isHotThemeUpdateCheckRunning = false
             }
         }
     }
@@ -1545,7 +1573,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
     private fun updateInstalledHotThemeBlocking(installId: String): InstalledHotTheme? {
         val entry = _uiState.value.availableHotThemeUpdates[installId] ?: return null
         val shouldActivate = (_uiState.value.activeThemeSelection == ThemeSelection.Hot(installId))
-        if (entry.commitSha.isEmpty()) {
+        if (entry.files.isEmpty() && entry.commitSha.isEmpty()) {
             val result = themeRegistryClient.importFromUrl(
                 entry.repo,
                 entry.subpath.takeIf { it.isNotEmpty() }
@@ -1586,7 +1614,10 @@ class DashboardRuntime private constructor(private val appContext: Context) {
 
     fun triggerUpdateAllHotThemes() {
         if (_uiState.value.isUpdatingHotThemes) return
-        val pendingIds = _uiState.value.availableHotThemeUpdates.keys.toList()
+        val pendingIds = _uiState.value.availableHotThemeUpdates
+            .filterValues { ThemeRegistryClient.isAppVersionCompatible(it.minAppVersion, BuildConfig.VERSION_NAME) }
+            .keys
+            .toList()
         if (pendingIds.isEmpty()) return
         _uiState.update { it.copy(isUpdatingHotThemes = true) }
         hotThemeIoExecutor.execute {
@@ -2032,19 +2063,296 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         }
     }
 
+    fun onHostActivityResumed() {
+        val cur = _uiState.value.updateCheck
+        if (cur.awaitingInstallPermission &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            appContext.packageManager.canRequestPackageInstalls()
+        ) {
+            _uiState.update { it.copy(updateCheck = it.updateCheck.copy(awaitingInstallPermission = false)) }
+            installDownloadedApk()
+        }
+    }
+
     fun checkForUpdates(manual: Boolean = false) {
-        // App update checks and notifications are permanently disabled in ZEEHODash.
-        _uiState.update { cur ->
-            cur.copy(
-                updateCheck = cur.updateCheck.copy(
-                    isChecking = false,
-                    latestRelease = null,
-                    isUpdateAvailable = false,
-                    bannerDismissed = true,
-                    statusText = "已关闭自动更新检查"
+        val cur = _uiState.value
+        if (cur.updateCheck.isChecking || cur.updateCheck.isDownloadingApk) return
+        val nowMs = System.currentTimeMillis()
+        if (!manual) {
+            if (cur.isStreamingToNinebot) return
+            val lastMs = prefs.getLong("nd_last_auto_update_check_ms", 0L)
+            if (nowMs - lastMs < 6L * 3600_000L) return
+        }
+        _uiState.update {
+            it.copy(
+                updateCheck = it.updateCheck.copy(
+                    isChecking = true,
+                    errorText = null,
+                    statusText = "正在检测 ZEE5Dash 新版本…"
                 )
             )
         }
+        appUpdateIoExecutor.execute {
+            val res = AppUpdateChecker.checkLatestRelease(currentVersion = BuildConfig.VERSION_NAME)
+            prefs.edit().putLong("nd_last_auto_update_check_ms", System.currentTimeMillis()).apply()
+            val rel = res.latestRelease
+            val cachedApk = rel?.let { cachedVerifiedApkFile(it.tagName) }
+            _uiState.update { stateNow ->
+                val prevTag = stateNow.updateCheck.latestRelease?.tagName
+                val keepDismissed = !manual && stateNow.updateCheck.bannerDismissed && prevTag == rel?.tagName
+                val status = when {
+                    res.isUpdateAvailable && rel != null ->
+                        "发现新版本 ${rel.tagName}（来源：${rel.sourceName}）"
+                    rel != null ->
+                        "当前已是最新版本（v${BuildConfig.VERSION_NAME}）"
+                    else ->
+                        "检测失败：${res.errorSummary ?: "网络异常"}"
+                }
+                stateNow.copy(
+                    updateCheck = stateNow.updateCheck.copy(
+                        isChecking = false,
+                        latestRelease = rel,
+                        isUpdateAvailable = res.isUpdateAvailable,
+                        bannerDismissed = if (res.isUpdateAvailable) keepDismissed else true,
+                        statusText = status,
+                        downloadedApkPath = cachedApk?.absolutePath,
+                        errorText = if (rel == null) res.errorSummary else null
+                    )
+                )
+            }
+            if (res.isUpdateAvailable && rel != null) {
+                appendLog("发现 ZEE5Dash 新版本 ${rel.tagName}（${rel.sourceName}）", "UPD")
+            } else if (manual && rel != null) {
+                appendLog("ZEE5Dash 已是最新版本 v${BuildConfig.VERSION_NAME}", "UPD")
+            }
+        }
+    }
+
+    fun downloadAndInstallAppUpdate() {
+        val stateNow = _uiState.value
+        val upd = stateNow.updateCheck
+        val rel = upd.latestRelease ?: return
+        if (upd.isDownloadingApk) return
+
+        // If already downloaded & verified on disk, install directly without re-downloading.
+        val existing = cachedVerifiedApkFile(rel.tagName)
+        if (existing != null) {
+            _uiState.update {
+                it.copy(
+                    updateCheck = it.updateCheck.copy(
+                        downloadedApkPath = existing.absolutePath,
+                        downloadProgress = 1f,
+                        errorText = null
+                    )
+                )
+            }
+            installDownloadedApk()
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                updateCheck = it.updateCheck.copy(
+                    isDownloadingApk = true,
+                    downloadProgress = 0f,
+                    errorText = null,
+                    statusText = "正在匹配国内加速节点下载 ${rel.tagName}…"
+                )
+            )
+        }
+        val customProxy = stateNow.gitAccelerationConfig.customProxyUrl
+        appUpdateIoExecutor.execute {
+            val updatesDir = java.io.File(appContext.cacheDir, "apk_updates").apply { mkdirs() }
+            val safeTag = rel.tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val finalFile = java.io.File(updatesDir, "ZEE5Dash-$safeTag.apk")
+            val tempFile = java.io.File(updatesDir, "ZEE5Dash-$safeTag.apk.part")
+            val candidates = AppUpdateChecker.buildApkDownloadCandidates(rel, customProxy)
+            val errors = ArrayList<String>()
+            var successMirror: String? = null
+
+            for ((mirrorName, url) in candidates) {
+                var conn: java.net.HttpURLConnection? = null
+                try {
+                    if (tempFile.exists()) tempFile.delete()
+                    _uiState.update {
+                        it.copy(
+                            updateCheck = it.updateCheck.copy(
+                                usedMirrorName = mirrorName,
+                                statusText = "正在通过 $mirrorName 下载 ${rel.tagName}…"
+                            )
+                        )
+                    }
+                    conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        instanceFollowRedirects = true
+                        connectTimeout = 8000
+                        readTimeout = 15000
+                        useCaches = false
+                        setRequestProperty("User-Agent", "ZEE5Dash/${BuildConfig.VERSION_NAME}")
+                    }
+                    val code = conn.responseCode
+                    if (code !in 200..299) {
+                        errors.add("$mirrorName: HTTP $code")
+                        continue
+                    }
+                    val totalBytes = conn.contentLengthLong
+                    var downloaded = 0L
+                    var lastReportMs = 0L
+                    val magic = ByteArray(4)
+                    var magicRead = 0
+                    conn.inputStream.use { input ->
+                        java.io.FileOutputStream(tempFile).use { out ->
+                            val buf = ByteArray(16 * 1024)
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n <= 0) break
+                                if (magicRead < 4) {
+                                    val take = minOf(4 - magicRead, n)
+                                    System.arraycopy(buf, 0, magic, magicRead, take)
+                                    magicRead += take
+                                }
+                                out.write(buf, 0, n)
+                                downloaded += n
+                                if (downloaded > 80L * 1024L * 1024L) {
+                                    throw java.io.IOException("APK 体积超过安全上限")
+                                }
+                                val now = SystemClock.elapsedRealtime()
+                                if (now - lastReportMs >= 80L) {
+                                    lastReportMs = now
+                                    val prog = if (totalBytes > 0L) (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 0.99f) else -1f
+                                    _uiState.update {
+                                        it.copy(updateCheck = it.updateCheck.copy(downloadProgress = prog))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    val isZipMagic = magicRead == 4 &&
+                        magic[0] == 0x50.toByte() && magic[1] == 0x4B.toByte() &&
+                        magic[2] == 0x03.toByte() && magic[3] == 0x04.toByte()
+                    if (!isZipMagic || downloaded < 1_000_000L) {
+                        tempFile.delete()
+                        errors.add("$mirrorName: 下载内容不是有效 APK")
+                        continue
+                    }
+                    if (!verifyApkMatchesPackageName(tempFile)) {
+                        tempFile.delete()
+                        throw SecurityException("安装包安全校验失败：包名非 ${appContext.packageName}，已拦截")
+                    }
+                    // Clean stale cached APKs before committing new file
+                    updatesDir.listFiles()?.forEach { old ->
+                        if (old.isFile && old.name.endsWith(".apk") && old.name != finalFile.name) {
+                            runCatching { old.delete() }
+                        }
+                    }
+                    if (finalFile.exists()) finalFile.delete()
+                    if (!tempFile.renameTo(finalFile)) {
+                        tempFile.copyTo(finalFile, overwrite = true)
+                        tempFile.delete()
+                    }
+                    successMirror = mirrorName
+                    break
+                } catch (sec: SecurityException) {
+                    runCatching { tempFile.delete() }
+                    errors.add(sec.message ?: "包名校验未通过")
+                    break
+                } catch (t: Throwable) {
+                    runCatching { tempFile.delete() }
+                    errors.add("$mirrorName: ${t.message?.take(48) ?: t.javaClass.simpleName}")
+                } finally {
+                    runCatching { conn?.disconnect() }
+                }
+            }
+
+            if (successMirror != null && finalFile.isFile) {
+                _uiState.update {
+                    it.copy(
+                        updateCheck = it.updateCheck.copy(
+                            isDownloadingApk = false,
+                            downloadProgress = 1f,
+                            downloadedApkPath = finalFile.absolutePath,
+                            usedMirrorName = successMirror,
+                            errorText = null,
+                            statusText = "已通过 $successMirror 下载完成，正在调起系统安装…"
+                        )
+                    )
+                }
+                appendLog("ZEE5Dash ${rel.tagName} 安装包已下载并校验通过（$successMirror）", "UPD")
+                installDownloadedApk()
+            } else {
+                val msg = errors.firstOrNull() ?: "下载失败"
+                _uiState.update {
+                    it.copy(
+                        updateCheck = it.updateCheck.copy(
+                            isDownloadingApk = false,
+                            downloadProgress = 0f,
+                            errorText = "加速下载失败（$msg），可点「发布页」手动下载",
+                            statusText = "下载失败 · 可前往发布页下载"
+                        )
+                    )
+                }
+                appendLog("ZEE5Dash ${rel.tagName} APK 下载失败：${errors.take(3).joinToString("；")}", "UPD")
+            }
+        }
+    }
+
+    fun installDownloadedApk() {
+        val path = _uiState.value.updateCheck.downloadedApkPath ?: return
+        val file = java.io.File(path)
+        if (!file.isFile || !verifyApkMatchesPackageName(file)) {
+            _uiState.update {
+                it.copy(updateCheck = it.updateCheck.copy(downloadedApkPath = null, errorText = "安装包不存在或校验失败，请重新下载"))
+            }
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !appContext.packageManager.canRequestPackageInstalls()) {
+            _uiState.update {
+                it.copy(
+                    updateCheck = it.updateCheck.copy(
+                        awaitingInstallPermission = true,
+                        statusText = "请允许 ZEE5Dash 安装应用更新，授权返回后将自动继续"
+                    )
+                )
+            }
+            val permIntent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${appContext.packageName}")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { appContext.startActivity(permIntent) }
+            return
+        }
+        val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", file)
+        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { appContext.startActivity(installIntent) }
+            .onFailure { err ->
+                _uiState.update {
+                    it.copy(updateCheck = it.updateCheck.copy(errorText = "无法拉起系统安装器：${err.message}"))
+                }
+            }
+    }
+
+    private fun cachedVerifiedApkFile(tagName: String): java.io.File? {
+        val safeTag = tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val file = java.io.File(java.io.File(appContext.cacheDir, "apk_updates"), "ZEE5Dash-$safeTag.apk")
+        return if (file.isFile && file.length() > 1_000_000L && verifyApkMatchesPackageName(file)) file else null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun verifyApkMatchesPackageName(apkFile: java.io.File): Boolean {
+        val pkgInfo = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                appContext.packageManager.getPackageArchiveInfo(
+                    apkFile.absolutePath,
+                    PackageManager.PackageInfoFlags.of(0L)
+                )
+            } else {
+                appContext.packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
+            }
+        }.getOrNull() ?: return false
+        return pkgInfo.packageName == appContext.packageName
     }
 
     fun setLinkMode(mode: LinkMode) {
@@ -2125,7 +2433,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         }
         appendLog("仪表尺寸已切换为：${model.displayName}（${model.specSummary}）", "NINEBOT")
         _uiState.update { it.copy(autoConnectAndCastOnP2p =
-            if (model.brand == DashboardBrand.ZEEHO) prefs.getBoolean("nd_zeeho_auto_cast", false)
+            if (model.brand == DashboardBrand.ZEEHO) prefs.getBoolean("nd_zeeho_auto_cast", true)
             else it.hasEverConnectedBle && prefs.getBoolean("nd_auto_cast_on_p2p", false)
         ) }
         syncTFTNaviThemeToBleClient(forceSend = false)
@@ -2168,7 +2476,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
                     DashboardForegroundService.updateNotification(
                         appContext,
                         "正在切换至${model.shortActionTitle}…",
-                        "NinebotDash 正在投屏到${model.shortActionTitle}"
+                        "ZEE5Dash 正在投屏到${model.shortActionTitle}"
                     )
                 }
                 streamer.setP2pGroupFormed(p2pState.isGroupFormed)
@@ -6173,7 +6481,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
             "UDP 5012/5013"
         }
         return listOf(
-            "应用版本" to "NinebotDash Android ${s.appVersionLabel}",
+            "应用版本" to "ZEE5Dash Android ${s.appVersionLabel}",
             "设备与系统" to "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
             "本机活跃网卡" to allIps.ifEmpty { "无" },
             "连接模式与目标" to "${s.linkMode.displayName} -> ${stats.targetIP.ifBlank { endpoint.targetIp }} ($transportDesc)",
@@ -6211,7 +6519,7 @@ class DashboardRuntime private constructor(private val appContext: Context) {
         val allIps = AndroidNetworkAddress.allIPv4Summary().joinToString(", ")
         val s = _uiState.value
         appendLog(
-            "$reason | NinebotDash ${s.appVersionLabel} | ${Build.MANUFACTURER} ${Build.MODEL} Android ${Build.VERSION.RELEASE} | IPs=[$allIps] | 模式=${s.linkMode.id} | 主题=${s.activeThemeDescriptor.id} | 模拟=${s.isDemoMode}",
+            "$reason | ZEE5Dash ${s.appVersionLabel} | ${Build.MANUFACTURER} ${Build.MODEL} Android ${Build.VERSION.RELEASE} | IPs=[$allIps] | 模式=${s.linkMode.id} | 主题=${s.activeThemeDescriptor.id} | 模拟=${s.isDemoMode}",
             "SYS"
         )
     }
